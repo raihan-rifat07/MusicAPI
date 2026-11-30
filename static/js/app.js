@@ -1,4 +1,4 @@
-/* WaveformWeb — frontend. Apple Music-style shell from WaveForm Desktop,
+/* MusicAPI — frontend. Apple Music-style shell,
    music from the app's own JioSaavn backend, MSM search splash animation. */
 'use strict';
 
@@ -101,7 +101,7 @@ const state = {
   historyList: store.get('history', []), // {track, at}
   settings: Object.assign({ theme: 'dark', quality: '320kbps', volume: 80, autoplay: true }, store.get('settings', {})),
   eq: Object.assign({ on: false, preset: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, store.get('eq', {})),
-  viz: store.get('viz', 'classic'),
+  viz: (() => { const v = store.get('viz', 'classic'); return ['classic', 'bars', 'particles', 'starfield', 'scope'].includes(v) ? v : 'classic'; })(),
   npOpen: false,
   sidecar: null, // 'lyrics' | 'queue' | null
   scTab: 'lyrics',
@@ -186,11 +186,11 @@ function analyserData() {
   return arr;
 }
 
-/* seeded 68-bar waveform buckets (desktop WaveformCanvasSeekbar parity) */
-const waveCache = {};
-function waveBuckets(track) {
+/* seeded 68-bar audio buckets, one per seekbar segment */
+const seekCache = {};
+function seekBuckets(track) {
   const key = track ? track.id || track.name : 'empty';
-  if (waveCache[key]) return waveCache[key];
+  if (seekCache[key]) return seekCache[key];
   let h = 2166136261;
   const s = String(key);
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -202,10 +202,10 @@ function waveBuckets(track) {
     const v = Math.min(1, Math.max(0.12, prev * 0.55 + r * 0.6));
     bars.push(v); prev = v;
   }
-  waveCache[key] = bars;
+  seekCache[key] = bars;
   return bars;
 }
-function drawWave(canvas, track, progress, live = false) {
+function drawSeek(canvas, track, progress, live = false) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, hgt = canvas.clientHeight;
   if (!w || !hgt) return;
@@ -213,7 +213,7 @@ function drawWave(canvas, track, progress, live = false) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, hgt);
-  const bars = waveBuckets(track);
+  const bars = seekBuckets(track);
   const gap = 2, bw = (w - gap * (bars.length - 1)) / bars.length;
   let liveBars = null;
   if (live && state.isPlaying) {
@@ -242,13 +242,13 @@ function drawWave(canvas, track, progress, live = false) {
   ctx.fillStyle = '#fff';
   ctx.beginPath(); ctx.roundRect(Math.min(px - 1, w - 2), 2, 2, hgt - 4, 1); ctx.fill();
 }
-function drawAllWaves() {
+function drawAllSeeks() {
   const t = state.playing;
   const dur = audio.duration || parseFloat(t?.duration) || 0;
   const p = dur ? (audio.currentTime || 0) / dur : 0;
   const live = state.npOpen;
-  drawWave($('#waveCanvas'), t, p, false);
-  if (state.npOpen) drawWave($('#npWaveCanvas'), t, p, live);
+  drawSeek($('#audioCanvas'), t, p, false);
+  if (state.npOpen) drawSeek($('#npAudioCanvas'), t, p, live);
 }
 
 /* ---------------- player ---------------- */
@@ -349,10 +349,10 @@ async function loadLyrics(track) {
 audio.addEventListener('play', () => { state.isPlaying = true; updatePlayButtons(); });
 audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayButtons(); });
 audio.addEventListener('ended', () => nextTrack(true));
-audio.addEventListener('loadedmetadata', () => { updateTimeUI(); drawAllWaves(); });
-audio.addEventListener('timeupdate', () => { updateTimeUI(); drawAllWaves(); syncLyrics(); });
+audio.addEventListener('loadedmetadata', () => { updateTimeUI(); drawAllSeeks(); });
+audio.addEventListener('timeupdate', () => { updateTimeUI(); drawAllSeeks(); syncLyrics(); });
 audio.addEventListener('error', () => { if (audio.src) toast('Stream failed — try another track'); });
-setInterval(() => { if (state.isPlaying) drawAllWaves(); }, 250);
+setInterval(() => { if (state.isPlaying) drawAllSeeks(); }, 250);
 
 function updateTimeUI() {
   const dur = audio.duration || parseFloat(state.playing?.duration) || 0;
@@ -403,7 +403,7 @@ function updatePlayerUI() {
   const rep = $('#btnRepeat');
   rep.classList.toggle('on', state.repeat !== 'off');
   rep.innerHTML = state.repeat === 'one' ? ic('repeat1', 16) : ic('repeat', 16);
-  updateTimeUI(); updatePlayButtons(); drawAllWaves();
+  updateTimeUI(); updatePlayButtons(); drawAllSeeks();
   if (state.npOpen) syncNpMeta();
 }
 function syncNpMeta() {
@@ -468,7 +468,7 @@ function markNav() {
     el.classList.toggle('active', on);
   });
   const titles = { home: 'Home', explore: 'Explore', radio: 'Radio & Party', library: 'Your Library', search: 'Search', replay: '2026 Replay', equalizer: 'Equalizer & DSP', settings: 'Settings' };
-  $('#tbTitle').textContent = r.type === 'tab' ? (titles[r.tab] || 'WaveForm') : (r.type === 'release' ? (r.kind === 'album' ? 'Album' : 'Playlist') : r.type === 'artist' ? 'Artist' : 'WaveForm');
+  $('#tbTitle').textContent = r.type === 'tab' ? (titles[r.tab] || 'MusicAPI') : (r.type === 'release' ? (r.kind === 'album' ? 'Album' : 'Playlist') : r.type === 'artist' ? 'Artist' : 'MusicAPI');
 }
 function openArtistByName(name) {
   const first = (name || '').split(',')[0].trim();
@@ -625,7 +625,7 @@ async function renderHome() {
       ${hero ? `<img class="bg" src="${esc(imgUrl(hero))}" alt="" onerror="this.style.display='none'">` : ''}
       <div class="hero-inner">
         <div class="hero-kicker">Featured Pick</div>
-        <div class="hero-title">${esc(hero ? hero.name : 'WaveForm')}</div>
+        <div class="hero-title">${esc(hero ? hero.name : 'MusicAPI')}</div>
         <div class="hero-sub">${esc(hero ? (hero.artist + ' • ' + (hero.album || 'Single')) : 'Your music, beautifully played')}</div>
         <div class="hero-actions">
           <button class="btn-play" id="heroPlay">${ic('play', 14)} Play</button>
@@ -679,28 +679,37 @@ const MSM_FACTS = [
   'Kishore Kumar never took formal music lessons.',
 ];
 const MSM_STATUS = ['Searching JioSaavn…', 'Matching tracks…', 'Fetching covers…', 'Ranking results…', 'Almost there…'];
-let msmTimers = [], msmSearchId = 0;
+let msmTimers = [], msmSearchId = 0, msmShownAt = 0, msmDeckTracks = [], msmDeckIdx = 0;
+/* MSM deck poses: left / center / right fan — same values as music-search-mate */
+const MSM_POSES = [
+  { tx: '-34px', ty: '6px', rot: '-14deg', ry: '-18deg', sc: 0.9, op: 0.85, bl: '1px' },
+  { tx: '0px', ty: '0px', rot: '0deg', ry: '0deg', sc: 1, op: 1, bl: '0px' },
+  { tx: '34px', ty: '6px', rot: '14deg', ry: '18deg', sc: 0.9, op: 0.85, bl: '1px' },
+];
+const MSM_PARKED = { tx: '0px', ty: '26px', rot: '0deg', ry: '0deg', sc: 0.82, op: 0, bl: '2px' };
+function msmApplyPose(card, p) { Object.entries(p).forEach(([k, v]) => card.style.setProperty('--' + k, v)); }
 function msmShowSplash(q) {
   const sp = $('#msmSplash');
   sp.hidden = false;
   sp.classList.remove('is-out');
+  msmShownAt = Date.now();
+  msmDeckTracks = []; msmDeckIdx = 0;
   $('#msmQuery').textContent = q;
   $('#msmCap').textContent = '';
   $('#msmStatus').textContent = MSM_STATUS[0];
   const deck = $('#msmDeck');
   deck.innerHTML = '';
-  const poses = [
-    { tx: '-34px', ty: '6px', rot: '-14deg', ry: '-18deg', sc: 0.9, op: 0.85, bl: '1px' },
-    { tx: '0px', ty: '0px', rot: '0deg', ry: '0deg', sc: 1, op: 1, bl: '0px' },
-    { tx: '34px', ty: '6px', rot: '14deg', ry: '18deg', sc: 0.9, op: 0.85, bl: '1px' },
-  ];
-  poses.forEach((p) => {
+  MSM_POSES.forEach(() => {
     const c = document.createElement('div');
     c.className = 'msm-splash__card';
-    Object.entries(p).forEach(([k, v]) => c.style.setProperty('--' + k, v));
+    msmApplyPose(c, MSM_PARKED);
     c.innerHTML = `<img src="${PH}" alt="">`;
     deck.appendChild(c);
   });
+  // fan-in: cards start parked, then fan out on the next frame so the 750ms transition runs
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$('#msmDeck .msm-splash__card').forEach((c, i) => msmApplyPose(c, MSM_POSES[i]));
+  }));
   msmTimers.forEach(clearInterval);
   msmTimers = [];
   let si = 0;
@@ -710,14 +719,44 @@ function msmShowSplash(q) {
   const showFact = () => { factEl.textContent = MSM_FACTS[fi]; factEl.classList.add('is-on'); fi = (fi + 1) % MSM_FACTS.length; };
   showFact();
   msmTimers.push(setInterval(showFact, 8000));
+  // deck keeps shuffling (MSM splashTick) while results load
+  msmTimers.push(setInterval(msmCycleDeck, 1900));
+}
+function msmCycleDeck() {
+  const cards = $$('#msmDeck .msm-splash__card');
+  if (cards.length < 3 || $('#msmSplash').hidden) return;
+  const keys = ['tx', 'ty', 'rot', 'ry', 'sc', 'op', 'bl'];
+  const poses = cards.map((c) => keys.map((k) => c.style.getPropertyValue('--' + k)));
+  cards.forEach((c, i) => {
+    const p = poses[(i + 1) % 3];
+    keys.forEach((k, j) => c.style.setProperty('--' + k, p[j]));
+  });
+  // the card that just fanned into the center gets the next cover
+  const center = cards.find((c) => (c.style.getPropertyValue('--tx') || '').trim() === '0px');
+  if (center && msmDeckTracks.length) {
+    const t = msmDeckTracks[msmDeckIdx % msmDeckTracks.length]; msmDeckIdx++;
+    const img = center.querySelector('img');
+    if (img) img.src = imgUrl(t);
+    $('#msmCap').textContent = t.name + ' • ' + t.artist;
+  }
 }
 function msmUpdateDeck(tracks) {
+  msmDeckTracks = (tracks || []).slice();
   const cards = $$('#msmDeck .msm-splash__card');
   tracks.slice(0, 3).forEach((t, i) => {
     const img = cards[i]?.querySelector('img');
     if (img) img.src = imgUrl(t);
     if (i === 0) $('#msmCap').textContent = t.name + ' • ' + t.artist;
   });
+  // flash sweep across the deck when real covers land, like MSM
+  const deck = $('#msmDeck');
+  if (deck && tracks.length) {
+    deck.querySelector('.msm-splash__flash')?.remove();
+    const f = document.createElement('div');
+    f.className = 'msm-splash__flash';
+    deck.appendChild(f);
+    setTimeout(() => f.remove(), 800);
+  }
 }
 function msmHideSplash(flyOut = true) {
   msmTimers.forEach(clearInterval);
@@ -746,8 +785,10 @@ async function doSearch(q, filter = 'all') {
     state.search.loading = false;
     indexTracks([...(res.songs || []), ...(res.topQuery || [])]);
     msmUpdateDeck(res.songs || []);
-    // brief beat so the deck is visible, then fly out to results
-    setTimeout(() => { if (myId === msmSearchId && state.route.type === 'tab' && state.route.tab === 'search') { msmHideSplash(true); renderSearch(); } }, 650);
+    // MSM beat: the splash is the show — never flash it away. Keep it on screen
+    // at least 2.8s so the fan-in, deck cycle and covers are actually seen, then fly out.
+    const wait = Math.max(650, 2800 - (Date.now() - msmShownAt));
+    setTimeout(() => { if (myId === msmSearchId && state.route.type === 'tab' && state.route.tab === 'search') { msmHideSplash(true); renderSearch(); } }, wait);
   } catch (e) {
     if (myId !== msmSearchId) return;
     state.search.loading = false;
@@ -763,7 +804,7 @@ function renderSearch() {
   let body = '';
   if (!q) {
     const recent = [...new Set(state.historyList.map((h) => h.track.name))].slice(0, 8);
-    body = `<div class="empty"><div class="big">Search WaveForm</div>Find songs, albums, artists and playlists.<div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${recent.map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>`;
+    body = `<div class="empty"><div class="big">Search MusicAPI</div>Find songs, albums, artists and playlists.<div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${recent.map((r) => `<button class="chip" data-recent="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>`;
   } else if (s.loading || !s.results) {
     body = '<div class="loading"><span class="spinner"></span>Searching…</div>';
   } else {
@@ -1144,7 +1185,7 @@ function renderReplay() {
     : '<div class="empty"><div class="big">Your 2026 Replay is waiting</div>Play some music and your stats will build up here.</div>'}`;
   const share = $('#replayShare');
   if (share) share.onclick = () => {
-    const txt = `My 2026 WaveForm Replay: ${totalMin} minutes, ${plays} plays. Top artist: ${topArtist ? topArtist[0] : '—'}.`;
+    const txt = `My 2026 MusicAPI Replay: ${totalMin} minutes, ${plays} plays. Top artist: ${topArtist ? topArtist[0] : '—'}.`;
     navigator.clipboard?.writeText(txt).then(() => toast('Replay summary copied'));
   };
   if (topTracks.length) bindTableEvents(view, topTracks);
@@ -1443,8 +1484,9 @@ function openNowPlaying() {
   renderVizPicker();
   syncNpMeta();
   renderNpLyrics();
-  drawAllWaves();
+  drawAllSeeks();
   startMesh();
+  if (typeof npBgStart === 'function') npBgStart();
   resetNpChromeTimer();
 }
 function closeNowPlaying() {
@@ -1452,9 +1494,10 @@ function closeNowPlaying() {
   $('#nowPlaying').classList.remove('open');
   cancelAnimationFrame(meshRAF); cancelAnimationFrame(vizRAF);
   meshRAF = vizRAF = null;
+  if (typeof npBgStop === 'function') npBgStop();
 }
 function renderVizPicker() {
-  const styles = [['classic', 'Classic'], ['bars', 'Bars'], ['particles', 'Particles'], ['starfield', 'Starfield'], ['waveform', 'Waveform']];
+  const styles = [['classic', 'Classic'], ['bars', 'Bars'], ['particles', 'Particles'], ['starfield', 'Starfield'], ['scope', 'Scope']];
   $('#vizPicker').innerHTML = styles.map(([k, l]) => `<button data-viz="${k}" class="${state.viz === k ? 'active' : ''}">${l}</button>`).join('');
   $$('#vizPicker button').forEach((b) => b.addEventListener('click', () => {
     state.viz = b.dataset.viz;
@@ -1485,11 +1528,21 @@ function renderNpLyrics() {
   }
 }
 function renderNowPlaying() { if (state.npOpen) { syncNpMeta(); renderNpLyrics(); } }
+let lastMouse = { x: -1, y: -1 };
+document.addEventListener('mousemove', (e) => { lastMouse = { x: e.clientX, y: e.clientY }; });
 function resetNpChromeTimer() {
   const chrome = $('#npChrome');
   chrome.classList.remove('hidden');
   clearTimeout(npHideTimer);
-  npHideTimer = setTimeout(() => chrome.classList.add('hidden'), 3000);
+  npHideTimer = setTimeout(() => {
+    // don't hide under a stationary cursor resting on the chrome — the
+    // mouseenter event never fires for an element that un-hides under a
+    // motionless pointer, so check the last known position instead
+    const r = chrome.getBoundingClientRect();
+    const over = lastMouse.x >= r.left && lastMouse.x <= r.right && lastMouse.y >= r.top && lastMouse.y <= r.bottom;
+    if (over && state.npOpen) { resetNpChromeTimer(); return; }
+    chrome.classList.add('hidden');
+  }, 3000);
 }
 /* fluid mesh: animated gradient blobs tinted by the artwork palette */
 let meshT = 0, meshPalette = ['#FA2D48', '#7B2FF7', '#2E5CFF', '#FF6B35'];
@@ -1509,8 +1562,7 @@ function startMesh() {
     if (mesh.width !== w * dpr) { mesh.width = w * dpr; mesh.height = h * dpr; }
     const ctx = mesh.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0E0507';
-    ctx.fillRect(0, 0, w, h);
+    ctx.clearRect(0, 0, w, h);
     const blobs = [
       { x: 0.28 + 0.10 * Math.sin(meshT * 0.9), y: 0.30 + 0.08 * Math.cos(meshT * 0.7), r: 0.55, c: meshPalette[0] },
       { x: 0.72 + 0.08 * Math.cos(meshT * 0.6), y: 0.24 + 0.10 * Math.sin(meshT * 0.8), r: 0.5, c: meshPalette[1] },
@@ -1553,7 +1605,7 @@ function drawViz() {
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.roundRect(i * bw + 2, h - bh, bw - 4, bh, 4); ctx.fill();
     }
-  } else if (state.viz === 'waveform') {
+  } else if (state.viz === 'scope') {
     ctx.strokeStyle = '#FA2D48'; ctx.lineWidth = 2.5; ctx.beginPath();
     const arr = new Uint8Array(analyser ? analyser.fftSize : 256);
     if (analyser) analyser.getByteTimeDomainData(arr);
@@ -1658,7 +1710,7 @@ function openSettingsModal() {
   const root = openModal(`
     <button class="m-close" id="mClose">${ic('x', 15)}</button>
     <h2>Settings</h2>
-    <div class="m-sub">WaveformWeb 1.0.0 — web edition of WaveForm Desktop v1.3.8</div>
+    <div class="m-sub">MusicAPI 3.1.0 — Apple Music-style web player</div>
     <div style="display:grid;gap:14px">
       <label style="display:flex;align-items:center;gap:10px;font-size:13px">Theme
         <span style="flex:1"></span>
@@ -1686,7 +1738,7 @@ function openSettingsModal() {
   $('#setExport').onclick = () => {
     const blob = new Blob([JSON.stringify({ favorites: [...state.favorites], playlists: state.playlists, history: state.historyList }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'waveform-library.json'; a.click();
+    a.href = URL.createObjectURL(blob); a.download = 'musicapi-library.json'; a.click();
   };
   $('#setClear').onclick = () => {
     if (!confirm('Clear favorites, playlists and history?')) return;
@@ -1785,6 +1837,13 @@ function initLocalFiles() {
   });
 }
 
+function downloadCurrent() {
+  const t = state.playing;
+  if (!t) { toast('Play a song first'); return; }
+  if (t.local) { toast('Local file — already on your device'); return; }
+  window.open('/api/download/' + encodeURIComponent(t.id) + '?quality=' + state.settings.quality, '_blank');
+}
+
 /* ---------------- player chrome wiring ---------------- */
 function seekFromEvent(e, el) {
   const r = el.getBoundingClientRect();
@@ -1810,6 +1869,7 @@ function initPlayerChrome() {
   $('#btnQueue').innerHTML = ic('queue', 16);
   $('#btnMute').innerHTML = ic('volume', 16);
   $('#btnExpand').innerHTML = ic('expand', 16);
+  $('#btnDownload').innerHTML = ic('download', 16);
   $('#scClose').innerHTML = ic('x', 15);
   $('#pdArtPh').innerHTML = ic('music', 22);
 
@@ -1837,6 +1897,7 @@ function initPlayerChrome() {
   $('#btnLyrics').onclick = () => setSidecar(state.sidecar === 'lyrics' ? null : 'lyrics');
   $('#btnQueue').onclick = () => setSidecar(state.sidecar === 'queue' ? null : 'queue');
   $('#btnExpand').onclick = openNowPlaying;
+  $('#btnDownload').onclick = downloadCurrent;
   $('#scTabLyrics').onclick = () => setSidecar('lyrics');
   $('#scTabQueue').onclick = () => setSidecar('queue');
   $('#scClose').onclick = () => setSidecar(null);
@@ -1854,8 +1915,8 @@ function initPlayerChrome() {
   $('#npVol').addEventListener('input', (e) => setVol(+e.target.value));
   $('#btnMute').onclick = () => setVol(audio.volume > 0 && !audio.muted ? 0 : (state.settings.volume || 80));
   $('#npMute').onclick = () => setVol(audio.volume > 0 && !audio.muted ? 0 : (state.settings.volume || 80));
-  $('#waveSeek').addEventListener('click', (e) => seekFromEvent(e, e.currentTarget));
-  $('#npWaveSeek').addEventListener('click', (e) => seekFromEvent(e, e.currentTarget));
+  $('#audioSeek').addEventListener('click', (e) => seekFromEvent(e, e.currentTarget));
+  $('#npAudioSeek').addEventListener('click', (e) => seekFromEvent(e, e.currentTarget));
 
   // Now Playing chrome
   $('#npClose').innerHTML = ic('chevD', 18);
@@ -1870,6 +1931,7 @@ function initPlayerChrome() {
   $('#npMute').innerHTML = ic('volume', 16);
   $('#npLyricsBtn').innerHTML = ic('quote', 16);
   $('#npQueueBtn').innerHTML = ic('queue', 16);
+  $('#npDownload').innerHTML = ic('download', 16);
   $('#npHeart').innerHTML = ic('heart', 18);
   $('#npClose').onclick = closeNowPlaying;
   $('#npPlay').onclick = togglePlay;
@@ -1881,6 +1943,7 @@ function initPlayerChrome() {
   $('#npEq').onclick = openEqModal;
   $('#npLyricsBtn').onclick = () => { closeNowPlaying(); setSidecar('lyrics'); };
   $('#npQueueBtn').onclick = () => { closeNowPlaying(); setSidecar('queue'); };
+  $('#npDownload').onclick = downloadCurrent;
   $('#npQueue').onclick = () => { closeNowPlaying(); setSidecar('queue'); };
   $('#npExpand').onclick = () => {
     const el = document.getElementById('nowPlaying');
@@ -1888,6 +1951,10 @@ function initPlayerChrome() {
     else el.requestFullscreen?.();
   };
   $('#nowPlaying').addEventListener('mousemove', resetNpChromeTimer);
+  // keep the chrome visible while the pointer rests on it — otherwise it can
+  // auto-hide under a hovering cursor and the click lands on the lyrics below
+  $('#npChrome').addEventListener('mouseenter', () => clearTimeout(npHideTimer));
+  $('#npChrome').addEventListener('mouseleave', () => resetNpChromeTimer());
   $('#nowPlaying').addEventListener('click', (e) => { if (e.target.id === 'nowPlaying') resetNpChromeTimer(); });
   // artwork 3D tilt + sheen (desktop useTiltTransform parity)
   const art = $('#npArt');
@@ -1904,7 +1971,7 @@ function initPlayerChrome() {
   // MSM floating chip (back to the search while it runs in background)
   $('#msmChip').onclick = () => { msmShowSplash(state.search.q || ''); };
   $('#msmCancel').onclick = () => { msmSearchId++; msmHideSplash(false); state.search.loading = false; renderSearch(); };
-  window.addEventListener('resize', drawAllWaves);
+  window.addEventListener('resize', drawAllSeeks);
 }
 function applyTheme(theme) {
   state.settings.theme = theme; saveSettings();

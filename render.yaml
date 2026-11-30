@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: WaveformWeb
+    name: MusicAPI
     env: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health

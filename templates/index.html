@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WaveForm — Music</title>
+<title>MusicAPI — Music</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/styles.css">
 </head>
@@ -41,7 +41,7 @@
         <button class="tb-btn" id="btnBack" title="Go Back (Alt+Left)" aria-label="Back"></button>
         <button class="tb-btn" id="btnForward" title="Go Forward (Alt+Right)" aria-label="Forward"></button>
       </div>
-      <span class="tb-title" id="tbTitle">WaveForm</span>
+      <span class="tb-title" id="tbTitle">MusicAPI</span>
     </div>
     <div class="tb-right">
       <span class="tb-web-badge">WEB</span>
@@ -129,7 +129,7 @@
           </div>
           <div class="pd-seek">
             <span class="pd-time" id="tCur">0:00</span>
-            <div class="wave-seek" id="waveSeek"><canvas id="waveCanvas"></canvas></div>
+            <div class="audio-seek" id="audioSeek"><canvas id="audioCanvas"></canvas></div>
             <span class="pd-time" id="tDur">0:00</span>
           </div>
         </div>
@@ -141,6 +141,7 @@
             <button class="pd-icon" id="btnMute" title="Mute" aria-label="Mute"></button>
             <input type="range" id="volRange" min="0" max="100" value="80" aria-label="Volume">
           </div>
+          <button class="pd-icon" id="btnDownload" title="Download" aria-label="Download"></button>
           <button class="pd-icon" id="btnExpand" title="Now Playing" aria-label="Now Playing"></button>
         </div>
       </div>
@@ -150,6 +151,7 @@
 
 <!-- Now Playing full-screen -->
 <div class="now-playing" id="nowPlaying" aria-label="Now Playing">
+  <canvas class="np-bg" id="npBg"></canvas>
   <canvas class="np-mesh" id="npMesh"></canvas>
   <div class="np-blur-bg" id="npBlurBg"></div>
   <div class="np-scrim"></div>
@@ -166,7 +168,7 @@
   </div>
   <div class="np-body">
     <div class="np-left-col">
-      <div class="np-art" id="npArt"><div class="sheen" id="npSheen"></div></div>
+      <div class="np-art" id="npArt" data-bg-lens><div class="sheen" id="npSheen"></div></div>
       <div class="np-meta">
         <div style="min-width:0">
           <div class="t" id="npTitle">—</div>
@@ -175,7 +177,7 @@
         <button class="np-heart" id="npHeart" aria-label="Favorite"></button>
       </div>
       <div class="np-seek">
-        <div class="wave-seek" id="npWaveSeek"><canvas id="npWaveCanvas"></canvas></div>
+        <div class="audio-seek" id="npAudioSeek"><canvas id="npAudioCanvas"></canvas></div>
         <div class="np-times"><span id="npCur">0:00</span><span class="np-quality" id="npQuality" style="display:none"></span><span id="npDur">0:00</span></div>
       </div>
       <div class="np-transport">
@@ -191,6 +193,7 @@
         <input type="range" id="npVol" min="0" max="100" value="80" aria-label="Volume">
         <button id="npLyricsBtn" title="Lyrics" aria-label="Lyrics"></button>
         <button id="npQueueBtn" title="Up Next" aria-label="Up Next"></button>
+        <button id="npDownload" title="Download" aria-label="Download"></button>
       </div>
     </div>
     <div class="np-lyrics" id="npLyrics"></div>
@@ -221,6 +224,7 @@
 <div class="toast-wrap" id="toastWrap"></div>
 <input type="file" id="localFileInput" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav,.aac" multiple hidden>
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
+<script src="/static/js/np-bg.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>

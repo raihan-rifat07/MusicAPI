@@ -1,4 +1,4 @@
-"""WaveformWeb API smoke tests — live JioSaavn, no mocks."""
+"""MusicAPI API smoke tests — live JioSaavn, no mocks."""
 import json
 import unittest
 

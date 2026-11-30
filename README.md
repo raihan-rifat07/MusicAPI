@@ -1,8 +1,15 @@
-# WaveformWeb 1.0.0
+# MusicAPI 3.1.0
 
-Web edition of **WaveForm Desktop** ([Trapston3/waveform-desktop](https://github.com/Trapston3/waveform-desktop) v1.3.8) — the Apple Music-inspired Liquid Glass desktop player — rebuilt as a Flask web app with the **exact same UI**: 48px title bar, 256px acrylic sidebar, floating liquid-glass player dock with 68-bar waveform seekbar, full-screen Now Playing with fluid mesh + live lyrics.
+Apple Music-inspired Liquid Glass web player — Flask app with a 48px title bar, 256px acrylic sidebar, floating liquid-glass player dock with a 68-bar audio seekbar, full-screen Now Playing with fluid mesh + live lyrics.
 
 Music comes from **JioSaavn directly** (the merged MusicAPI v2.0.0 backend in `jiosaavn.py` / `music_api.py` — no third-party API, no account, no key). Lyrics from LRCLib. The search animation is the **Music Search Mate splash** (from `music-search-mate-web`): glass query chip, 3D fanned album-card deck, shimmering status line, sliding progress bar, rotating music facts, fly-out to the results.
+
+## v3.1.0
+
+- **Search splash, MSM-faithful** — no longer a flash: the deck fans in from a parked pose, keeps shuffling (MSM `splashTick`) while results load, a flash sweep runs when real covers land, and the splash stays on screen at least 2.8s.
+- **Download buttons** — the dock player and the Now Playing bottom row now have a Download button (MP3 at the chosen quality); right-click → Download was already there, the backend route was never removed.
+- **Now Playing animated background** — Music Search Mate's WebGL lavender field (`bg.js`: fbm noise + glass lens around the album art + cursor glow) is now the Now Playing backdrop, under the palette blobs and blurred cover.
+- **Fix** — the Now Playing top bar no longer auto-hides under a stationary cursor resting on it.
 
 ## Run
 
@@ -20,8 +27,8 @@ Render: `render.yaml` is included (Docker, health check `/api/health`). No env v
 - **Search** — filter pills (All / Songs / Albums / Artists / Playlists), Top Result hero card + Top Songs, MSM splash animation on every search.
 - **Library** — Recently Added, Artists, Albums with **3D Cover Flow** (perspective/rotateY, arrows, grid toggle), Songs (44px track table), Favorites, Local Media (add your own audio files — played locally, never uploaded), Radio, Playlists, History.
 - **Detail views** — album/playlist split headers with Play/Shuffle, artist pages with bio, followers, top songs and albums.
-- **Player** — real 320kbps AAC streams, 68-bar waveform seekbar (seeded per track), quality pill, shuffle / repeat (all/one), volume, mute, 3-tier queue (Yours → Context → Autoplay/Infinite Radio).
-- **Now Playing** — full-screen fluid mesh canvas tinted by the artwork palette, 3D-tilt artwork with sheen, borderless live lyrics with graduated depth-of-field blur + auto-scroll + instrumental `• • •` dots, visualizer picker (Classic / Bars / Particles / Starfield / Waveform, driven by a real AnalyserNode).
+- **Player** — real 320kbps AAC streams, 68-bar audio seekbar (seeded per track), quality pill, shuffle / repeat (all/one), volume, mute, 3-tier queue (Yours → Context → Autoplay/Infinite Radio).
+- **Now Playing** — full-screen fluid mesh canvas tinted by the artwork palette, 3D-tilt artwork with sheen, borderless live lyrics with graduated depth-of-field blur + auto-scroll + instrumental `• • •` dots, visualizer picker (Classic / Bars / Particles / Starfield / Scope, driven by a real AnalyserNode).
 - **Lyrics drawer / Up Next** — 360px right sidecar, same as the desktop.
 - **Equalizer & DSP** — 10-band Web Audio EQ (31Hz–16kHz) with 8 presets, live.
 - **Playlists** — create / import (JioSaavn link or ID) / add-to-playlist / delete, favorites, listening history, 2026 Replay stats — all in localStorage.
@@ -47,6 +54,6 @@ Render: `render.yaml` is included (Docker, health check `/api/health`). No env v
 
 ## Credits
 
-- UI + feature design: [Trapston3/waveform-desktop](https://github.com/Trapston3/waveform-desktop) (MIT-style open repo; SF Pro Display fonts + WaveForm logo SVG copied from it).
+- UI + feature design: Apple Music-inspired Liquid Glass player (SF Pro Display fonts included).
 - Search splash animation: [vonavikon/music-search-mate-web](https://github.com/vonavikon/music-search-mate) (MIT).
 - Music backend: [sumitkolhe/jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api) (MIT) — ported to Python.

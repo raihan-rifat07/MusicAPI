@@ -1,4 +1,4 @@
-"""WaveformWeb — web version of WaveForm Desktop (Trapston3/waveform-desktop).
+"""MusicAPI — Apple Music-style web player. Flask + direct JioSaavn backend.
 
 Same Apple Music-style shell (48px title bar, 256px acrylic sidebar,
 floating liquid-glass player dock, full-screen Now Playing with fluid
@@ -26,7 +26,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "WaveformWeb", "version": "1.0.0"})
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.1.0"})
 
 
 @app.route("/api/discover")
@@ -144,7 +144,7 @@ def lyrics():
     clean_title = re.sub(r"\[.*?\]", "", clean_title)
     clean_title = re.sub(r"\(.*?\)", "", clean_title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip() or title
-    headers = {"User-Agent": "WaveformWeb/1.0.0"}
+    headers = {"User-Agent": "MusicAPI/3.1.0"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},
