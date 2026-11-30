@@ -171,7 +171,21 @@ def get_recommendations(track_id, limit=20):
                     if ft['id'] != track_id and not any(r['id'] == ft['id'] for r in raw_recs):
                         raw_recs.append(ft)
 
-        
+        # Final fallback: when the radio station is empty AND the mood is
+        # 'general' (no mood keywords in the seed), the layers above never run
+        # and the list comes back []. Fill from the seed artist / title instead.
+        if len(raw_recs) < 6:
+            fallback_query = ""
+            if seed_artists:
+                fallback_query = seed_artists[0] + " songs"
+            elif seed_name:
+                fallback_query = seed_name
+            if fallback_query:
+                print(f"Infinite Radio: empty-list fallback, fetching '{fallback_query}'...")
+                for ft in search_tracks(fallback_query, limit=12):
+                    if ft['id'] != track_id and not any(r['id'] == ft['id'] for r in raw_recs):
+                        raw_recs.append(ft)
+
         scored_recs = []
         for index, track in enumerate(raw_recs):
             

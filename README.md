@@ -1,8 +1,12 @@
-# MusicAPI 3.1.0
+# MusicAPI 3.1.1
 
 Apple Music-inspired Liquid Glass web player — Flask app with a 48px title bar, 256px acrylic sidebar, floating liquid-glass player dock with a 68-bar audio seekbar, full-screen Now Playing with fluid mesh + live lyrics.
 
 Music comes from **JioSaavn directly** (the merged MusicAPI v2.0.0 backend in `jiosaavn.py` / `music_api.py` — no third-party API, no account, no key). Lyrics from LRCLib. The search animation is the **Music Search Mate splash** (from `music-search-mate-web`): glass query chip, 3D fanned album-card deck, shimmering status line, sliding progress bar, rotating music facts, fly-out to the results.
+
+## v3.1.1
+
+- **Fix** — `/api/recommendations/<id>` could return `[]` for tracks whose mood is `general` (no romantic/sad/dance keywords): the radio station is empty for them and the mood fallbacks never ran. Now a final fallback fills the list from the seed artist's songs (e.g. `Tu Mil Jaaye` → 11 similar tracks).
 
 ## v3.1.0
 
