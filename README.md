@@ -1,109 +1,215 @@
-# MusicAPI 3.1.1
+# MusicAPI
 
 <p align="center">
-  <strong>An Apple Music-inspired Liquid Glass music experience.</strong>
+  <strong>THE MUSIC EXPERIENCE, REIMAGINED.</strong>
   <br />
-  A modern, full-featured web music player powered by JioSaavn.
+  An immersive, Apple Music-inspired Liquid Glass web player.
+  <br />
+  Discover, stream, organize, and experience music through a beautifully crafted interface.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.1.1-blue?style=for-the-badge" alt="Version" />
-  <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Flask" />
-  <img src="https://img.shields.io/badge/Frontend-Vanilla%20JS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript" />
-  <img src="https://img.shields.io/badge/Powered%20by-JioSaavn-00A86B?style=for-the-badge" alt="JioSaavn" />
-  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
+  <img src="https://img.shields.io/badge/Version-3.1.1-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
+  <img src="https://img.shields.io/badge/Interface-Liquid%20Glass-9B8AFB?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Status-Active-22C55E?style=for-the-badge" />
 </p>
 
 <p align="center">
+  <a href="#-overview">Overview</a> •
   <a href="#-features">Features</a> •
-  <a href="#-screenshots">Screenshots</a> •
+  <a href="#-player-engine">Player Engine</a> •
   <a href="#-installation">Installation</a> •
-  <a href="#-deployment">Deployment</a> •
-  <a href="#-api-reference">API</a> •
-  <a href="#-credits">Credits</a>
+  <a href="#-api-reference">API Reference</a> •
+  <a href="#-deployment">Deployment</a>
 </p>
+
+---
+
+## Table of Contents
+
+- [Overview](#-overview)
+- [Core Highlights](#-core-highlights)
+- [Features](#-features)
+- [Interface & Experience](#-interface--experience)
+- [Music Discovery](#-music-discovery)
+- [Search Experience](#-search-experience)
+- [Music Library](#-music-library)
+- [Player Engine](#-player-engine)
+- [Now Playing](#-now-playing)
+- [Lyrics System](#-lyrics-system)
+- [Audio Engine & Equalizer](#-audio-engine--equalizer)
+- [Playlists & Personalization](#-playlists--personalization)
+- [Architecture](#-architecture)
+- [Technology Stack](#-technology-stack)
+- [Installation](#-installation)
+- [Configuration](#-configuration)
+- [API Reference](#-api-reference)
+- [Keyboard Shortcuts](#-keyboard-shortcuts)
+- [Deployment](#-deployment)
+- [Troubleshooting](#-troubleshooting)
+- [Version History](#-version-history)
+- [Limitations](#-limitations)
+- [Disclaimer](#-disclaimer)
+- [License](#-license)
 
 ---
 
 ## Overview
 
-**MusicAPI** is a feature-rich, browser-based music player built around an Apple Music-inspired Liquid Glass interface.
+**MusicAPI** is a modern browser-based music platform designed around an immersive Apple Music-inspired Liquid Glass experience.
 
-Designed to bring a desktop-grade listening experience to the web, it combines a refined interface, immersive visual effects, live lyrics, advanced playback controls, and an extensive music discovery system.
+It combines a feature-rich music player, a comprehensive discovery interface, synchronized lyrics, dynamic visualizations, and a locally managed music library into a single web application.
 
-Music data and streaming are powered directly by the JioSaavn backend implementation. Lyrics are provided through LRCLib.
+The application uses a Flask-powered backend to communicate with JioSaavn and retrieve music metadata, artwork, streaming information, and recommendations. Lyrics are retrieved through LRCLib.
 
-No user account, API key, or third-party music API subscription is required.
+Rather than focusing only on basic playback, MusicAPI aims to deliver a complete listening environment with a desktop-inspired interface and browser-native audio capabilities.
 
-### Highlights
+### Project Philosophy
 
-- Apple Music-inspired Liquid Glass design
-- JioSaavn-powered music discovery and streaming
-- Full-screen immersive Now Playing experience
-- Live synchronized lyrics
-- Infinite Radio and personalized recommendations
-- Advanced audio equalizer and visualizers
-- Local playlists, favorites, and listening history
-- Animated Music Search Mate-inspired search experience
+- **Immersive:** A visually rich interface designed around album artwork, motion, and depth.
+- **Functional:** Search, discovery, playback, lyrics, playlists, and library management in one application.
+- **Personal:** Favorites, listening history, playlists, and preferences stored locally.
+- **Interactive:** Real-time visualizers, animated controls, and synchronized playback experiences.
+- **Accessible:** A browser-based experience without requiring a dedicated desktop application.
 
 ---
 
-## Screenshots
+## Core Highlights
 
-> Add your actual project screenshots below.
-
-| Home | Search |
-|:---:|:---:|
-| ![Home](docs/screenshots/Home.png) | ![Search](docs/screenshots/Search.png) |
-
-| Now Playing | Library |
-|:---:|:---:|
-| ![Now Playing](docs/screenshots/NowPlaying.png) | ![Library](docs/screenshots/Library.png) |
+| Category | Capabilities |
+|---|---|
+| Music Source | JioSaavn integration |
+| Backend | Python + Flask |
+| Lyrics | LRCLib |
+| Interface | Liquid Glass design |
+| Search | Songs, albums, artists, playlists |
+| Playback | Streaming, queue, shuffle, repeat |
+| Audio Quality | Selectable stream quality |
+| Visualizations | Five visualization modes |
+| Equalizer | 10-band Web Audio EQ |
+| Personal Library | Favorites, history, playlists |
+| Local Audio | Browser-based local media playback |
+| Persistence | Browser localStorage |
+| Deployment | Docker-based Render configuration |
 
 ---
 
 ## Features
 
-### 01. Interface & Experience
+### 01. Interface & User Experience
 
-- Apple Music-inspired Liquid Glass interface.
+The interface is designed to resemble a polished desktop music application while remaining entirely browser-based.
+
+**Application shell**
 - Compact 48px title bar.
-- Acrylic sidebar with collapsible navigation.
-- Floating player dock with translucent glass effects.
-- Responsive search popovers and context menus.
-- Light and dark themes.
-- Smooth transitions and carefully designed animations.
+- Backward and forward navigation.
+- Integrated theme controls.
+- Collapsible navigation sidebar.
+- 256px expanded sidebar layout.
+- Compact 64px navigation rail.
+- Dedicated search area.
+- Floating playback dock.
 
-### 02. Music Discovery
+**Liquid Glass design**
+- Translucent acrylic surfaces.
+- Carefully layered blur effects.
+- Glass-style search controls.
+- Floating popovers and context menus.
+- Subtle highlights and reflections.
+- Smooth transitions and interactive states.
 
-- Trending tracks and new releases.
-- Featured albums and playlists.
-- Top artists and artist discovery.
-- Mood-based exploration:
-  - Energize
-  - Relax
-  - Workout
-  - Commute
-  - Focus
-- Recently played collections.
-- Unified search across songs, albums, artists, and playlists.
+Liquid Glass styling is intentionally concentrated around the search bar, playback dock, and popovers to maintain visual consistency without overwhelming the interface.
 
-### 03. Advanced Search Experience
+**Themes**
+- Light theme.
+- Dark theme.
+- Theme switching from the title bar.
+- Consistent appearance across major application views.
 
-Inspired by the visual language of Music Search Mate.
+### 02. Home & Music Discovery
 
-- Animated glass query chip.
+The home screen provides a central location for discovering music.
+
+**Discovery sections**
+- Trending music.
+- Recently played tracks.
+- New releases.
+- Featured albums.
+- Featured playlists.
+- Top artists.
+- Recommended collections.
+
+**Mood-based exploration**
+
+Explore music through dedicated mood categories:
+
+- All
+- Energize
+- Relax
+- Workout
+- Commute
+- Focus
+
+**Collection browsing**
+- Horizontally navigable music shelves.
+- Album and playlist artwork.
+- Carousel navigation arrows.
+- Featured content presentation.
+- Direct navigation to supported detail pages.
+
+### 03. Advanced Search
+
+MusicAPI includes a unified search experience designed to make music discovery more engaging.
+
+**Search capabilities**
+- Song search.
+- Album search.
+- Artist search.
+- Playlist search.
+- Autocomplete suggestions.
+- Search result filtering.
+- Top result presentation.
+- Top songs section.
+
+**Search categories**
+- All
+- Songs
+- Albums
+- Artists
+- Playlists
+
+**Search interaction**
+- Keyboard-accessible search.
+- Ctrl+K search activation.
+- Autocomplete popover.
+- Animated loading experience.
+- Dedicated result presentation.
+
+### 04. Animated Search Splash
+
+The search experience includes a custom animated splash sequence.
+
+**Visual elements**
+- Glass-style query chip.
 - Three-dimensional fanned album-card deck.
-- Shimmering loading status.
-- Sliding progress animation.
+- Dynamic card positioning.
+- Continuous card shuffling.
+- Shimmering status indicator.
+- Animated progress bar.
 - Rotating music facts.
+- Artwork reveal effects.
+- Flash sweep when actual album covers become available.
 - Animated transition into search results.
-- Album artwork reveal and flash-sweep effects.
 
-### 04. Music Library
+The splash remains visible for at least 2.8 seconds to provide a consistent transition rather than briefly flashing during fast searches.
 
-A complete personal music collection stored locally in the browser.
+### 05. Personal Music Library
 
+The Library provides a central location for managing music collections.
+
+**Library sections**
 - Recently Added
 - Artists
 - Albums
@@ -112,147 +218,444 @@ A complete personal music collection stored locally in the browser.
 - Local Media
 - Radio
 - Playlists
-- Listening History
+- History
 
-Additional library features:
+**Album browsing**
+- Three-dimensional Cover Flow.
+- Perspective-based artwork presentation.
+- Rotation effects.
+- Previous and next navigation.
+- Grid view.
+- Carousel-style browsing.
 
-- 3D Cover Flow with perspective effects.
-- Grid and carousel views.
-- Playlist creation and deletion.
-- Import playlists using JioSaavn links or IDs.
-- Add tracks to existing playlists.
-- Local audio file playback without uploading files.
+**Track management**
+- Browse saved music.
+- Open album and artist details.
+- Add tracks to playlists.
+- Manage favorites.
+- Access listening history.
+- Play locally selected audio files.
 
-### 05. Advanced Music Player
+### 06. Album, Artist & Playlist Pages
 
-- High-quality AAC audio streams.
-- Selectable streaming quality.
-- 68-bar animated audio seekbar.
+Dedicated detail views provide contextual information and playback controls.
+
+**Album pages**
+- Album artwork.
+- Album information.
+- Track listing.
+- Play controls.
 - Shuffle playback.
-- Repeat modes: Off, All, and One.
-- Volume control and mute.
-- Three-tier playback queue:
-  - Yours
-  - Context
-  - Autoplay / Infinite Radio
-- MP3 download at the selected quality.
-- Track sharing through URL parameters.
+- Track selection.
 
-### 06. Immersive Now Playing
+**Artist pages**
+- Artist biography.
+- Follower information.
+- Top songs.
+- Albums.
+- Artist-focused music browsing.
 
-A dedicated full-screen listening experience.
+**Playlist pages**
+- Playlist artwork and details.
+- Track listing.
+- Play and shuffle controls.
+- Add-to-playlist functionality.
+- Playlist management.
 
-- Fluid animated mesh background.
-- Dynamic artwork-based color palette.
-- 3D-tilt album artwork with sheen effects.
-- Blurred artwork and atmospheric lighting.
-- Live synchronized lyrics.
-- Automatic lyric scrolling.
+### 07. Advanced Playback Engine
+
+The playback system is designed around a persistent floating player and a contextual playback queue.
+
+**Playback controls**
+- Play and pause.
+- Previous and next track.
+- Seek forward and backward.
+- Volume adjustment.
+- Mute and unmute.
+- Shuffle mode.
+- Repeat all.
+- Repeat one.
+- Playback quality selection.
+
+**Audio streaming**
+- JioSaavn-powered stream retrieval.
+- AAC audio streams.
+- Multiple available streaming qualities.
+- Dynamic track information.
+- Persistent playback controls.
+
+**68-bar audio seekbar**
+- Dynamic 68-bar waveform-style presentation.
+- Track-seeded bar visualization.
+- Interactive seeking.
+- Current playback position.
+- Total duration display.
+
+**Three-tier playback queue**
+
+The queue is organized into three logical sections:
+
+1. **Yours** — Tracks selected by the listener.
+2. **Context** — Tracks associated with the current album, playlist, or listening context.
+3. **Autoplay / Infinite Radio** — Additional recommended tracks for continuous playback.
+
+This structure allows the listening session to continue beyond the manually selected tracks.
+
+### 08. Floating Player Dock
+
+The persistent playback dock provides access to essential controls without leaving the current page.
+
+**Dock capabilities**
+- Current track information.
+- Album artwork.
+- Playback controls.
+- Seekbar.
+- Volume controls.
+- Shuffle and repeat.
+- Audio quality selector.
+- Download action.
+- Queue access.
+
+The dock uses a floating Liquid Glass presentation to maintain visual separation from the main application content.
+
+### 09. Full-Screen Now Playing
+
+Now Playing is a dedicated immersive listening environment.
+
+**Dynamic background**
+- Animated fluid mesh.
+- Artwork-based color palette.
+- Blurred album artwork.
+- Atmospheric lighting.
+- WebGL-based visual background.
+- Cursor-responsive glow effects.
+
+**Album artwork**
+- Three-dimensional tilt interaction.
+- Sheen effects.
+- Depth and perspective.
+- Dynamic presentation.
+
+**Lyrics presentation**
+- Borderless synchronized lyrics.
+- Automatic scrolling.
+- Graduated depth-of-field blur.
+- Highlighted current lyric.
 - Instrumental section indicators.
-- Multiple audio visualizers:
-  - Classic
-  - Bars
-  - Particles
-  - Starfield
-  - Scope
 
-Visualizers are driven by the Web Audio API's real-time `AnalyserNode`.
+**Now Playing controls**
+- Playback controls.
+- Track navigation.
+- Lyrics access.
+- Queue access.
+- Download action.
+- Visualizer selection.
 
-### 07. Lyrics & Queue
+### 10. Audio Visualizers
 
-- Lyrics drawer with a dedicated side panel.
-- LRCLib integration.
-- Plain and synchronized lyrics.
-- Automatic scrolling for timed lyrics.
-- Up Next queue management.
-- Context-aware playback controls.
+MusicAPI includes five audio visualization modes.
 
-### 08. Equalizer & Audio DSP
+| Visualizer | Description |
+|---|---|
+| Classic | Traditional audio visualization |
+| Bars | Frequency-based animated bars |
+| Particles | Particle-based audio effects |
+| Starfield | Animated starfield presentation |
+| Scope | Oscilloscope-inspired waveform |
 
-A built-in ten-band Web Audio equalizer.
+Visualizations use the Web Audio API's `AnalyserNode` to obtain real-time audio frequency and waveform information.
 
-- 31Hz–16kHz frequency range.
-- Eight built-in audio presets.
-- Real-time equalizer adjustments.
-- Web Audio API-based processing.
+### 11. Lyrics System
 
-### 09. Personalization & Extras
+Lyrics are retrieved through LRCLib.
 
-- Favorites and listening history.
-- Local playlist persistence.
-- 2026 Replay listening statistics.
+**Supported lyric data**
+- Plain lyrics.
+- Synchronized LRC lyrics.
+- Artist and title-based lookup.
+
+**Playback integration**
+- Current lyric tracking.
+- Automatic lyric scrolling.
+- Timed lyric synchronization.
+- Instrumental section indicators.
+- Dedicated lyrics drawer.
+- Full-screen lyrics presentation.
+
+### 12. Equalizer & Audio DSP
+
+A built-in ten-band equalizer provides real-time audio customization.
+
+**Frequency bands**
+- 31Hz
+- 62Hz
+- 125Hz
+- 250Hz
+- 500Hz
+- 1kHz
+- 2kHz
+- 4kHz
+- 8kHz
+- 16kHz
+
+**Capabilities**
+- Ten-band frequency adjustment.
+- Eight built-in presets.
+- Real-time audio processing.
+- Browser-native Web Audio integration.
+- Adjustable listening profile.
+
+### 13. Playlists & Personalization
+
+Personal music organization is handled through browser-local storage.
+
+**Playlist management**
+- Create playlists.
+- Delete playlists.
+- Import playlists.
+- Add tracks to playlists.
+- Browse playlist contents.
+
+**Import support**
+- JioSaavn playlist links.
+- JioSaavn playlist IDs.
+
+**Personal collections**
+- Favorites.
+- Listening history.
+- Recently played tracks.
+- Recently added music.
+- Local playlists.
+
+**2026 Replay**
+- Listening statistics.
+- Personal music activity.
+- Replay-oriented listening summaries.
+
+### 14. Local Media
+
+MusicAPI also supports playback of audio files selected from the user's device.
+
+- Select local audio files through the browser file picker.
+- Play supported local audio formats.
+- Access local media through the library.
+- Keep local files on the user's device.
+
+Local audio files are played locally and are not uploaded to the application server.
+
+### 15. Downloads & Sharing
+
+**Download functionality**
+- Download button in the floating player dock.
+- Download button in Now Playing.
+- MP3 download through the backend.
+- Selected quality parameter.
+- Existing right-click download action.
+
+**Track sharing**
+- Shareable track URLs.
+- Track identification through URL parameters.
+- Direct track linking using `?track=<id>`.
+
+### 16. Context Menus & Navigation
+
+Additional interaction features include:
+
 - Right-click context menus.
-- Copyable track share links.
-- Keyboard shortcuts.
-- Light and dark themes.
-- Local media playback.
-- Track downloads.
+- Track-specific actions.
+- Search shortcuts.
+- Back and forward navigation.
+- Popover interactions.
+- Overlay dismissal.
+- Keyboard-controlled playback.
+
+---
+
+## Interface Screenshots
+
+Add real screenshots of your running application in the following locations.
+
+| Screen | Suggested filename |
+|---|---|
+| Home | `Home.png` |
+| Search | `Search.png` |
+| Library | `Library.png` |
+| Now Playing | `NowPlaying.png` |
+| Album Details | `Album.png` |
+| Artist Details | `Artist.png` |
+| Equalizer | `Equalizer.png` |
+
+Example:
+
+```text
+docs/
+└── screenshots/
+    ├── Home.png
+    ├── Search.png
+    ├── Library.png
+    ├── NowPlaying.png
+    ├── Album.png
+    ├── Artist.png
+    └── Equalizer.png
+```
 
 ---
 
 ## Architecture
 
-MusicAPI uses a Flask-based Python backend with a browser-based frontend.
+MusicAPI follows a backend/frontend architecture.
 
 ```text
-MusicAPI
-│
-├── app.py                 # Flask application and API routes
-├── jiosaavn.py            # JioSaavn integration
-├── music_api.py           # Music API backend
-├── requirements.txt       # Python dependencies
-├── render.yaml            # Render deployment configuration
-│
-├── templates/             # HTML templates
-├── static/
-│   ├── css/               # Stylesheets
-│   ├── js/                # Frontend logic
-│   └── assets/            # Images, fonts and visual assets
-│
-└── docs/
-    └── screenshots/       # Project screenshots
+                 USER BROWSER
+                       │
+                       ▼
+             FLASK WEB APPLICATION
+                       │
+          ┌────────────┼────────────┐
+          │            │            │
+          ▼            ▼            ▼
+      DISCOVERY      SEARCH       PLAYER
+          │            │            │
+          └────────────┼────────────┘
+                       │
+                       ▼
+                MUSIC BACKEND
+                       │
+                       ▼
+                  JIOSAAVN
+                       │
+             ┌─────────┴─────────┐
+             ▼                   ▼
+        METADATA             AUDIO STREAMS
+
+                       │
+                       ▼
+                  LRCLIB
+                       │
+                       ▼
+                 LYRICS DATA
+
+                       │
+                       ▼
+              BROWSER LOCAL STORAGE
+                       │
+             ┌─────────┼─────────┐
+             ▼         ▼         ▼
+          FAVORITES PLAYLISTS  HISTORY
 ```
 
-*The tree above is a suggested documentation layout. Adjust it to match the actual repository structure.*
+### Backend Responsibilities
 
-### Technology Stack
+- Serve the web application.
+- Process music search requests.
+- Retrieve music metadata.
+- Retrieve album and artist details.
+- Resolve streaming information.
+- Generate recommendation responses.
+- Retrieve lyrics.
+- Handle download requests.
+- Provide application health information.
 
-| Layer | Technology |
+### Frontend Responsibilities
+
+- Render application interface.
+- Manage navigation and application views.
+- Display music discovery sections.
+- Control playback.
+- Maintain the playback queue.
+- Synchronize lyrics.
+- Render audio visualizations.
+- Manage browser-local collections.
+- Handle local media playback.
+
+---
+
+## Technology Stack
+
+| Technology | Purpose |
 |---|---|
-| Backend | Python, Flask |
-| Music source | JioSaavn |
-| Music integration | `jiosaavn.py`, `music_api.py` |
-| Lyrics | LRCLib |
-| Audio processing | Web Audio API |
-| Visualizations | Canvas / WebGL |
-| Storage | Browser localStorage |
-| Deployment | Docker, Render |
+| Python | Backend programming language |
+| Flask | Web application and API framework |
+| JavaScript | Frontend application logic |
+| HTML5 | Application structure |
+| CSS3 | Styling and visual effects |
+| JioSaavn | Music metadata and streaming source |
+| LRCLib | Lyrics retrieval |
+| Web Audio API | Audio processing and visualization |
+| Canvas | Visual effects and rendering |
+| WebGL | Animated background effects |
+| localStorage | Browser-side persistence |
+| Docker | Containerized deployment |
+| Gunicorn | Production WSGI server |
+
+---
+
+## Project Structure
+
+The following is a documentation-oriented example. Keep the actual filenames and directories consistent with the repository.
+
+```text
+MusicAPI/
+│
+├── app.py
+├── jiosaavn.py
+├── music_api.py
+├── requirements.txt
+├── render.yaml
+├── Dockerfile
+│
+├── templates/
+│   └── index.html
+│
+├── static/
+│   ├── css/
+│   ├── js/
+│   ├── fonts/
+│   ├── images/
+│   └── assets/
+│
+├── docs/
+│   └── screenshots/
+│
+└── README.md
+```
 
 ---
 
 ## Installation
 
-### Requirements
+### Prerequisites
 
-- Python 3.10+
-- pip
-- Git
+Before running MusicAPI, make sure you have:
 
-### 1. Clone the repository
+- Python 3.10 or newer.
+- pip package manager.
+- Git.
+- A modern web browser.
+- An active internet connection.
+
+### 1. Clone the Repository
 
 ```bash
 git clone YOUR_REPOSITORY_URL
 cd YOUR_PROJECT_FOLDER
 ```
 
-Replace the placeholders with your actual GitHub repository URL and folder name.
+Replace the placeholders with your actual repository URL and project directory.
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
 
 **Windows PowerShell**
 
 ```powershell
 python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks script execution, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
@@ -263,91 +666,144 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+### 3. Upgrade pip
+
+```bash
+python -m pip install --upgrade pip
+```
+
+### 4. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Start the application
+### 5. Run the Application
 
 ```bash
 python app.py
 ```
 
-Open your browser:
+### 6. Open MusicAPI
+
+Navigate to:
 
 ```text
 http://127.0.0.1:5000
 ```
 
+The application should now be accessible through your browser.
+
 ---
 
-## Deployment
+## Configuration
 
-### Deploy with Render
+MusicAPI is designed to run without requiring user-provided API credentials.
 
-The repository includes a `render.yaml` configuration for Docker-based deployment.
+### External Services
 
-1. Push the project to GitHub.
-2. Open [Render](https://render.com/).
-3. Create a new deployment from your GitHub repository.
-4. Let Render detect the deployment configuration.
-5. Deploy the application.
+| Service | Purpose |
+|---|---|
+| JioSaavn | Music metadata and audio streams |
+| LRCLib | Plain and synchronized lyrics |
 
-The application includes a health-check endpoint:
+### Environment Variables
 
-```text
-/api/health
-```
+No environment variables are required by the documented default configuration.
 
-For manual production execution:
-
-```bash
-gunicorn app:app --bind 0.0.0.0:$PORT
-```
-
-No environment variables are required according to the current project configuration.
+For production deployment, configure the host and port according to the hosting provider.
 
 ---
 
 ## API Reference
 
-All endpoints are served by the Flask backend.
+All endpoints are exposed through the Flask backend.
+
+### Discovery
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/discover` | Trending, new releases, albums, playlists and artists |
+| GET | `/api/discover` | Retrieve discovery content |
+
+The discovery response provides trending music, new releases, albums, playlists, and top artists.
+
+### Search
+
+| Method | Endpoint | Description |
+|---|---|---|
 | GET | `/api/search?query=` | Unified music search |
-| GET | `/api/search/songs?query=&limit=` | Search songs |
+| GET | `/api/search/songs?query=&limit=` | Song search |
 | GET | `/api/suggest?query=` | Search autocomplete |
-| GET | `/api/songs/<id>` | Song details |
-| GET | `/api/albums/<id>` | Album details |
-| GET | `/api/playlists/<id>` | Playlist details |
-| GET | `/api/artists/<id>` | Artist details |
-| GET | `/api/recommendations/<id>` | Similar tracks and radio recommendations |
-| GET | `/api/lyrics?artist=&title=` | Plain and synchronized lyrics |
-| GET | `/api/download/<id>?quality=` | Download track audio |
+
+The unified search supports songs, albums, artists, playlists, and top-query results.
+
+### Music Details
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/songs/<id>` | Retrieve song details |
+| GET | `/api/albums/<id>` | Retrieve album details |
+| GET | `/api/playlists/<id>` | Retrieve playlist details |
+| GET | `/api/artists/<id>` | Retrieve artist details |
+
+### Recommendations
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/recommendations/<id>` | Retrieve similar tracks for a seed track |
+
+The recommendation endpoint powers the Infinite Radio experience.
+
+### Lyrics
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/lyrics?artist=&title=` | Retrieve plain and synchronized lyrics |
+
+### Downloads
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/download/<id>?quality=` | Retrieve an MP3 download response |
+
+The available quality options depend on the stream formats returned by the music source.
+
+### Health
+
+| Method | Endpoint | Description |
+|---|---|---|
 | GET | `/api/health` | Application health check |
 
 ### Example Requests
 
-Search for music:
+Search for a song:
 
 ```http
 GET /api/search?query=Arijit%20Singh
 ```
 
-Get song details:
+Search for songs:
+
+```http
+GET /api/search/songs?query=Tum%20Hi%20Ho&limit=10
+```
+
+Retrieve song details:
 
 ```http
 GET /api/songs/SONG_ID
 ```
 
-Fetch lyrics:
+Retrieve recommendations:
 
 ```http
-GET /api/lyrics?artist=Arijit%20Singh&title=Song%20Name
+GET /api/recommendations/SONG_ID
+```
+
+Retrieve lyrics:
+
+```http
+GET /api/lyrics?artist=Arijit%20Singh&title=Tum%20Hi%20Ho
 ```
 
 Check application health:
@@ -360,13 +816,17 @@ GET /api/health
 
 ## Keyboard Shortcuts
 
+MusicAPI includes keyboard shortcuts for common listening and navigation actions.
+
 | Shortcut | Action |
 |---|---|
 | `Space` | Play / Pause |
-| `Ctrl + K` | Open Search |
-| `← / →` | Seek backward / forward |
-| `↑ / ↓` | Volume up / down |
-| `M` | Mute / Unmute |
+| `Ctrl + K` | Open search |
+| `←` | Seek backward |
+| `→` | Seek forward |
+| `↑` | Increase volume |
+| `↓` | Decrease volume |
+| `M` | Toggle mute |
 | `L` | Toggle lyrics |
 | `N` | Next track |
 | `Esc` | Close active overlay |
@@ -375,42 +835,138 @@ GET /api/health
 
 ---
 
-## Version History
+## Deployment
 
-### v3.1.1
+### Render Deployment
 
-**Recommendation engine fix**
+The project includes a `render.yaml` configuration for Docker-based deployment.
 
-- Fixed an issue where `/api/recommendations/<id>` could return an empty list for tracks with a `general` mood.
-- Added a final fallback using the seed artist's songs.
-- Improved reliability of Infinite Radio for tracks without specific mood keywords.
+**Deployment steps**
 
-### v3.1.0
+1. Push your project to GitHub.
+2. Sign in to Render.
+3. Create a new deployment using your repository.
+4. Configure the service to use the repository's deployment configuration.
+5. Wait for the Docker build to complete.
+6. Open the generated application URL.
 
-**Search, player and visual improvements**
+### Production Command
 
-- Reworked the Music Search Mate-inspired search splash.
-- Added animated album-card shuffling and artwork reveal effects.
-- Added MP3 download buttons to the player dock and Now Playing interface.
-- Integrated the WebGL lavender-field background into Now Playing.
-- Fixed the Now Playing top bar auto-hide behavior.
+The documented production server command is:
 
-### v3.1.1 changes
+```bash
+gunicorn app:app --bind 0.0.0.0:$PORT
+```
 
-The recommendation fallback described above is the latest change included in this release.
+### Health Check
+
+Configure the deployment health-check path as:
+
+```text
+/api/health
+```
+
+### Deployment Notes
+
+- Ensure all dependencies are listed in `requirements.txt`.
+- Verify the Docker configuration before deploying.
+- Confirm that the application binds to the hosting provider's assigned port.
+- External music and lyrics services must be reachable from the deployed environment.
 
 ---
 
-## Desktop Features Not Included
+## Troubleshooting
 
-The web edition focuses on browser-native capabilities. The following desktop-only features are not included:
+### Application Does Not Start
+
+Verify Python:
+
+```bash
+python --version
+```
+
+Upgrade pip and reinstall dependencies:
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### Music Search Returns No Results
+
+- Check your internet connection.
+- Verify that the music source is reachable.
+- Inspect the Flask terminal output.
+- Try a different search query.
+
+### Playback Does Not Start
+
+- Verify that the selected track has a valid stream.
+- Check browser console errors.
+- Confirm that the audio source is reachable.
+- Try another available quality.
+
+### Lyrics Are Not Available
+
+Not every track has synchronized lyrics. Try another track or verify that the artist and title information are correct.
+
+### Recommendations Are Empty
+
+Recommendations depend on the availability of seed-track information and matching music data. Try a different seed track.
+
+### Deployment Health Check Fails
+
+- Confirm that the Flask application starts successfully.
+- Verify the configured port.
+- Check the `/api/health` endpoint.
+- Inspect the deployment logs.
+
+---
+
+## Version History
+
+### v3.1.1 — Recommendation Reliability
+
+- Fixed an issue where `/api/recommendations/<id>` could return an empty list for tracks classified with a general mood.
+- Added a final fallback using songs from the seed artist.
+- Improved Infinite Radio behavior for tracks without romantic, sad, or dance-related mood keywords.
+- Improved recommendation availability for general-purpose tracks.
+
+### v3.1.0 — Search & Player Enhancements
+
+**Search experience**
+- Improved the animated search splash.
+- Added an animated album-card deck.
+- Introduced continuous card shuffling during result loading.
+- Added a flash sweep when real artwork becomes available.
+- Enforced a minimum splash duration of 2.8 seconds.
+
+**Playback**
+- Added download controls to the player dock.
+- Added download controls to the Now Playing bottom row.
+- Preserved the existing right-click download action.
+
+**Visual experience**
+- Integrated the animated WebGL background into Now Playing.
+- Added fluid noise-based background effects.
+- Added artwork-focused glass lens effects.
+- Improved cursor-responsive glow.
+
+**Interface fixes**
+- Fixed the Now Playing top-bar auto-hide behavior when the cursor remains stationary over it.
+
+---
+
+## Current Limitations
+
+The browser edition focuses on web-native functionality. The following desktop-only capabilities are not included:
 
 - Rust `napi-rs` performance core.
 - Electron IPC integration.
 - Windows auto-updater.
 - Discord Rich Presence.
 - PartySync real-time shared listening.
-- AutoEQ headphone profile database.
+- AutoEQ's 17,703 headphone profiles.
 - Machine-learning vocal separation.
 - Native local-directory scanner.
 - Twelve additional desktop lyric visualizers.
@@ -418,59 +974,42 @@ The web edition focuses on browser-native capabilities. The following desktop-on
 
 ---
 
-## Credits
+## Privacy & Data
 
-This project builds upon the work and ideas of the following projects:
+MusicAPI uses browser-local storage for personal listening data and collections.
 
-- **Music Search Mate** — Search splash inspiration and animation concepts.  
-  [vonavikon/music-search-mate](https://github.com/vonavikon/music-search-mate)
+- Favorites are stored locally.
+- Playlists are stored locally.
+- Listening history is stored locally.
+- Local media playback does not upload selected files.
+- Music and lyrics requests communicate with their respective external services.
 
-- **JioSaavn API** — Music backend implementation, ported to Python.  
-  [sumitkolhe/jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api)
-
-- **LRCLib** — Lyrics and synchronized lyric data.  
-  [lrclib.net](https://lrclib.net/)
-
-- **Apple Music** — Interface and interaction design inspiration.
-
-All third-party components and assets remain subject to their respective licenses.
+Clearing browser site data may remove locally stored playlists, favorites, history, and preferences.
 
 ---
 
 ## Disclaimer
 
-MusicAPI is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by Apple, JioSaavn, or LRCLib.
+MusicAPI is an independent, unofficial music-player project. It is not affiliated with or endorsed by Apple or JioSaavn.
 
-Music availability, streaming quality, metadata, and download functionality depend on the availability and behavior of external services.
+Music metadata, audio streams, lyrics, recommendations, and download availability depend on external services and may change without notice.
 
-Users are responsible for ensuring that their use of the application complies with applicable laws, copyright requirements, and the terms of the services involved.
-
----
-
-## Contributing
-
-Contributions, bug reports, and feature suggestions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Make your changes.
-4. Test your changes locally.
-5. Submit a pull request with a clear description.
-
-For bug reports, include reproduction steps, expected behavior, actual behavior, and relevant logs.
+Users are responsible for complying with applicable copyright laws, service terms, and other relevant regulations when accessing or using music through the application.
 
 ---
 
 ## License
 
-This project is distributed under the license included in the repository.
+See the repository's `LICENSE` file for the applicable license terms.
 
-Third-party libraries, services, and assets retain their respective licenses.
+Third-party dependencies and included assets may be subject to their own license conditions.
 
 ---
 
 <p align="center">
   <strong>MusicAPI</strong>
   <br />
-  <sub>Discover music. Experience sound. Stay in the flow.</sub>
+  <sub>A listening experience beyond the ordinary.</sub>
+  <br /><br />
+  <a href="#musicapi-311">Back to top ↑</a>
 </p>
