@@ -10,6 +10,7 @@ No API key, no account. Only stdlib + requests.
 """
 
 import base64
+import html
 import json
 import random
 
@@ -192,7 +193,7 @@ def create_artist_map_payload(artist):
         return None
     return {
         "id": artist.get("id"),
-        "name": artist.get("name"),
+        "name": html.unescape(str(artist.get("name") or "")),
         "role": artist.get("role"),
         "image": create_image_links(artist.get("image") or ""),
         "type": artist.get("type"),
@@ -213,7 +214,7 @@ def create_song_payload(song):
     artist_map = more.get("artistMap") or {}
     return {
         "id": song.get("id"),
-        "name": song.get("title"),
+        "name": html.unescape(str(song.get("title") or "")),
         "type": song.get("type"),
         "year": song.get("year") or None,
         "releaseDate": more.get("release_date") or None,
@@ -249,8 +250,8 @@ def create_album_payload(album):
     songs = album.get("list")
     return {
         "id": album.get("id"),
-        "name": album.get("title"),
-        "description": album.get("header_desc"),
+        "name": html.unescape(str(album.get("title") or "")),
+        "description": html.unescape(str(album.get("header_desc") or "")),
         "type": album.get("type"),
         "year": _to_int(album.get("year")),
         "playCount": _to_int(album.get("play_count")),
@@ -276,8 +277,8 @@ def create_playlist_payload(playlist):
     artists = more.get("artists")
     return {
         "id": playlist.get("id"),
-        "name": playlist.get("title"),
-        "description": playlist.get("header_desc"),
+        "name": html.unescape(str(playlist.get("title") or "")),
+        "description": html.unescape(str(playlist.get("header_desc") or "")),
         "type": playlist.get("type"),
         "year": _to_int(playlist.get("year")),
         "playCount": _to_int(playlist.get("play_count")),

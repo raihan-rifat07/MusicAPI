@@ -358,16 +358,17 @@ def get_discover_data(language=None):
         lang_prefix = f"{language.strip().capitalize()} "
 
     
-    trending_songs = search_tracks(f"{lang_prefix}Top Hits", limit=8)
-    
-    
-    featured_albums = search_albums(f"{lang_prefix}New Releases", limit=6)
-    
-    
-    featured_playlists = search_playlists(f"{lang_prefix}Hits", limit=6)
-    
-    
-    new_releases = search_tracks(f"{lang_prefix}New 2025", limit=8)
+    # parallel: the four sections are independent JioSaavn calls
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        f_trend = ex.submit(search_tracks, f"{lang_prefix}Top Hits", limit=8)
+        f_alb = ex.submit(search_albums, f"{lang_prefix}New Releases", limit=6)
+        f_pl = ex.submit(search_playlists, f"{lang_prefix}Hits", limit=6)
+        f_new = ex.submit(search_tracks, f"{lang_prefix}New 2025", limit=8)
+        trending_songs = f_trend.result()
+        featured_albums = f_alb.result()
+        featured_playlists = f_pl.result()
+        new_releases = f_new.result()
     if not new_releases:
         new_releases = search_tracks(f"{lang_prefix}Latest", limit=8)
     
@@ -425,13 +426,9 @@ def search_all(query):
         }
         
         if payload:
-            
-            
-            if payload.get('songs', {}).get('results'):
-                for track in payload['songs']['results']:
-                    parsed = _parse_song_payload(track)
-                    if parsed:
-                        results['songs'].append(parsed)
+            # Songs: autocomplete items carry no stream URL / duration, so
+            # use the full search endpoint for the songs section instead.
+            results['songs'] = search_tracks(query, limit=10)
             
             if payload.get('albums', {}).get('results'):
                 for album in payload['albums']['results']:
@@ -573,20 +570,20 @@ def get_artist_details(artist_id):
         if data:
             
             
-            image_url = _clean_image_url(next((img['url'] for img in reversed(data.get('image', []))
+            image_url = _clean_image_url(next((img['url'] for img in reversed(data.get('image') or [])
                             if isinstance(img, dict) and img.get('url')), ''))
             
             
             top_songs = []
-            for track in data.get('topSongs', []):
+            for track in (data.get('topSongs') or []):
                 parsed = _parse_song_payload(track)
                 if parsed:
                     top_songs.append(parsed)
                     
             
             top_albums = []
-            for album in data.get('topAlbums', []):
-                album_img = _clean_image_url(next((img['url'] for img in reversed(album.get('image', []))
+            for album in (data.get('topAlbums') or []):
+                album_img = _clean_image_url(next((img['url'] for img in reversed(album.get('image') or [])
                                 if isinstance(img, dict) and img.get('url')), ''))
                 top_albums.append({
                     'id': str(album.get('id', '')),

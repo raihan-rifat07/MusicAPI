@@ -1,6 +1,7 @@
 services:
   - type: web
-    name: MusicAPI
+    name: WaveformWeb
     env: docker
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
     plan: free
