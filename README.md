@@ -1,3 +1,16 @@
+## v2.0.0 — Self-hosted JioSaavn backend (merged)
+
+The app used to call a friend's deployed JioSaavn API (`hehe-jet-beta.vercel.app`) for every search, song, album, playlist, artist, recommendation and download. If that deployment ever went down, the whole app died. **v2.0.0 removes that dependency completely** — the backend now talks directly to JioSaavn itself:
+
+- **New `jiosaavn.py`** — pure-Python port of the relevant parts of [sumitkolhe/jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api) (MIT). Same `api.php` endpoints (`search.getResults`, `autocomplete.get`, `song.getDetails`, `content.getAlbumDetails`, `playlist.getDetails`, `artist.getArtistPageDetails`, `webradio.createEntityStation` + `webradio.getSong`), same payload shapes, so the UI and `music_api.py` parsers did not change.
+- **Stream URLs decrypted locally** — JioSaavn returns `encrypted_media_url` (DES-ECB, key `38346591`); `jiosaavn.py` decrypts it with a dependency-free pure-Python DES implementation and builds the 12/48/96/160/320kbps links. Verified live: 320kbps link returns real audio.
+- **`music_api.py`** — same function names/signatures, now calls `jiosaavn.*` instead of HTTP. **`/api/download`** in `app.py` now looks the song up locally too.
+- **No new dependencies, no env vars, no API key, no account.** `requirements.txt`, `Dockerfile`, `render.yaml` unchanged — same Render deploy, same start command.
+- **Lyrics unchanged** — still LRCLib + lyrics.ovh fallbacks in `app.py`.
+- **Known note:** JioSaavn's radio endpoint (`webradio.getSong`) returns "No new song found" from this dev VM's IP, while the same code on Vercel returns real suggestions — so on Render it should work as before. Either way Infinite Radio keeps working: when the station returns nothing, the existing mood/search fallback fills the queue (verified: 10 romantic Arijit picks for "Tum Hi Ho").
+
+Verified live 2026-11-30: search, unified search, albums (Bhediya, 6 tracks), playlists (28 tracks), artist (Arijit Singh, 110M followers, bio), song details, discover, recommendations, MP3 download stream (5.2 MB, audio/mpeg), lyrics — plus Playwright desktop + mobile UI search, 0 page errors. See `test/test_jiosaavn.py`.
+
 # YouTube Music 
 A complete, pixel-perfect redesign of the YouTube Music streaming web app. Zero external dependencies — every icon is inline SVG, every style is hand-written CSS, every interaction is vanilla JavaScript.
 

@@ -261,18 +261,13 @@ def download_track(track_id):
         return jsonify({'error': 'Track ID is required'}), 400
     
     try:
-        
-        url = f"https://hehe-jet-beta.vercel.app/api/songs/{track_id}"
-        response = requests.get(url)
-        response.raise_for_status()
-        data = response.json()
-        
-        if not data.get('success'):
+        # Direct JioSaavn lookup (was: friend's deployed API).
+        track_data = get_song_details(track_id)
+
+        if not track_data:
             return jsonify({'error': 'Track not found'}), 404
-        
-        track_data = data.get('data', [{}])[0] if isinstance(data.get('data'), list) else data.get('data', {})
-        
-        
+
+
         download_url = None
         requested_quality = request.args.get('quality', '320kbps')
         quality_map = {
@@ -284,8 +279,8 @@ def download_track(track_id):
         }
         target_bitrate = quality_map.get(requested_quality, 320)
 
-        if track_data.get('downloadUrl'):
-            urls = track_data.get('downloadUrl', [])
+        if track_data.get('downloadUrls'):
+            urls = track_data.get('downloadUrls', [])
             
             def get_bitrate(u):
                 try:
@@ -313,8 +308,7 @@ def download_track(track_id):
             return jsonify({'error': 'Download URL not available'}), 404
         
         
-        artist_names = [artist['name'] for artist in track_data.get('artists', {}).get('primary', [])]
-        artist = ', '.join(artist_names) if artist_names else 'Unknown'
+        artist = track_data.get('artist', 'Unknown')
         name = track_data.get('name', 'Unknown')
         
         

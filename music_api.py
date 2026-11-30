@@ -1,6 +1,4 @@
-import requests
-
-MUSIC_API_BASE = "https://hehe-jet-beta.vercel.app/api"
+import jiosaavn  # direct JioSaavn client — no third-party API anymore
 
 def _clean_image_url(url):
     if not url or not isinstance(url, str):
@@ -13,19 +11,11 @@ def _clean_image_url(url):
 def search_tracks(query, page=0, limit=5):
     """Search for tracks using Music API"""
     try:
-        url = f"{MUSIC_API_BASE}/search/songs"
-        params = {
-            'query': query,
-            'page': page,
-            'limit': limit
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.search_songs(query, page=page, limit=limit)
+
         tracks = []
-        if data.get('success') and data.get('data', {}).get('results'):
-            for track in data['data']['results']:
+        if data.get('results'):
+            for track in data['results']:
                 
                 image_url = _clean_image_url(next((img['url'] for img in reversed(track.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
                 download_url = next((url['url'] for url in reversed(track.get('downloadUrl', []))), '')
@@ -97,40 +87,28 @@ def get_recommendations(track_id, limit=20):
     """Get song recommendations based on a track ID with smart mood filter"""
     try:
         
-        seed_url = f"{MUSIC_API_BASE}/songs/{track_id}"
-        seed_r = requests.get(seed_url)
-        seed_data = seed_r.json()
-        
         seed_name = ""
         seed_album = ""
         seed_artists = []
         seed_mood = "general"
-        
-        if seed_data.get('success') and seed_data.get('data'):
-            seed_track = seed_data['data'][0] if isinstance(seed_data['data'], list) else seed_data['data']
-            seed_name = seed_track.get('name', '')
-            seed_album = seed_track.get('album', {}).get('name', '') if isinstance(seed_track.get('album'), dict) else ''
-            seed_artists = [a.get('name', '') for a in seed_track.get('artists', {}).get('primary', []) if isinstance(a, dict)]
-            
-            
-            seed_mood = detect_mood(seed_name, seed_album)
-            print(f"Infinite Radio: Seed song '{seed_name}' mood detected as '{seed_mood}'")
+
+        try:
+            seed_tracks = jiosaavn.get_song_by_id(track_id)
+            if seed_tracks:
+                seed_track = seed_tracks[0]
+                seed_name = seed_track.get('name', '')
+                seed_album = seed_track.get('album', {}).get('name', '') if isinstance(seed_track.get('album'), dict) else ''
+                seed_artists = [a.get('name', '') for a in seed_track.get('artists', {}).get('primary', []) if isinstance(a, dict)]
+                seed_mood = detect_mood(seed_name, seed_album)
+                print(f"Infinite Radio: Seed song '{seed_name}' mood detected as '{seed_mood}'")
+        except Exception as e:
+            print(f"Infinite Radio: seed lookup failed: {e}")
 
         
-        url = f"{MUSIC_API_BASE}/songs/{track_id}/suggestions"
-        params = {
-            'limit': limit
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
-        if not isinstance(data, dict) or not data.get('success'):
-            print("Invalid API response format")
-            return []
-        
+        # Direct JioSaavn radio; [] when the station has nothing —
+        # the mood/search fallback below still fills the list.
         raw_recs = []
-        for track in data.get('data', []):
+        for track in jiosaavn.get_song_suggestions(track_id, limit=limit):
             if not isinstance(track, dict):
                 continue
 
@@ -288,18 +266,11 @@ def _parse_song_payload(track):
 def search_albums(query, limit=6):
     """Search for albums using the Music API"""
     try:
-        url = f"{MUSIC_API_BASE}/search/albums"
-        params = {
-            'query': query,
-            'limit': limit
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.search_albums(query, limit=limit)
+
         albums = []
-        if data.get('success') and data.get('data', {}).get('results'):
-            for album in data['data']['results']:
+        if data.get('results'):
+            for album in data['results']:
                 image_url = _clean_image_url(next((img['url'] for img in reversed(album.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
                 
                 
@@ -326,18 +297,11 @@ def search_albums(query, limit=6):
 def search_playlists(query, limit=6):
     """Search for playlists using the Music API"""
     try:
-        url = f"{MUSIC_API_BASE}/search/playlists"
-        params = {
-            'query': query,
-            'limit': limit
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.search_playlists(query, limit=limit)
+
         playlists = []
-        if data.get('success') and data.get('data', {}).get('results'):
-            for pl in data['data']['results']:
+        if data.get('results'):
+            for pl in data['results']:
                 image_url = _clean_image_url(next((img['url'] for img in reversed(pl.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
                 
                 desc_val = pl.get('description') or (f"{pl.get('songCount')} songs" if pl.get('songCount') else '')
@@ -358,17 +322,11 @@ def search_playlists(query, limit=6):
 def get_album_tracks(album_id):
     """Get all songs in an album"""
     try:
-        url = f"{MUSIC_API_BASE}/albums"
-        params = {
-            'id': album_id
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.get_album_by_id(album_id)
+
         tracks = []
-        if data.get('success') and data.get('data', {}).get('songs'):
-            for track in data['data']['songs']:
+        if data and data.get('songs'):
+            for track in data['songs']:
                 parsed = _parse_song_payload(track)
                 if parsed:
                     tracks.append(parsed)
@@ -380,17 +338,11 @@ def get_album_tracks(album_id):
 def get_playlist_tracks(playlist_id):
     """Get all songs in a playlist"""
     try:
-        url = f"{MUSIC_API_BASE}/playlists"
-        params = {
-            'id': playlist_id
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.get_playlist_by_id(playlist_id)
+
         tracks = []
-        if data.get('success') and data.get('data', {}).get('songs'):
-            for track in data['data']['songs']:
+        if data and data.get('songs'):
+            for track in data['songs']:
                 parsed = _parse_song_payload(track)
                 if parsed:
                     tracks.append(parsed)
@@ -440,18 +392,11 @@ def get_discover_data(language=None):
 def search_artists(query, limit=6):
     """Search for artists using the Music API"""
     try:
-        url = f"{MUSIC_API_BASE}/search/artists"
-        params = {
-            'query': query,
-            'limit': limit
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
-        
+        data = jiosaavn.search_artists(query, limit=limit)
+
         artists = []
-        if data.get('success') and data.get('data', {}).get('results'):
-            for artist in data['data']['results']:
+        if data.get('results'):
+            for artist in data['results']:
                 image_url = _clean_image_url(next((img['url'] for img in reversed(artist.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
                 artist_info = {
                     'id': str(artist.get('id', '')),
@@ -468,13 +413,7 @@ def search_artists(query, limit=6):
 def search_all(query):
     """Perform a global unified search across songs, albums, playlists, and artists"""
     try:
-        url = f"{MUSIC_API_BASE}/search"
-        params = {
-            'query': query
-        }
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        data = response.json()
+        payload = jiosaavn.search_all(query)
         
         results = {
             'songs': [],
@@ -485,8 +424,7 @@ def search_all(query):
             'sectionsOrder': []
         }
         
-        if data.get('success') and data.get('data'):
-            payload = data['data']
+        if payload:
             
             
             if payload.get('songs', {}).get('results'):
@@ -630,13 +568,9 @@ def _parse_bio(bio_data):
 def get_artist_details(artist_id):
     """Retrieve full details of an artist, including standard songs and albums"""
     try:
-        url = f"{MUSIC_API_BASE}/artists?id={artist_id}"
-        response = requests.get(url)
-        response.raise_for_status()
-        res_data = response.json()
-        
-        if res_data.get('success') and res_data.get('data'):
-            data = res_data['data']
+        data = jiosaavn.get_artist_by_id(artist_id)
+
+        if data:
             
             
             image_url = _clean_image_url(next((img['url'] for img in reversed(data.get('image', []))
@@ -680,15 +614,9 @@ def get_artist_details(artist_id):
 def get_song_details(track_id):
     """Retrieve full details for a single song"""
     try:
-        url = f"{MUSIC_API_BASE}/songs/{track_id}"
-        response = requests.get(url)
-        response.raise_for_status()
-        res_data = response.json()
-        
-        if res_data.get('success') and res_data.get('data'):
-            tracks_list = res_data['data']
-            if isinstance(tracks_list, list) and len(tracks_list) > 0:
-                return _parse_song_payload(tracks_list[0])
+        tracks_list = jiosaavn.get_song_by_id(track_id)
+        if tracks_list:
+            return _parse_song_payload(tracks_list[0])
         return None
     except Exception as e:
         print(f"Error in get_song_details: {str(e)}")
