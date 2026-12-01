@@ -74,7 +74,20 @@ async function api(path) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-function toast(msg) {
+/* Sileo toasts: every call gets a unique id (the lib defaults all toasts to
+   'sileo-default', which would replace instead of stack). 'msg — detail'
+   splits into title + expanding description. Falls back to the old DOM
+   toast if the lib failed to load. */
+let toastSeq = 0;
+function toast(msg, type = 'info') {
+  if (window.sileo) {
+    const kind = type === 'success' ? 'success' : type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'info';
+    const parts = String(msg).split(' — ');
+    const opts = { title: parts[0], id: 'toast-' + (++toastSeq) + '-' + Date.now() };
+    if (parts.length > 1) opts.description = parts.slice(1).join(' — ');
+    window.sileo[kind](opts);
+    return;
+  }
   const w = $('#toastWrap');
   const el = document.createElement('div');
   el.className = 'toast liquid-glass';
@@ -269,7 +282,7 @@ async function playTrack(track, contextList = null, index = -1) {
     } catch { }
   }
   const url = pickUrl(track);
-  if (!url) { toast('No stream available for this track'); return; }
+  if (!url) { toast('No stream available for this track', 'error'); return; }
   if (contextList && contextList.length) {
     state.queue.context = contextList.map(normTrack);
     state.queue.index = index >= 0 ? index : state.queue.context.findIndex((t) => t.id === track.id);
@@ -281,7 +294,7 @@ async function playTrack(track, contextList = null, index = -1) {
   ensureAudioGraph();
   if (actx && actx.state === 'suspended') actx.resume();
   audio.src = url;
-  audio.play().catch((e) => { console.warn('play failed', e); toast('Playback blocked — tap play again'); });
+  audio.play().catch((e) => { console.warn('play failed', e); toast('Playback blocked — tap play again', 'warning'); });
   recordHistory(track);
   loadLyrics(track);
   updatePlayerUI();
@@ -351,7 +364,7 @@ audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayButto
 audio.addEventListener('ended', () => nextTrack(true));
 audio.addEventListener('loadedmetadata', () => { updateTimeUI(); drawAllSeeks(); });
 audio.addEventListener('timeupdate', () => { updateTimeUI(); drawAllSeeks(); syncLyrics(); });
-audio.addEventListener('error', () => { if (audio.src) toast('Stream failed — try another track'); });
+audio.addEventListener('error', () => { if (audio.src) toast('Stream failed — try another track', 'error'); });
 setInterval(() => { if (state.isPlaying) drawAllSeeks(); }, 250);
 
 function updateTimeUI() {
@@ -570,7 +583,7 @@ async function playCard(kind, id, el) {
       indexTracks(tracks);
       if (tracks.length) playTrack(tracks[0], tracks, 0);
     }
-  } catch { toast('Could not load that'); }
+  } catch { toast('Could not load that', 'error'); }
 }
 
 /* ---------------- views ---------------- */
@@ -788,19 +801,67 @@ async function doSearch(q, filter = 'all') {
     // MSM beat: the splash is the show — never flash it away. Keep it on screen
     // at least 2.8s so the fan-in, deck cycle and covers are actually seen, then fly out.
     const wait = Math.max(650, 2800 - (Date.now() - msmShownAt));
-    setTimeout(() => { if (myId === msmSearchId && state.route.type === 'tab' && state.route.tab === 'search') { msmHideSplash(true); renderSearch(); } }, wait);
+    setTimeout(() => {
+      if (myId === msmSearchId && state.route.type === 'tab' && state.route.tab === 'search') {
+        msmHideSplash(true);
+        const r = state.search.results || {};
+        if (!((r.songs || []).length || (r.albums || []).length || (r.artists || []).length || (r.playlists || []).length || (r.topQuery || []).length)) {
+          toast(`No results for “${q}”`, 'warning');
+        }
+        renderSearch();
+      }
+    }, wait);
   } catch (e) {
     if (myId !== msmSearchId) return;
     state.search.loading = false;
     msmHideSplash(false);
-    toast('Search failed — check your connection');
+    toast('Search failed — check your connection', 'error');
     renderSearch();
   }
+}
+/* Gooey search tabs instance mounted in the search view; destroyed on every
+   renderSearch() because view.innerHTML wipes its DOM. Tabs are the app's
+   real search scopes (same values doSearch/renderSearch already use). */
+let gooeySearch = null;
+function mountGooeySearch() {
+  if (!window.GooeySearchTabs) return;
+  const host = $('#gooeySearch');
+  if (!host) return;
+  if (gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
+  gooeySearch = GooeySearchTabs.mount(host, {
+    tabs: [
+      { label: 'All', value: 'all' },
+      { label: 'Songs', value: 'songs' },
+      { label: 'Albums', value: 'albums' },
+      { label: 'Artists', value: 'artists' },
+      { label: 'Playlists', value: 'playlists' },
+    ],
+    activeTab: state.search.filter,
+    placeholder: 'Search songs, albums, artists…',
+    defaultValue: state.search.q || '',
+    // Collapsed by default: the collapsed bar shows the search trigger AND
+    // the scope tabs. (Expanded hides the tabs behind the input — that is
+    // the component's design — so defaultExpanded must stay false here,
+    // otherwise the tabs could never be clicked.)
+    defaultExpanded: false,
+    preset: 'smooth',
+    gooey: true,
+    gooeyIntensity: 0.5,
+    theme: state.settings.theme,
+    searchPosition: 'left',
+    onSearch: (value) => {
+      const v = (value || '').trim();
+      if (v) doSearch(v, gooeySearch ? gooeySearch.getActiveTab() : state.search.filter);
+    },
+    onTabChange: (value) => {
+      state.search.filter = value;
+      renderSearch();
+    },
+  });
 }
 function renderSearch() {
   const s = state.search;
   const q = s.q;
-  const filters = [['all', 'All'], ['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists']];
   let body = '';
   if (!q) {
     const recent = [...new Set(state.historyList.map((h) => h.track.name))].slice(0, 8);
@@ -844,12 +905,9 @@ function renderSearch() {
   }
   view.innerHTML = `
     <div class="view-head"><div><div class="view-title">Search</div><div class="view-sub">${q ? `Results for “${esc(q)}”` : 'Type in the sidebar search, or press Ctrl+K'}</div></div></div>
-    <div class="filter-pills">${filters.map(([k, l]) => `<button class="chip ${s.filter === k ? 'active' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
+    <div class="gooey-search-host" id="gooeySearch"></div>
     ${body}`;
-  $$('[data-filter]', view).forEach((b) => b.addEventListener('click', () => {
-    state.search.filter = b.dataset.filter;
-    renderSearch();
-  }));
+  mountGooeySearch();
   $$('[data-recent]', view).forEach((b) => b.addEventListener('click', () => doSearch(b.dataset.recent)));
   bindCardEvents(view);
   if (s.results && s.results.songs) bindTableEvents(view, s.results.songs);
@@ -1146,12 +1204,12 @@ async function startRadio(seed, seedTrack, label) {
       const res = await api('/api/search/songs?query=' + encodeURIComponent(seed) + '&limit=5');
       first = (res[0] && normTrack(res[0])) || null;
     }
-    if (!first) { toast('No station found for that'); return; }
+    if (!first) { toast('No station found for that', 'warning'); return; }
     const recs = await loadAutoplay(first);
     const list = [first, ...recs];
     playTrack(first, list, 0);
     state.queue.auto = recs.slice(1);
-  } catch { toast('Radio failed to start'); }
+  } catch { toast('Radio failed to start', 'error'); }
 }
 
 /* ---- 2026 replay ---- */
@@ -1186,7 +1244,7 @@ function renderReplay() {
   const share = $('#replayShare');
   if (share) share.onclick = () => {
     const txt = `My 2026 MusicAPI Replay: ${totalMin} minutes, ${plays} plays. Top artist: ${topArtist ? topArtist[0] : '—'}.`;
-    navigator.clipboard?.writeText(txt).then(() => toast('Replay summary copied'));
+    navigator.clipboard?.writeText(txt).then(() => toast('Replay summary copied', 'success'));
   };
   if (topTracks.length) bindTableEvents(view, topTracks);
 }
@@ -1194,8 +1252,8 @@ function renderReplay() {
 /* ---------------- favorites ---------------- */
 function toggleFavorite(track) {
   track = normTrack(track);
-  if (state.favorites.has(track.id)) { state.favorites.delete(track.id); toast('Removed from Favorites'); }
-  else { state.favorites.add(track.id); indexTracks([track]); toast('Added to Favorites'); }
+  if (state.favorites.has(track.id)) { state.favorites.delete(track.id); toast('Removed from Favorites', 'info'); }
+  else { state.favorites.add(track.id); indexTracks([track]); toast('Added to Favorites', 'success'); }
   saveFavs();
   updatePlayerUI();
   if (state.route.type === 'tab' && state.route.tab === 'library' && (state.route.sub === 'Favorites' || state.route.sub === 'Songs')) renderView();
@@ -1231,20 +1289,24 @@ function openCtxMenu(x, y, track, list) {
     const addpl = btn.dataset.addpl;
     if (addpl) {
       const p = state.playlists.find((x) => x.id === addpl);
-      if (p && !p.songs.some((s) => s.id === track.id)) { p.songs.push(track); savePlaylists(); toast(`Added to ${p.name}`); }
-      else toast('Already in that playlist');
+      if (p && !p.songs.some((s) => s.id === track.id)) { p.songs.push(track); savePlaylists(); toast(`Added to ${p.name}`, 'success'); }
+      else toast('Already in that playlist', 'warning');
       closeCtxMenu(); return;
     }
     const act = btn.dataset.act;
     closeCtxMenu();
     if (act === 'play') playTrack(track, list || null, list ? list.findIndex((t) => t.id === track.id) : -1);
-    else if (act === 'next') { state.queue.user.unshift(track); toast('Will play next'); updateQueueUI(); }
-    else if (act === 'queue') { state.queue.user.push(track); toast('Added to Up Next'); updateQueueUI(); }
+    else if (act === 'next') { state.queue.user.unshift(track); toast('Will play next', 'success'); updateQueueUI(); }
+    else if (act === 'queue') { state.queue.user.push(track); toast('Added to Up Next', 'success'); updateQueueUI(); }
     else if (act === 'fav') toggleFavorite(track);
     else if (act === 'artist') openArtistByName(track.artist);
-    else if (act === 'album') { if (track.albumId) navigate({ type: 'release', kind: 'album', id: track.albumId }); else toast('Album not available'); }
-    else if (act === 'dl') window.open('/api/download/' + encodeURIComponent(track.id) + '?quality=' + state.settings.quality, '_blank');
-    else if (act === 'copy') navigator.clipboard?.writeText(location.origin + '/?track=' + track.id).then(() => toast('Link copied'));
+    else if (act === 'album') { if (track.albumId) navigate({ type: 'release', kind: 'album', id: track.albumId }); else toast('Album not available', 'warning'); }
+    else if (act === 'dl') {
+      const w = window.open('/api/download/' + encodeURIComponent(track.id) + '?quality=' + state.settings.quality, '_blank');
+      if (!w) toast('Download blocked — allow popups for this site', 'warning');
+      else toast('Download started', 'success');
+    }
+    else if (act === 'copy') navigator.clipboard?.writeText(location.origin + '/?track=' + track.id).then(() => toast('Link copied', 'success'));
     else if (act === 'newpl') openCreatePlaylistModal(track);
   });
   setTimeout(() => document.addEventListener('mousedown', function h(ev) {
@@ -1478,7 +1540,7 @@ function syncLyrics() {
 /* ---------------- Now Playing ---------------- */
 let meshRAF = null, vizRAF = null, npHideTimer = null;
 function openNowPlaying() {
-  if (!state.playing) { toast('Play a song first'); return; }
+  if (!state.playing) { toast('Play a song first', 'warning'); return; }
   state.npOpen = true;
   $('#nowPlaying').classList.add('open');
   renderVizPicker();
@@ -1764,7 +1826,7 @@ function openCreatePlaylistModal(track) {
     const p = { id: 'pl_' + Date.now(), name, songs: track ? [normTrack(track)] : [] };
     state.playlists.push(p);
     savePlaylists(); renderSidebarPlaylists(); closeModal();
-    toast('Playlist created');
+    toast('Playlist created', 'success');
   };
   $('#plCreate').onclick = create;
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
@@ -1782,18 +1844,18 @@ function openImportPlaylistModal() {
   const go = async () => {
     const v = $('#plImport').value.trim();
     const m = v.match(/(\d{6,})/);
-    if (!m) { toast('Could not find a playlist ID in that'); return; }
+    if (!m) { toast('Could not find a playlist ID in that', 'error'); return; }
     closeModal();
     toast('Importing playlist…');
     try {
       const tracks = (await api('/api/playlists/' + encodeURIComponent(m[1]))).map(normTrack);
-      if (!tracks.length) { toast('Playlist is empty or not found'); return; }
+      if (!tracks.length) { toast('Playlist is empty or not found', 'warning'); return; }
       const p = { id: 'pl_' + Date.now(), name: tracks[0].album || 'Imported Playlist', songs: tracks };
       state.playlists.push(p);
       savePlaylists(); renderSidebarPlaylists();
-      toast(`Imported ${tracks.length} songs`);
+      toast(`Imported ${tracks.length} songs`, 'success');
       openPlaylistDetail(p);
-    } catch { toast('Import failed'); }
+    } catch { toast('Import failed', 'error'); }
   };
   $('#plGo').onclick = go;
   $('#plImport').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -1839,9 +1901,11 @@ function initLocalFiles() {
 
 function downloadCurrent() {
   const t = state.playing;
-  if (!t) { toast('Play a song first'); return; }
+  if (!t) { toast('Play a song first', 'warning'); return; }
   if (t.local) { toast('Local file — already on your device'); return; }
-  window.open('/api/download/' + encodeURIComponent(t.id) + '?quality=' + state.settings.quality, '_blank');
+  const w = window.open('/api/download/' + encodeURIComponent(t.id) + '?quality=' + state.settings.quality, '_blank');
+  if (!w) toast('Download blocked — allow popups for this site', 'warning');
+  else toast('Download started', 'success');
 }
 
 /* ---------------- player chrome wiring ---------------- */
@@ -1977,6 +2041,9 @@ function applyTheme(theme) {
   state.settings.theme = theme; saveSettings();
   document.documentElement.classList.toggle('light', theme === 'light');
   $('#btnTheme').innerHTML = theme === 'dark' ? ic('sun', 14) : ic('moon', 14);
+  // keep toasts + gooey search bar on the app's current theme
+  if (window.sileo) window.sileo.init({ theme });
+  if (gooeySearch) gooeySearch.setTheme(theme);
 }
 
 /* ---------------- keyboard ---------------- */
@@ -2007,6 +2074,9 @@ document.addEventListener('keydown', (e) => {
 /* ---------------- init ---------------- */
 function init() {
   document.documentElement.classList.toggle('light', state.settings.theme === 'light');
+  // Sileo toasts: bottom-center above the player dock (where the old toasts
+  // sat), theme follows the app. Gooey bar theme is set per-mount.
+  if (window.sileo) window.sileo.init({ position: 'bottom-center', theme: state.settings.theme });
   initSidebar();
   initPlayerChrome();
   initLocalFiles();

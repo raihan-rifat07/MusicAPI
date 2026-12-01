@@ -765,3 +765,37 @@ tr:hover .tt-more { opacity: 1; }
   .msm-splash__bar::before { animation: none; }
   .msm-splash__flash { animation: none; opacity: 0; }
 }
+
+/* ---- Sileo toasts + gooey search tabs (MusicAPI theme match) ---- */
+/* Sileo inverts its fill by design (dark theme -> light pill, light theme ->
+   dark pill); the theme itself is synced from applyTheme() in app.js so the
+   toast always follows the app's current light/dark setting. Position is
+   bottom-center via sileo.init, above the floating player dock like the
+   old toasts were. */
+.gooey-search-host { margin: 2px 0 18px; max-width: 640px; }
+/* Gooey bar: app surface + #FA2D48 accent. The #gooeySearch id outranks the
+   lib's own [data-theme] rules so these always win. */
+#gooeySearch .gooey-search-tabs-wrapper[data-theme="dark"] {
+  --gst-bg: #1c1c1e;
+  --gst-text: #f5f5f7;
+  --gst-input-text: #ffffff;
+  --gst-placeholder: #8e8e93;
+  --gst-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --gst-hover: rgba(255, 255, 255, 0.08);
+  --gst-focus-ring: #fa2d48;
+  --gst-tab-indicator-bg: rgba(250, 45, 72, 0.28);
+  --gst-tab-active-text: #ffffff;
+  --gst-bridge-bg: #1c1c1e;
+}
+html.light #gooeySearch .gooey-search-tabs-wrapper[data-theme="light"] {
+  --gst-bg: #ffffff;
+  --gst-text: #374151;
+  --gst-input-text: #000000;
+  --gst-placeholder: #9ca3af;
+  --gst-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --gst-hover: rgba(0, 0, 0, 0.05);
+  --gst-focus-ring: #fa2d48;
+  --gst-tab-indicator-bg: rgba(250, 45, 72, 0.16);
+  --gst-tab-active-text: #000000;
+  --gst-bridge-bg: #ffffff;
+}
