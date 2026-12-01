@@ -74,7 +74,20 @@ async function api(path) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-function toast(msg) {
+/* Sileo toasts: every call gets a unique id (the lib defaults all toasts to
+   'sileo-default', which would replace instead of stack). 'msg — detail'
+   splits into title + expanding description. Falls back to the old DOM
+   toast if the lib failed to load. */
+let toastSeq = 0;
+function toast(msg, type = 'info') {
+  if (window.sileo) {
+    const kind = type === 'success' ? 'success' : type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'info';
+    const parts = String(msg).split(' — ');
+    const opts = { title: parts[0], id: 'toast-' + (++toastSeq) + '-' + Date.now() };
+    if (parts.length > 1) opts.description = parts.slice(1).join(' — ');
+    window.sileo[kind](opts);
+    return;
+  }
   const w = $('#toasts');
   if (!w) return;
   const el = document.createElement('div');
@@ -218,7 +231,7 @@ async function playTrack(track, contextList = null, index = -1) {
     } catch { }
   }
   const url = pickUrl(track);
-  if (!url) { toast('No stream available for this track'); return; }
+  if (!url) { toast('No stream available for this track', 'error'); return; }
   if (contextList && contextList.length) {
     state.queue.context = contextList.map(normTrack);
     state.queue.index = index >= 0 ? index : state.queue.context.findIndex((t) => t.id === track.id);
@@ -234,7 +247,7 @@ async function playTrack(track, contextList = null, index = -1) {
   audio.play().catch((e) => {
     // only autoplay blocks get a toast; network failures are reported
     // by the audio 'error' handler instead
-    if (e && e.name === 'NotAllowedError') toast('Playback blocked — tap play again');
+    if (e && e.name === 'NotAllowedError') toast('Playback blocked — tap play again', 'warning');
     else console.warn('play failed', e);
   });
   recordHistory(track);
@@ -316,7 +329,7 @@ audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayButto
 audio.addEventListener('ended', () => nextTrack(true));
 audio.addEventListener('loadedmetadata', () => { updateTimeUI(); });
 audio.addEventListener('timeupdate', () => { updateTimeUI(); syncLyrics(); });
-audio.addEventListener('error', () => { if (audio.src) toast('Stream failed — try another track'); });
+audio.addEventListener('error', () => { if (audio.src) toast('Stream failed — try another track', 'error'); });
 
 function updateTimeUI() {
   const dur = audio.duration || parseFloat(state.playing?.duration) || 0;
@@ -634,11 +647,11 @@ function toggleFav(id) {
   const t = trackById(id) || (state.playing && state.playing.id === id ? state.playing : null);
   if (state.favorites.has(id)) {
     state.favorites.delete(id);
-    toast('Removed from Favorites');
+    toast('Removed from Favorites', 'info');
   } else {
     if (t) { state.favorites.add(id); indexTracks([t]); }
     else state.favorites.add(id);
-    toast('Added to Favorites');
+    toast('Added to Favorites', 'success');
   }
   saveFavs();
   updatePlayerUI();
@@ -650,6 +663,8 @@ function toggleFav(id) {
 function renderView() {
   const v = $('#view');
   const r = state.route;
+  // leaving search wipes the gooey host: destroy its instance first
+  if (r.type !== 'search' && gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
   if (r.type === 'home') renderHome(v);
   else if (r.type === 'explore') renderExplore(v);
   else if (r.type === 'search') renderSearch(v);
@@ -862,9 +877,12 @@ async function doSearch(q, keepFilter = false) {
     indexTracks(res.artists || []);
     indexTracks(res.playlists || []);
     msmUpdateDeck((res.songs || []).slice(0, 3).map((t) => imgUrl(t)));
+    if (!((res.songs || []).length || (res.albums || []).length || (res.artists || []).length || (res.playlists || []).length)) {
+      toast(`No results for “${q}”`, 'warning');
+    }
   } catch (e) {
     if (sid !== msmSearchId) return;
-    toast('Search failed — try again');
+    toast('Search failed — try again', 'error');
     state.search.results = { songs: [], albums: [], artists: [], playlists: [] };
   } finally {
     state.search.loading = false;
@@ -894,11 +912,10 @@ async function onSearchInput(e) {
 }
 function renderSearch(v) {
   const s = state.search;
-  const filters = [['all', 'All'], ['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists']];
   let html = `<div class="search-head">
     <div class="search-box">${ic('search', 18)}<input id="searchInput" type="search" placeholder="Search songs, albums, artists…" value="${esc(s.q)}" autocomplete="off"><button class="search-clear" id="searchClear" aria-label="Clear">${ic('x', 15)}</button></div>
     <div class="suggest-pop" id="suggestPop"></div>
-    <div class="filter-pills">${filters.map(([k, l]) => `<button class="chip${s.filter === k ? ' active' : ''}" data-filter="${k}" onclick="setSearchFilter('${k}')">${l}</button>`).join('')}</div>
+    <div class="gooey-search-host" id="gooeySearch"></div>
   </div>`;
   const res = s.results;
   if (!res) {
@@ -942,10 +959,59 @@ function renderSearch(v) {
   }
   const clear = $('#searchClear');
   if (clear) clear.addEventListener('click', () => { inp.value = ''; inp.focus(); state.search.results = null; state.search.q = ''; renderView(); });
+  mountGooeySearch();
 }
 function setSearchFilter(f) {
   state.search.filter = f;
   renderView();
+}
+/* Gooey search tabs instance mounted in the search view; destroyed on every
+   renderSearch() because renderView() wipes the view's innerHTML. Tabs are
+   the app's real search scopes (same values doSearch/renderSearch use).
+   Collapsed by default: the collapsed bar shows the search trigger AND the
+   scope tabs. (Expanded hides the tabs behind the input — that is the
+   component's design — so defaultExpanded must stay false here, otherwise
+   the tabs could never be clicked.) The view's own search box above stays
+   the primary input (it owns the suggest popover); the gooey bar's input
+   is a second entry point whose Enter also runs doSearch. */
+let gooeySearch = null;
+function mountGooeySearch() {
+  if (!window.GooeySearchTabs) return;
+  const host = $('#gooeySearch');
+  if (!host) return;
+  if (gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
+  gooeySearch = GooeySearchTabs.mount(host, {
+    tabs: [
+      { label: 'All', value: 'all' },
+      { label: 'Songs', value: 'songs' },
+      { label: 'Albums', value: 'albums' },
+      { label: 'Artists', value: 'artists' },
+      { label: 'Playlists', value: 'playlists' },
+    ],
+    activeTab: state.search.filter,
+    placeholder: 'Search songs, albums, artists…',
+    defaultValue: state.search.q || '',
+    defaultExpanded: false,
+    preset: 'smooth',
+    gooey: true,
+    gooeyIntensity: 0.5,
+    theme: state.settings.theme,
+    searchPosition: 'left',
+    onSearch: (value) => {
+      const v = (value || '').trim();
+      if (v) {
+        state.search.filter = gooeySearch ? gooeySearch.getActiveTab() : state.search.filter;
+        doSearch(v, true);
+      }
+    },
+    onTabChange: (value) => {
+      state.search.filter = value;
+      // results already hold every scope: re-filter instantly. Only fetch
+      // when there is a query but nothing loaded yet.
+      if (state.search.q && !state.search.results) doSearch(state.search.q, true);
+      else renderView();
+    },
+  });
 }
 
 /* ---------------- library ---------------- */
@@ -1176,10 +1242,10 @@ async function startRadio(mood) {
   try {
     const d = await api('/api/search/songs?query=' + encodeURIComponent(mood));
     const list = (d.songs || d.results || []).map(normTrack);
-    if (!list.length) { toast('No songs for this station'); return; }
+    if (!list.length) { toast('No songs for this station', 'warning'); return; }
     indexTracks(list);
     playTrack(list[0], list, 0);
-  } catch { toast('Radio failed — try again'); }
+  } catch { toast('Radio failed — try again', 'error'); }
 }
 function renderReplay(v) {
   v.innerHTML = `<div class="home-head"><h1 class="home-greet">Your Replay</h1><div class="shelf-sub">Built from what you actually played — nothing invented.</div></div>` + replaySummaryHTML();
@@ -1237,7 +1303,7 @@ let vizRaf = null;
 let npChromeTimer = null;
 let npChromeHover = false;
 function openNowPlaying() {
-  if (!state.playing) { toast('Play a song first'); return; }
+  if (!state.playing) { toast('Play a song first', 'warning'); return; }
   state.npOpen = true;
   const np = $('#nowPlaying');
   np.classList.add('open');
@@ -1468,28 +1534,28 @@ function queueNext(id) {
   const t = trackById(id);
   if (!t) return;
   state.queue.user.unshift(t);
-  toast('Will play next');
+  toast('Will play next', 'success');
   updateQueueUI();
 }
 function queueEnd(id) {
   const t = trackById(id);
   if (!t) return;
   state.queue.user.push(t);
-  toast('Added to Up Next');
+  toast('Added to Up Next', 'success');
   updateQueueUI();
 }
 function addToPlaylist(trackId, playlistId) {
   const p = state.playlists.find((x) => x.id === playlistId);
   const t = trackById(trackId);
   if (!p || !t) return;
-  if (p.songs.some((s) => s.id === t.id)) { toast('Already in ' + p.name); return; }
+  if (p.songs.some((s) => s.id === t.id)) { toast('Already in ' + p.name, 'warning'); return; }
   p.songs.push(t);
   savePlaylists();
-  toast('Added to ' + p.name);
+  toast('Added to ' + p.name, 'success');
 }
 function copyTrackLink(id) {
   const url = location.origin + '/?track=' + encodeURIComponent(id);
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copied')).catch(() => toast(url));
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copied', 'success')).catch(() => toast(url));
   else toast(url);
 }
 
@@ -1509,10 +1575,10 @@ function downloadTrack(id) {
   a.href = '/api/download/' + encodeURIComponent(t.id) + '?quality=' + encodeURIComponent(state.settings.quality);
   a.download = fname;
   document.body.appendChild(a); a.click(); a.remove();
-  toast('Download started');
+  toast('Download started', 'success');
 }
 function downloadCurrent() {
-  if (!state.playing) { toast('Nothing playing'); return; }
+  if (!state.playing) { toast('Nothing playing', 'warning'); return; }
   downloadTrack(state.playing.id);
 }
 
@@ -1616,6 +1682,10 @@ function applyTheme() {
   document.body.dataset.theme = state.settings.theme;
   const rt = $('#railTheme');
   if (rt) rt.innerHTML = state.settings.theme === 'dark' ? ic('sun', 20) : ic('moon', 20);
+  // keep toasts + gooey search bar on the app's current theme (gooey accent
+  // follows var(--accent) in CSS, so no accent sync is needed here)
+  if (window.sileo) window.sileo.init({ theme: state.settings.theme });
+  if (gooeySearch) gooeySearch.setTheme(state.settings.theme);
 }
 function createPlaylist(prefillTrackId) {
   openModal(`<div class="modal-head"><h2>New playlist</h2><button class="icon-btn" onclick="closeModal()" aria-label="Close">${ic('x', 16)}</button></div>
@@ -1635,7 +1705,7 @@ function createPlaylist(prefillTrackId) {
     state.playlists.push(p);
     savePlaylists();
     closeModal();
-    toast('Playlist created');
+    toast('Playlist created', 'success');
     state.libraryTab = 'Playlists';
     navigate({ type: 'library', nav: 'library' });
   };
@@ -1654,7 +1724,7 @@ function confirmDeletePlaylist(id) {
   state.playlists = state.playlists.filter((x) => x.id !== id);
   savePlaylists();
   closeModal();
-  toast('Playlist deleted');
+  toast('Playlist deleted', 'info');
   state.libraryTab = 'Playlists';
   navigate({ type: 'library', nav: 'library' });
 }
@@ -1666,7 +1736,7 @@ function openUserPlaylist(pid) {
 function pickLocalFiles() { $('#localFileInput').click(); }
 function handleLocalFiles(files) {
   const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|flac|ogg|wav|aac)$/i.test(f.name));
-  if (!list.length) { toast('No audio files selected'); return; }
+  if (!list.length) { toast('No audio files selected', 'warning'); return; }
   list.forEach((f) => {
     const url = URL.createObjectURL(f);
     const t = {
@@ -1686,7 +1756,7 @@ function handleLocalFiles(files) {
     state.localSongs.push(t);
     indexTracks([t]);
   });
-  toast(list.length + ' file' + (list.length === 1 ? '' : 's') + ' added');
+  toast(list.length + ' file' + (list.length === 1 ? '' : 's') + ' added', 'success');
   if (state.route.type === 'library' && state.libraryTab === 'Local Media') renderView();
 }
 
@@ -1902,6 +1972,9 @@ function wireEvents() {
 function init() {
   document.body.dataset.theme = state.settings.theme;
   document.body.dataset.accent = state.settings.accent || 'lilac';
+  // Sileo toasts: bottom-center above the floating segmented player bar,
+  // theme follows the app. Gooey bar theme is set per-mount.
+  if (window.sileo) window.sileo.init({ position: 'bottom-center', theme: state.settings.theme });
   wireChrome();
   wireEvents();
   updatePlayerUI();

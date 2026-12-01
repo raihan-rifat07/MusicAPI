@@ -3,16 +3,16 @@
 <p align="center">
   <strong>THE MUSIC EXPERIENCE, REIMAGINED.</strong>
   <br />
-  An immersive, Apple Music-inspired Liquid Glass web player.
+  A YesPlayMusic-style web player with a 72px icon rail and floating segmented player.
   <br />
   Discover, stream, organize, and experience music through a beautifully crafted interface.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.1.1-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.2.0-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
-  <img src="https://img.shields.io/badge/Interface-Liquid%20Glass-9B8AFB?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Status-Active-22C55E?style=for-the-badge" />
 </p>
 
@@ -58,7 +58,7 @@
 
 ## Overview
 
-**MusicAPI** is a modern browser-based music platform designed around an immersive Apple Music-inspired Liquid Glass experience.
+**MusicAPI** is a modern browser-based music platform designed around a YesPlayMusic-style interface: a 72px icon rail, a floating segmented player bar, and cover-color Now Playing.
 
 It combines a feature-rich music player, a comprehensive discovery interface, synchronized lyrics, dynamic visualizations, and a locally managed music library into a single web application.
 
@@ -83,7 +83,7 @@ Rather than focusing only on basic playback, MusicAPI aims to deliver a complete
 | Music Source | JioSaavn integration |
 | Backend | Python + Flask |
 | Lyrics | LRCLib |
-| Interface | Liquid Glass design |
+| Interface | YesPlayMusic-style (72px rail, segmented player) |
 | Search | Songs, albums, artists, playlists |
 | Playback | Streaming, queue, shuffle, repeat |
 | Audio Quality | Selectable stream quality |
@@ -103,29 +103,26 @@ Rather than focusing only on basic playback, MusicAPI aims to deliver a complete
 The interface is designed to resemble a polished desktop music application while remaining entirely browser-based.
 
 **Application shell**
-- Compact 48px title bar.
+- 72px icon rail with Home, Explore, Library, Search, Settings, and avatar.
 - Backward and forward navigation.
 - Integrated theme controls.
-- Collapsible navigation sidebar.
-- 256px expanded sidebar layout.
-- Compact 64px navigation rail.
 - Dedicated search area.
-- Floating playback dock.
+- Floating segmented player bar.
 
-**Liquid Glass design**
-- Translucent acrylic surfaces.
-- Carefully layered blur effects.
-- Glass-style search controls.
+**YesPlayMusic-style design**
+- Dark-first palette with six accent colors (Lilac default).
+- Archivo typography with squircle corners.
+- Cover-color backgrounds on detail and Now Playing pages.
 - Floating popovers and context menus.
 - Subtle highlights and reflections.
 - Smooth transitions and interactive states.
 
-Liquid Glass styling is intentionally concentrated around the search bar, playback dock, and popovers to maintain visual consistency without overwhelming the interface.
+The YPM-style presentation is concentrated around the icon rail, segmented player bar, and Now Playing to maintain visual consistency without overwhelming the interface.
 
 **Themes**
 - Light theme.
 - Dark theme.
-- Theme switching from the title bar.
+- Theme switching from the icon rail.
 - Consistent appearance across major application views.
 
 ### 02. Home & Music Discovery
@@ -284,10 +281,10 @@ The playback system is designed around a persistent floating player and a contex
 - Dynamic track information.
 - Persistent playback controls.
 
-**68-bar audio seekbar**
-- Dynamic 68-bar waveform-style presentation.
-- Track-seeded bar visualization.
-- Interactive seeking.
+**Segmented player scrubber**
+- Plain fill scrubber with an accent edge line (YesPlayMusic-style).
+- Current lyric line shown on hover.
+- Interactive seeking by click or drag.
 - Current playback position.
 - Total duration display.
 
@@ -301,11 +298,11 @@ The queue is organized into three logical sections:
 
 This structure allows the listening session to continue beyond the manually selected tracks.
 
-### 08. Floating Player Dock
+### 08. Floating Segmented Player Bar
 
-The persistent playback dock provides access to essential controls without leaving the current page.
+The persistent floating player bar provides access to essential controls without leaving the current page.
 
-**Dock capabilities**
+**Player bar capabilities**
 - Current track information.
 - Album artwork.
 - Playback controls.
@@ -316,19 +313,17 @@ The persistent playback dock provides access to essential controls without leavi
 - Download action.
 - Queue access.
 
-The dock uses a floating Liquid Glass presentation to maintain visual separation from the main application content.
+The bar is split into floating segments (Now Playing, progress with lyric line, shuffle, transport, repeat, volume, queue) with soft shadows to maintain visual separation from the main application content.
 
 ### 09. Full-Screen Now Playing
 
 Now Playing is a dedicated immersive listening environment.
 
 **Dynamic background**
-- Animated fluid mesh.
+- Gradient built from the playing cover's dominant color.
 - Artwork-based color palette.
 - Blurred album artwork.
 - Atmospheric lighting.
-- WebGL-based visual background.
-- Cursor-responsive glow effects.
 
 **Album artwork**
 - Three-dimensional tilt interaction.
@@ -446,7 +441,7 @@ Local audio files are played locally and are not uploaded to the application ser
 ### 15. Downloads & Sharing
 
 **Download functionality**
-- Download button in the floating player dock.
+- Download button in the floating segmented player bar.
 - Download button in Now Playing.
 - MP3 download through the backend.
 - Selected quality parameter.
@@ -583,7 +578,6 @@ MusicAPI follows a backend/frontend architecture.
 | LRCLib | Lyrics retrieval |
 | Web Audio API | Audio processing and visualization |
 | Canvas | Visual effects and rendering |
-| WebGL | Animated background effects |
 | localStorage | Browser-side persistence |
 | Docker | Containerized deployment |
 | Gunicorn | Production WSGI server |
@@ -924,6 +918,14 @@ Recommendations depend on the availability of seed-track information and matchin
 ---
 
 ## Version History
+
+### v3.2.0 — YesPlayMusic-Style Interface
+
+- Rebuilt the web UI in the style of YesPlayMusic 3.0 (fresh code, no upstream code copied): 72px icon rail, floating segmented player bar, cover-color Now Playing, six accent colors (Lilac default), Archivo typography, squircle corners.
+- Wired sileo toasts: every toast routes through `window.sileo` with a unique id, title + expanding description, bottom-center above the player bar, theme synced with the app.
+- Wired gooey search tabs into the search view: All / Songs / Albums / Artists / Playlists scopes, collapsed by default so the tabs stay clickable, theme matched to the new tokens.
+- Dropped by design: the 68-bar seekbar (replaced by a plain fill scrubber with lyric line on hover) and the WebGL fluid-mesh Now Playing background (replaced by a cover-color gradient); `static/js/np-bg.js` removed.
+- Kept from v3.1.x: MSM search splash, download buttons, 10-band EQ, five visualizers, JioSaavn backend, localStorage playlists/favorites/history/Replay.
 
 ### v3.1.1 — Recommendation Reliability
 

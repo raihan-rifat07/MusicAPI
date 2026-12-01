@@ -1044,3 +1044,44 @@ tr:hover .tt-more { opacity: 1; }
 #msmDeck { perspective: 900px; }
 #msmCap, #msmFact, #msmQuery { overflow: hidden; text-overflow: ellipsis; }
 #msmCancel { border-radius: 999px; }
+
+/* ---- Sileo toasts + gooey search tabs (YPM theme match) ---- */
+/* Sileo inverts its fill by design (dark theme -> light pill, light theme ->
+   dark pill); the theme itself is synced from applyTheme() in app.js so the
+   toast always follows the app's current light/dark setting. Bottom-center
+   sits above the floating segmented player bar (64px + 16px offset).
+   NOTE: sileo-toast.css loads after styles.css, so the `body` prefix is
+   required — equal-specificity rules would lose to the lib's `bottom: 0`. */
+body [data-sileo-viewport][data-position="bottom-center"] { bottom: 92px; }
+@media (max-width: 640px) {
+  body [data-sileo-viewport][data-position="bottom-center"] { bottom: 84px; }
+}
+.gooey-search-host { margin: 2px 0 18px; max-width: 640px; }
+/* Gooey bar: app surface + current accent. The #gooeySearch id outranks the
+   lib's own [data-theme] rules so these always win. Accent comes from
+   var(--accent), which follows body[data-accent] (Lilac default), so the
+   tabs track accent changes with no JS. */
+#gooeySearch .gooey-search-tabs-wrapper[data-theme="dark"] {
+  --gst-bg: #18181b;
+  --gst-text: #f7f7f8;
+  --gst-input-text: #ffffff;
+  --gst-placeholder: #85858f;
+  --gst-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --gst-hover: rgba(255, 255, 255, 0.08);
+  --gst-focus-ring: var(--accent);
+  --gst-tab-indicator-bg: var(--accent-soft);
+  --gst-tab-active-text: #ffffff;
+  --gst-bridge-bg: #18181b;
+}
+body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="light"] {
+  --gst-bg: #ffffff;
+  --gst-text: #52525b;
+  --gst-input-text: #000000;
+  --gst-placeholder: #71717a;
+  --gst-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --gst-hover: rgba(0, 0, 0, 0.05);
+  --gst-focus-ring: var(--accent);
+  --gst-tab-indicator-bg: var(--accent-soft);
+  --gst-tab-active-text: #0b0b0d;
+  --gst-bridge-bg: #ffffff;
+}
