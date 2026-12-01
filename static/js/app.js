@@ -116,8 +116,14 @@ const state = {
   route: { type: 'home' },
   history: [], hIndex: -1,
   home: null, homeLoading: false,
-  search: { q: '', filter: 'all', results: null, loading: false },
+  search: { q: '', filter: 'all', results: null, loading: false, viewAll: null },
   libraryTab: 'Recently Added',
+  libSort: 'date', // 'date' (release/added date) | 'title' (A–Z)
+  libExpandedAlbum: null, // albumId whose spine is expanded in the Albums view
+  favArtists: new Set(store.get('fav_artists', [])),
+  favAlbums: new Set(store.get('fav_albums', [])),
+  cfTab: 'songs', // coverflow deck kind: songs | albums | playlists | artists
+  plView: { q: '', sort: 'default' }, // playlist detail search + sort
   coverMode: 'flow',
   localSongs: [],
   favorites: new Set(store.get('favorites', [])),
@@ -145,6 +151,20 @@ const audio = $('#audio');
 audio.volume = state.settings.volume / 100;
 
 function saveFavs() { store.set('favorites', [...state.favorites]); }
+function saveFavArtists() { store.set('fav_artists', [...state.favArtists]); }
+function saveFavAlbums() { store.set('fav_albums', [...state.favAlbums]); }
+function toggleFavAlbum(id) {
+  if (state.favAlbums.has(id)) { state.favAlbums.delete(id); toast('Removed from favorites', 'info'); }
+  else { state.favAlbums.add(id); toast('Album saved to favorites', 'success'); }
+  saveFavAlbums();
+  if (state.route.type === 'album') renderView();
+}
+function toggleFavArtist(id, name) {
+  if (state.favArtists.has(id)) { state.favArtists.delete(id); toast('Unfollowed ' + name, 'info'); }
+  else { state.favArtists.add(id); toast('Following ' + name, 'success'); }
+  saveFavArtists();
+  if (state.route.type === 'search') renderView();
+}
 function savePlaylists() { store.set('playlists', state.playlists); }
 function saveHistory() { store.set('history', state.historyList.slice(0, 200)); }
 function saveSettings() { store.set('settings', state.settings); }
@@ -156,10 +176,15 @@ function normTrack(t) {
     name: t.name || t.title || 'Unknown Song',
     artist: t.artist || t.artists || 'Unknown Artist',
     album: t.album || (t.albumName) || '',
-    albumId: t.albumId || (t.album && t.album.id) || '',
+    albumId: t.albumId || (t.album && t.album.id) || (t.album && typeof t.album === 'string' ? 'album:' + t.album : ''),
+    // ^ the API song payload carries no album id (backend flattens album to
+    // a name string), so group by album name with an 'album:' prefix.
+    // loadExpandedAlbum resolves those locally from history.
     artistId: t.artistId || '',
     image: imgUrl(t),
     duration: t.duration || 0,
+    year: t.year || '',
+    releaseDate: t.releaseDate || '',
     play_url: t.play_url || t.url || '',
     downloadUrls: t.downloadUrls || [],
     local: !!t.local,
@@ -374,6 +399,8 @@ function qualityLabel() {
 }
 function updatePlayerUI() {
   const t = state.playing;
+  // keep the coverflow center play/pause overlay in sync
+  if (state.route.type === 'library' && state.libraryTab === 'Cover Flow' && document.querySelector('.cf-card')) cfGo(cfIndex, true);
   const art = $('#mpArt');
   if (t) {
     art.innerHTML = `<img src="${esc(imgUrl(t))}" alt="" onerror="this.onerror=null;this.src='${PH}'">`;
@@ -407,6 +434,10 @@ function updatePlayerUI() {
 function syncNpMeta() {
   const t = state.playing; if (!t) return;
   $('#npTitle').textContent = t.name;
+  // lyrics-column header (left): "From {album}" + big title + artist
+  const from = $('#npFrom'); if (from) from.textContent = t.album ? 'From ' + t.album : '';
+  const lt = $('#npLyricsTitle'); if (lt) lt.textContent = t.name;
+  const la = $('#npLyricsArtist'); if (la) la.textContent = t.artist;
   const sub = $('#npSub');
   sub.innerHTML = '';
   const a = document.createElement('a');
@@ -578,6 +609,36 @@ window.addEventListener('popstate', () => {
 function markNav(route) {
   const nav = route.nav || ({ home: 'home', explore: 'explore', library: 'library', search: 'search', release: 'search', artist: 'search', playlist: 'library', radio: 'library', replay: 'library' }[route.type] || 'home');
   $$('.rail-btn[data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
+  syncAbbNav(nav);
+}
+/* ---------------- mobile AnimatedBottomBar ----------------
+   The liquid hill glides under the active icon (JS sets left; CSS animates
+   it) and a droplet rises + fades on every tab change. Desktop hides the
+   bar entirely (CSS), so all three helpers no-op there. */
+function syncAbbNav(navName, animate = true) {
+  const nav = $('#mobileNav');
+  if (!nav) return;
+  $$('.abb-btn[data-nav]', nav).forEach((b) => b.classList.toggle('active', b.dataset.nav === navName));
+  positionAbbHill();
+  if (animate) fireAbbDroplet();
+}
+function positionAbbHill() {
+  const nav = $('#mobileNav'), hill = $('#abbHill');
+  if (!nav || !hill || !nav.offsetWidth) return; // hidden on desktop
+  const active = nav.querySelector('.abb-btn.active') || nav.querySelector('.abb-btn[data-nav="home"]');
+  if (!active) return;
+  const cx = active.offsetLeft + active.offsetWidth / 2;
+  hill.style.left = Math.max(0, cx - 24) + 'px';
+}
+function fireAbbDroplet() {
+  const nav = $('#mobileNav'), drop = $('#abbDroplet');
+  if (!nav || !drop || !nav.offsetWidth) return;
+  const active = nav.querySelector('.abb-btn.active');
+  if (!active) return;
+  drop.style.left = (active.offsetLeft + active.offsetWidth / 2) + 'px';
+  drop.classList.remove('droplet-go');
+  void drop.offsetWidth;
+  drop.classList.add('droplet-go');
 }
 function openArtistByName(name) {
   const first = String(name || '').split(',')[0].trim();
@@ -622,7 +683,7 @@ function trackTableHTML(list, opts = {}) {
     const liked = state.favorites.has(nt.id);
     return `<tr class="tt-row${playing ? ' playing' : ''}" data-id="${esc(nt.id)}" onclick="playTrackById('${esc(nt.id)}', ${opts.context ? 'true' : 'false'})">
       <td class="tt-num">${playing ? (state.isPlaying ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : ic('play', 12)) : (i + 1)}</td>
-      <td class="tt-title"><img src="${esc(imgUrl(nt))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span><span class="tt-name">${esc(nt.name)}</span><span class="tt-artist">${esc(nt.artist)}</span></span></td>
+      <td class="tt-title"><img src="${esc(imgUrl(nt))}" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span><span class="tt-name">${esc(nt.name)}</span><span class="tt-artist">${esc(nt.artist)}</span></span></td>
       ${opts.album !== false ? `<td class="tt-album">${esc(nt.album || '—')}</td>` : ''}
       <td class="tt-heart"><button class="icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button></td>
       <td class="tt-dur">${fmtDur(nt.duration)}</td>
@@ -687,7 +748,7 @@ async function loadHome() {
     state.home = d;
     state.discoverCache = d;
     indexTracks([...(d.trending_songs || []), ...(d.new_releases || [])]);
-    if (state.route.type === 'home') renderView();
+    if (state.route.type === 'home' || (state.route.type === 'library' && state.libraryTab === 'Albums')) renderView();
   } catch (e) { console.warn('discover failed', e); }
   state.homeLoading = false;
 }
@@ -703,8 +764,26 @@ function renderHome(v) {
   loadHome();
   const d = state.home;
   const recent = state.historyList.slice(0, 8).map((h) => h.track);
-  let html = `<div class="home-head"><h1 class="home-greet">${greeting()}</h1>
+  const today = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+  let html = `<div class="home-head"><div class="home-date">${esc(today)}</div><h1 class="home-greet">${greeting()}</h1>
     <div class="mood-chips">${MOODS.map((m, i) => `<button class="chip${i === 0 ? ' active' : ''}" data-mood="${m}" onclick="moodSearch('${m}')">${m}</button>`).join('')}</div></div>`;
+  if (d) {
+    const tr = (d.trending_songs || []).slice(0, 8);
+    const fp = (d.featured_playlists || []).slice(0, 8);
+    if (tr.length) html += homeHeroHTML(tr);
+    if (fp.length) {
+      html += `<div class="hero-minis">${fp.slice(0, 3).map((p) => {
+        const nt = normTrack(p);
+        return `<div class="hero-mini" onclick="openPlaylist('${esc(nt.id)}')" role="button" tabindex="0">
+          <img class="hero-mini-cover" src="${esc(imgUrl(nt))}" alt="" width="64" height="64" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+          <span class="hero-mini-meta"><span class="hero-mini-title">${esc(nt.name)}</span><span class="hero-mini-sub">${esc(p.description || 'Playlist')}</span></span>
+          <button class="hero-mini-play" aria-label="Play ${esc(nt.name)}" onclick="event.stopPropagation();playPlaylistFirst('${esc(nt.id)}')">${ic('play', 16)}</button></div>`;
+      }).join('')}</div>`;
+      html += `<section class="shelf shelf-scroll"><div class="shelf-head"><h2 class="shelf-title">Playlists for You</h2>
+        <span class="shelf-arrows"><button class="shelf-arrow" aria-label="Previous" onclick="scrollShelf(this,-1)">${ic('chevL', 16)}</button><button class="shelf-arrow" aria-label="Next" onclick="scrollShelf(this,1)">${ic('chevR', 16)}</button></span></div>
+        <div class="shelf-row">${fp.map((t) => cardHTML(t, 'playlist')).join('')}</div></section>`;
+    }
+  }
   if (recent.length) {
     indexTracks(recent);
     html += shelfHTML('Recently Played', recent.map((t) => cardHTML(t, 'song')).join(''));
@@ -713,12 +792,10 @@ function renderHome(v) {
     const tr = (d.trending_songs || []).slice(0, 8);
     const nr = (d.new_releases || []).slice(0, 8);
     const fa = (d.featured_albums || []).slice(0, 8);
-    const fp = (d.featured_playlists || []).slice(0, 8);
     const ta = (d.top_artists || []).slice(0, 8);
     if (tr.length) html += shelfHTML('Trending Now', tr.map((t) => cardHTML(t, 'song')).join(''));
     if (nr.length) html += shelfHTML('New Releases', nr.map((t) => cardHTML(t, 'song')).join(''));
     if (fa.length) html += shelfHTML('Featured Albums', fa.map((t) => cardHTML(t, 'album')).join(''));
-    if (fp.length) html += shelfHTML('Featured Playlists', fp.map((t) => cardHTML(t, 'playlist')).join(''));
     if (ta.length) {
       indexTracks(ta);
       html += shelfHTML('Top Artists', ta.map((t) => cardHTML({ id: t.artistId || t.id, name: t.name, artist: 'Artist', image: t.image }, 'artist')).join(''));
@@ -727,6 +804,64 @@ function renderHome(v) {
     html += `<div class="loading">${ic('music', 22)}<span>Loading your music…</span></div>`;
   }
   v.innerHTML = html;
+}
+/* Daily Mix + Personal Radio hero cards, built from live /api/discover data.
+   Daily Mix plays the trending list as context; Personal Radio seeds from
+   the first trending track and keeps going via endless autoplay. */
+function homeHeroHTML(tr) {
+  indexTracks(tr);
+  const first = normTrack(tr[0]);
+  const fan = tr.slice(0, 3).map(normTrack);
+  const radioPlaying = state.playing && state.playing.id === first.id && state.isPlaying;
+  return `<div class="home-hero">
+    <div class="hero-card hero-daily">
+      <div class="hero-kicker">Updated daily at 6:00</div>
+      <div class="hero-title">Daily Mix</div>
+      <div class="hero-sub">Starting with ‘${esc(first.name)}’</div>
+      <button class="hero-play" onclick="playDailyMix()">${ic('play', 15)} Play</button>
+      <div class="hero-fan">${fan.map((t, i) => `<img src="${esc(imgUrl(t))}" alt="" loading="lazy" style="transform:rotate(${[-8, 2, 12][i] || 0}deg) translateX(${i * 14}px)" onerror="this.onerror=null;this.src='${PH}'">`).join('')}</div>
+    </div>
+    <div class="hero-card hero-radio" style="background-image:url('${esc(imgUrl(first))}')">
+      <div class="hero-radio-top"><span class="hero-kicker">Personal Radio</span><span class="hero-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+      <div class="hero-title">${esc(first.name)}</div>
+      <div class="hero-sub">${esc(first.artist)}</div>
+      <div class="hero-radio-actions">
+        <button class="hero-play" onclick="togglePersonalRadio('${esc(first.id)}')">${ic(radioPlaying ? 'pause' : 'play', 15)} ${radioPlaying ? 'Pause' : 'Play'}</button>
+        <button class="hero-next" aria-label="Next track" onclick="nextTrack(false)">${ic('next', 16)}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function playDailyMix() {
+  const d = state.home;
+  const list = ((d && d.trending_songs) || []).map(normTrack);
+  if (!list.length) { toast('Daily Mix is not ready yet', 'warning'); return; }
+  indexTracks(list);
+  playTrack(list[0], list, 0);
+  toast('Playing Daily Mix', 'success');
+}
+function togglePersonalRadio(id) {
+  const t = trackById(id);
+  if (!t) return;
+  if (state.playing && state.playing.id === id && state.isPlaying) { togglePlay(); renderView(); return; }
+  const d = state.home;
+  const list = ((d && d.trending_songs) || []).map(normTrack);
+  indexTracks(list);
+  const idx = Math.max(0, list.findIndex((x) => x.id === id));
+  playTrack(list[idx], list, idx);
+  renderView();
+}
+function playPlaylistFirst(id) {
+  api('/api/playlists/' + encodeURIComponent(id)).then((d) => {
+    const songs = (d.songs || []).map(normTrack);
+    if (!songs.length) { toast('This playlist is empty', 'warning'); return; }
+    indexTracks(songs);
+    playTrack(songs[0], songs, 0);
+  }).catch(() => toast('Could not load playlist', 'error'));
+}
+function scrollShelf(btn, dir) {
+  const row = btn.closest('.shelf')?.querySelector('.shelf-row');
+  if (row) row.scrollBy({ left: dir * 640, behavior: 'smooth' });
 }
 function moodSearch(mood) {
   const q = mood === 'All' ? '' : mood.toLowerCase();
@@ -865,6 +1000,7 @@ async function doSearch(q, keepFilter = false) {
   if (!q) return;
   state.search.q = q;
   if (!keepFilter) state.search.filter = 'all';
+  state.search.viewAll = null;
   state.search.loading = true;
   const sid = ++msmSearchId;
   msmShowSplash(q);
@@ -891,8 +1027,11 @@ async function doSearch(q, keepFilter = false) {
   }
 }
 let suggestTimer = null;
-async function onSearchInput(e) {
-  const q = e.target.value.trim();
+/* Suggest/autocomplete for the gooey search input (the ONLY search input
+   since v3.2.1 — the old standalone #searchInput was removed). Called from
+   the gooey component's onChange with the current query text. */
+async function updateSuggest(q) {
+  q = (q || '').trim();
   const pop = $('#suggestPop');
   if (!pop) return;
   clearTimeout(suggestTimer);
@@ -900,7 +1039,8 @@ async function onSearchInput(e) {
   suggestTimer = setTimeout(async () => {
     try {
       const d = await api('/api/suggest?query=' + encodeURIComponent(q));
-      const items = (d.suggestions || d.results || []).slice(0, 7);
+      // /api/suggest returns a bare array of strings, not {suggestions:[]}
+      const items = (Array.isArray(d) ? d : (d.suggestions || d.results || [])).slice(0, 7);
       if (!items.length) { pop.innerHTML = ''; pop.classList.remove('show'); return; }
       pop.innerHTML = items.map((s) => {
         const label = typeof s === 'string' ? s : (s.title || s.name || '');
@@ -912,11 +1052,14 @@ async function onSearchInput(e) {
 }
 function renderSearch(v) {
   const s = state.search;
+  // v3.2.1: no standalone search box — the gooey component's own input
+  // inside #gooeySearch is the only search input (see mountGooeySearch).
   let html = `<div class="search-head">
-    <div class="search-box">${ic('search', 18)}<input id="searchInput" type="search" placeholder="Search songs, albums, artists…" value="${esc(s.q)}" autocomplete="off"><button class="search-clear" id="searchClear" aria-label="Clear">${ic('x', 15)}</button></div>
+    <button class="search-back" onclick="goBack()" aria-label="Back">${ic('chevL', 18)}</button>
     <div class="suggest-pop" id="suggestPop"></div>
     <div class="gooey-search-host" id="gooeySearch"></div>
-  </div>`;
+  </div>
+  <div class="search-tabs-divider"></div>`;
   const res = s.results;
   if (!res) {
     html += emptyHTML('search', 'Search MusicAPI', 'Type a song, album or artist above — results come live from JioSaavn.');
@@ -929,40 +1072,75 @@ function renderSearch(v) {
     if (!songs.length && !albums.length && !artists.length && !playlists.length) {
       html += emptyHTML('search', 'No results', `Nothing found for “${s.q}”. Try another spelling.`);
     }
+    // Two-column results: songs + albums on the left, artists + playlists
+    // on the right. Years come from the API when present (songs carry no
+    // year in the API payload, so those cells show '—' — see srRowHTML).
+    let left = '';
     if (show('songs') && songs.length) {
-      const top = songs[0];
       indexTracks(songs);
       state.queue.context = songs.map(normTrack);
-      html += `<section class="shelf"><div class="shelf-head"><h2 class="shelf-title">Top Result</h2></div>
-        <div class="top-result" id="topResult">${cardHTML(top, 'song')}</div></section>`;
-      html += `<section class="shelf"><div class="shelf-head"><h2 class="shelf-title">Top Songs</h2></div>
-        ${trackTableHTML(songs.slice(0, 10), { context: true })}</section>`;
+      const list = s.viewAll === 'songs' ? songs : songs.slice(0, 6);
+      left += `<section class="sr-songs"><div class="sr-head"><h2 class="shelf-title">Songs</h2></div>
+        ${list.map((t) => srRowHTML(t)).join('')}
+        ${songs.length > 6 && s.viewAll !== 'songs' ? `<button class="sr-viewall" onclick="setSearchViewAll('songs')">View all ${songs.length} songs</button>` : ''}</section>`;
     }
     if (show('albums') && albums.length) {
-      html += shelfHTML('Albums', albums.slice(0, 8).map((t) => cardHTML(t, 'album')).join(''));
+      const list = s.viewAll === 'albums' ? albums : albums.slice(0, 8);
+      left += `<section class="sr-albums"><div class="sr-head"><h2 class="shelf-title">Albums</h2></div>
+        <div class="card-grid">${list.map((t) => cardHTML(t, 'album')).join('')}</div>
+        ${albums.length > 8 && s.viewAll !== 'albums' ? `<button class="sr-viewall" onclick="setSearchViewAll('albums')">View all ${albums.length} albums</button>` : ''}</section>`;
     }
+    let right = '';
     if (show('artists') && artists.length) {
-      html += shelfHTML('Artists', artists.slice(0, 8).map((t) => cardHTML({ id: t.artistId || t.id, name: t.name || t.title, image: t.image }, 'artist')).join(''));
+      right += `<section class="sr-artists"><div class="sr-head"><h2 class="shelf-title">Artists</h2><button class="sr-all" onclick="setSearchFilter('artists')">All ${artists.length} &gt;</button></div>
+        ${artists.slice(0, 5).map((t) => {
+          const id = String(t.artistId || t.id);
+          const name = t.name || t.title || 'Artist';
+          const following = state.favArtists.has(id);
+          return `<div class="sr-artist-row" onclick="openArtist('${esc(id)}')" role="button" tabindex="0">
+            <img class="sr-avatar" src="${esc(imgUrl(t))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+            <span class="sr-artist-name">${esc(name)}</span>
+            <button class="sr-follow${following ? ' following' : ''}" onclick="event.stopPropagation();toggleFavArtist('${esc(id)}','${esc(name.replace(/'/g, "\\'"))}')">${following ? 'Following' : 'Follow'}</button></div>`;
+        }).join('')}</section>`;
     }
     if (show('playlists') && playlists.length) {
-      html += shelfHTML('Playlists', playlists.slice(0, 8).map((t) => cardHTML(t, 'playlist')).join(''));
+      right += `<section class="sr-playlists"><div class="sr-head"><h2 class="shelf-title">Playlists</h2><button class="sr-all" onclick="setSearchFilter('playlists')">All ${playlists.length} &gt;</button></div>
+        ${playlists.slice(0, 5).map((t) => {
+          const nt = normTrack(t);
+          return `<div class="sr-pl-row" onclick="openPlaylist('${esc(nt.id)}')" role="button" tabindex="0">
+            <img class="sr-cover" src="${esc(imgUrl(nt))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+            <span class="sr-pl-meta"><span class="sr-pl-title">${esc(nt.name)}</span><span class="sr-pl-sub">${esc(t.description || 'Playlist')}</span></span></div>`;
+        }).join('')}</section>`;
     }
+    html += `<div class="search-cols"><div class="search-col-main">${left}</div><div class="search-col-side">${right}</div></div>`;
   }
   v.innerHTML = html;
-  const inp = $('#searchInput');
-  if (inp) {
-    inp.addEventListener('input', onSearchInput);
-    inp.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $('#suggestPop')?.classList.remove('show'); doSearch(inp.value); }
-      if (e.key === 'Escape') inp.blur();
-    });
-  }
-  const clear = $('#searchClear');
-  if (clear) clear.addEventListener('click', () => { inp.value = ''; inp.focus(); state.search.results = null; state.search.q = ''; renderView(); });
   mountGooeySearch();
+}
+/* 48px-cover song row for search results: title+artist, album, year, heart,
+   duration. Year shows only when the API provides one (search songs carry
+   no year in the API payload — the backend drops it — so '—' is honest). */
+function srRowHTML(t) {
+  const nt = normTrack(t);
+  const playing = state.playing && state.playing.id === nt.id;
+  const liked = state.favorites.has(nt.id);
+  const year = nt.year ? String(nt.year).slice(0, 4) : '—';
+  return `<div class="sr-row${playing ? ' playing' : ''}" data-id="${esc(nt.id)}" onclick="playTrackById('${esc(nt.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(nt.id)}')">
+    <img class="sr-cover" src="${esc(imgUrl(nt))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+    <span class="sr-meta"><span class="sr-title">${esc(nt.name)}</span><span class="sr-artist">${esc(nt.artist)}</span></span>
+    <span class="sr-album">${esc(nt.album || '—')}</span>
+    <span class="sr-year">${esc(year)}</span>
+    <button class="sr-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
+    <span class="sr-dur">${fmtDur(nt.duration)}</span>
+  </div>`;
 }
 function setSearchFilter(f) {
   state.search.filter = f;
+  state.search.viewAll = null;
+  renderView();
+}
+function setSearchViewAll(k) {
+  state.search.viewAll = k;
   renderView();
 }
 /* Gooey search tabs instance mounted in the search view; destroyed on every
@@ -971,22 +1149,34 @@ function setSearchFilter(f) {
    Collapsed by default: the collapsed bar shows the search trigger AND the
    scope tabs. (Expanded hides the tabs behind the input — that is the
    component's design — so defaultExpanded must stay false here, otherwise
-   the tabs could never be clicked.) The view's own search box above stays
-   the primary input (it owns the suggest popover); the gooey bar's input
-   is a second entry point whose Enter also runs doSearch. */
+   the tabs could never be clicked.) Since v3.2.1 the gooey bar's input is
+   the ONLY search input: its onChange drives the suggest popover and its
+   Enter (onSearch) runs doSearch. */
 let gooeySearch = null;
+/* Focus the gooey search input (used by Ctrl+K): expand the bar first —
+   the component focuses its input itself once expanded. */
+function focusGooeyInput() {
+  if (gooeySearch) { try { gooeySearch.expand(); } catch { /* already open */ } return; }
+  const gi = $('#gooeySearch .gooey-search-tabs-input');
+  if (gi) gi.focus();
+}
 function mountGooeySearch() {
   if (!window.GooeySearchTabs) return;
   const host = $('#gooeySearch');
   if (!host) return;
   if (gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
+  // counted tabs: real result counts from the search response
+  const r = state.search.results;
+  const n = (a) => (a || []).length;
+  const total = r ? n(r.songs) + n(r.albums) + n(r.artists) + n(r.playlists) : 0;
+  const cnt = (v) => r ? ' ' + n(r[v]) : '';
   gooeySearch = GooeySearchTabs.mount(host, {
     tabs: [
-      { label: 'All', value: 'all' },
-      { label: 'Songs', value: 'songs' },
-      { label: 'Albums', value: 'albums' },
-      { label: 'Artists', value: 'artists' },
-      { label: 'Playlists', value: 'playlists' },
+      { label: r ? 'All ' + total : 'All', value: 'all' },
+      { label: 'Songs' + cnt('songs'), value: 'songs' },
+      { label: 'Albums' + cnt('albums'), value: 'albums' },
+      { label: 'Artists' + cnt('artists'), value: 'artists' },
+      { label: 'Playlists' + cnt('playlists'), value: 'playlists' },
     ],
     activeTab: state.search.filter,
     placeholder: 'Search songs, albums, artists…',
@@ -997,15 +1187,18 @@ function mountGooeySearch() {
     gooeyIntensity: 0.5,
     theme: state.settings.theme,
     searchPosition: 'left',
+    onChange: (value) => { updateSuggest(value); },
     onSearch: (value) => {
       const v = (value || '').trim();
       if (v) {
+        $('#suggestPop')?.classList.remove('show');
         state.search.filter = gooeySearch ? gooeySearch.getActiveTab() : state.search.filter;
         doSearch(v, true);
       }
     },
     onTabChange: (value) => {
       state.search.filter = value;
+      state.search.viewAll = null;
       // results already hold every scope: re-filter instantly. Only fetch
       // when there is a query but nothing loaded yet.
       if (state.search.q && !state.search.results) doSearch(state.search.q, true);
@@ -1015,31 +1208,191 @@ function mountGooeySearch() {
 }
 
 /* ---------------- library ---------------- */
-const LIB_TABS = ['Recently Added', 'Artists', 'Albums', 'Songs', 'Favorites', 'Playlists', 'History', 'Radio', 'Local Media', 'Replay', 'Cover Flow'];
+/* Recently Added, YesPlayMusic-style: compact 56px rows grouped by the month
+   each track was added (newest month first). Group key = history entry's
+   added date; fallback = the track's release date/year when present.
+   ROOT-CAUSE NOTE (v3.2.0 bug): the old rows reused trackTableHTML, whose
+   bare <img> inside .tt-title had no width/height and no matching CSS rule
+   (the stylesheet only sized .tt-art img), so covers rendered at their
+   natural 500px and the row-number column ("2", …) floated free. These rows
+   carry explicit 56x56 attrs + .lib-cover, and have no number column.
+   grouped=false renders a flat A–Z list (used by Songs with Title sort). */
+function libRowsHTML(entries, grouped = true) {
+  const rowHTML = (t) => {
+    const playing = state.playing && state.playing.id === t.id;
+    const liked = state.favorites.has(t.id);
+    return `<div class="lib-row${playing ? ' playing' : ''}" data-id="${esc(t.id)}" onclick="playTrackById('${esc(t.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(t.id)}')">
+      <div class="lib-cover"><img src="${esc(imgUrl(t))}" alt="" width="56" height="56" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"></div>
+      <div class="lib-meta"><div class="lib-title">${esc(t.name)}</div><div class="lib-artist">${esc(t.artist)}</div></div>
+      <span class="lib-dur">${fmtDur(t.duration)}</span>
+      <button class="lib-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(t.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
+    </div>`;
+  };
+  if (!grouped) {
+    const items = entries.map((h) => normTrack(h.track)).sort((a, b) => a.name.localeCompare(b.name));
+    return `<div class="lib-rows">${items.map(rowHTML).join('')}</div>`;
+  }
+  const groups = new Map();
+  entries.forEach((h) => {
+    const t = normTrack(h.track);
+    let d = (h.at && !isNaN(new Date(h.at))) ? new Date(h.at) : null;
+    if (!d && h.track.date && !isNaN(new Date(h.track.date))) d = new Date(h.track.date);
+    if (!d && h.track.year) d = new Date(Number(h.track.year), 0, 1);
+    const key = d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : 'earlier';
+    const label = d ? d.toLocaleDateString([], { month: 'long', year: 'numeric' }) : 'Earlier';
+    if (!groups.has(key)) groups.set(key, { label, sort: d ? d.getTime() : 0, items: [] });
+    groups.get(key).items.push(t);
+  });
+  const sorted = [...groups.values()].sort((a, b) => b.sort - a.sort);
+  return sorted.map((g) => `<div class="lib-month">${esc(g.label)}</div><div class="lib-rows">${g.items.map(rowHTML).join('')}</div>`).join('');
+}
+/* Counts for the Library's counted tab bar — all from real local data:
+   unique songs/albums/artists in history + user playlists. */
+function libCounts() {
+  const songs = new Set(state.historyList.map((h) => h.track.id)).size;
+  const albums = new Set(state.historyList.map((h) => h.track.albumId).filter(Boolean)).size;
+  const artists = new Set(state.historyList.flatMap((h) => artistNames(h.track))).size;
+  return { songs, albums, playlists: state.playlists.length, artists };
+}
+function setLibSort(s) { state.libSort = s; renderView(); }
+function openCoverFlow() {
+  state.libraryTab = 'Cover Flow';
+  if (state.route.type === 'library') renderView();
+  else navigate({ type: 'library', nav: 'library' });
+}
+/* Record shelf: spine colors come from each album's cover dominant color
+   (extractPalette), applied to the live DOM element once computed. */
+const spineColors = {};
+function tintSpines() {
+  $$('.lib-spine').forEach((el) => {
+    const id = el.dataset.album;
+    if (spineColors[id]) { el.style.background = spineColors[id]; return; }
+    const img = el.querySelector('.lib-spine-thumb img');
+    extractPalette(img ? img.src : '', (p) => {
+      spineColors[id] = p.dominant;
+      const live = document.querySelector(`.lib-spine[data-album="${CSS.escape(id)}"]`);
+      if (live) live.style.background = p.dominant;
+    });
+  });
+}
+/* Album detail cache for the expanded spine card (real /api/albums data:
+   year + track list for Play). */
+const albumDetailCache = {};
+function toggleAlbumSpine(albumId) {
+  state.libExpandedAlbum = state.libExpandedAlbum === albumId ? null : albumId;
+  renderView();
+}
+function loadExpandedAlbum(albumId) {
+  if (albumDetailCache[albumId]) { renderExpandedAlbum(albumId); return; }
+  if (String(albumId).startsWith('album:')) {
+    // name-grouped album (no real album id in the API song payload):
+    // build the detail from local history tracks of that album.
+    const name = albumId.slice(6);
+    const songs = state.historyList.filter((h) => h.track.album === name).map((h) => normTrack(h.track));
+    const first = songs[0] || {};
+    albumDetailCache[albumId] = { name, artist: first.artist || '', year: '', image: first.image || '', songs };
+    if (state.route.type === 'library' && state.libraryTab === 'Albums' && state.libExpandedAlbum === albumId) renderExpandedAlbum(albumId);
+    return;
+  }
+  api('/api/albums/' + encodeURIComponent(albumId)).then((d) => {
+    albumDetailCache[albumId] = d;
+    if (state.route.type === 'library' && state.libraryTab === 'Albums' && state.libExpandedAlbum === albumId) renderExpandedAlbum(albumId);
+  }).catch(() => { /* keep the placeholder card */ });
+}
+function renderExpandedAlbum(albumId) {
+  const host = $('#libExpanded');
+  const d = albumDetailCache[albumId];
+  if (!host || !d) return;
+  const songs = (d.songs || []).map(normTrack);
+  indexTracks(songs);
+  host.innerHTML = `<div class="lib-expanded-card">
+    <img class="lib-cover" src="${esc(imgUrl(d))}" alt="" width="200" height="200" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+    <div class="lib-expanded-meta">
+      <div class="lib-title">${esc(d.name || 'Album')}</div>
+      <div class="lib-artist">${esc(d.artist || '')}${d.year ? ' · ' + esc(d.year) : ''}${songs.length ? ' · ' + songs.length + ' songs' : ''}</div>
+      <div class="lib-expanded-actions">
+        <button class="hero-play" onclick="playAlbumSongs('${esc(albumId)}')">${ic('play', 15)} Play</button>
+        <button class="detail-round-btn" aria-label="Copy album link" title="Copy album link" onclick="copyAlbumLink('${esc(albumId)}')">${ic('more', 16)}</button>
+      </div>
+    </div></div>`;
+}
+function playAlbumSongs(albumId) {
+  const d = albumDetailCache[albumId];
+  const songs = d ? (d.songs || []).map(normTrack) : [];
+  if (!songs.length) { toast('No playable songs', 'warning'); return; }
+  indexTracks(songs);
+  playTrack(songs[0], songs, 0);
+}
+function copyAlbumLink(albumId) {
+  if (String(albumId).startsWith('album:')) { toast('No shareable link for this album', 'warning'); return; }
+  const url = location.origin + '/#album/' + albumId;
+  const done = () => toast('Album link copied', 'success');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => toast(url, 'info'));
+  else toast(url, 'info');
+}
+/* Release-date timeline under the record shelf: years from real album data
+   available in the app (discover featured albums + any album detail already
+   fetched). History albums carry no year in the API song payload, so they
+   cannot contribute — nothing invented. */
+function libTimelineHTML() {
+  const byYear = new Map();
+  const add = (a) => { const y = parseInt(a && a.year, 10); if (y) byYear.set(y, (byYear.get(y) || 0) + 1); };
+  if (state.discoverCache) [...(state.discoverCache.featured_albums || []), ...(state.discoverCache.new_releases || [])].forEach(add);
+  Object.values(albumDetailCache).forEach(add);
+  if (!byYear.size) return '';
+  const years = [...byYear.keys()].sort((a, b) => a - b);
+  const max = Math.max(...byYear.values());
+  return `<div class="lib-timeline">${years.map((y) => `<div class="lib-timeline-item"><div class="lib-timeline-bar" style="height:${Math.max(8, Math.round(byYear.get(y) / max * 48))}px"></div><div class="lib-timeline-year">${y}</div></div>`).join('')}</div>`;
+}
 function renderLibrary(v) {
   const tab = state.libraryTab;
+  const counts = libCounts();
+  const OTHER_TABS = ['Recently Added', 'Favorites', 'History', 'Radio', 'Local Media', 'Replay', 'Cover Flow'];
   let html = `<div class="lib-head"><h1 class="home-greet">Your Library</h1>
-    <div class="lib-tabs">${LIB_TABS.map((t) => `<button class="chip${tab === t ? ' active' : ''}" data-tab="${t}" onclick="setLibTab('${t}')">${t}</button>`).join('')}</div></div>`;
+    <div class="lib-bar">
+      <div class="lib-count-tabs">${[['Songs', counts.songs], ['Albums', counts.albums], ['Playlists', counts.playlists], ['Artists', counts.artists]].map(([t, n]) => `<button class="lib-count-tab${tab === t ? ' active' : ''}" onclick="setLibTab('${t}')">${t} ${n}</button>`).join('')}</div>
+      <div class="lib-sort"><button class="lib-sort-btn${state.libSort === 'title' ? ' active' : ''}" onclick="setLibSort('title')">Title A–Z</button><span class="lib-sort-sep">|</span><button class="lib-sort-btn${state.libSort === 'date' ? ' active' : ''}" onclick="setLibSort('date')">Release Date</button></div>
+      <button class="lib-cf-btn" onclick="openCoverFlow()" aria-label="Cover Flow" title="Cover Flow">${ic('box3d', 18)}</button>
+    </div>
+    <div class="lib-subtabs">${OTHER_TABS.map((t) => `<button class="chip${tab === t ? ' active' : ''}" data-tab="${t}" onclick="setLibTab('${t}')">${t}</button>`).join('')}</div></div>`;
   if (tab === 'Recently Added') {
-    const list = state.historyList.slice(0, 20).map((h) => h.track);
-    indexTracks(list);
-    state.queue.context = list.map(normTrack);
-    html += list.length ? trackTableHTML(list, { context: true }) : emptyHTML('clock', 'Nothing yet', 'Songs you play will show up here.');
+    const entries = state.historyList.slice(0, 20);
+    indexTracks(entries.map((h) => h.track));
+    state.queue.context = entries.map((h) => normTrack(h.track));
+    html += entries.length ? libRowsHTML(entries) : emptyHTML('clock', 'Nothing yet', 'Songs you play will show up here.');
   } else if (tab === 'Artists') {
     const map = new Map();
     state.historyList.forEach((h) => artistNames(h.track).forEach((a) => { if (!map.has(a)) map.set(a, h.track); }));
     const items = [...map.values()].slice(0, 12);
-    html += items.length ? `<div class="card-grid">${items.map((t) => cardHTML({ id: t.artistId || t.id, name: artistNames(t)[0], image: t.image }, 'artist')).join('')}</div>` : emptyHTML('users', 'No artists yet', 'Play some music first.');
+    html += items.length ? `<div class="artist-bubble-row">${items.map((t) => {
+      const name = artistNames(t)[0];
+      return `<div class="artist-bubble" onclick="openArtist('${esc(t.artistId || t.id)}')" role="button" tabindex="0">
+        <div class="lib-cover"><img src="${esc(imgUrl(t))}" alt="" width="120" height="120" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"></div>
+        <div class="lib-name">${esc(name)}</div></div>`;
+    }).join('')}</div>` : emptyHTML('users', 'No artists yet', 'Play some music first.');
   } else if (tab === 'Albums') {
+    // Record shelf: vertical spines (cover dominant color bg, vertical
+    // title + artist, small cover thumb at the bottom). Click a spine to
+    // expand it into a big center card above the shelf.
     const map = new Map();
     state.historyList.forEach((h) => { if (h.track.albumId && !map.has(h.track.albumId)) map.set(h.track.albumId, h.track); });
-    const items = [...map.values()].slice(0, 12);
-    html += items.length ? `<div class="card-grid">${items.map((t) => cardHTML({ id: t.albumId, name: t.album, artist: t.artist, image: t.image }, 'album')).join('')}</div>` : emptyHTML('disc', 'No albums yet', 'Play an album track first.');
+    let items = [...map.values()].slice(0, 12);
+    if (state.libSort === 'title') items.sort((a, b) => (a.album || a.name || '').localeCompare(b.album || b.name || ''));
+    if (state.libExpandedAlbum) html += `<div id="libExpanded"><div class="lib-expanded-card"><div class="loading">${ic('music', 20)}<span>Loading album…</span></div></div></div>`;
+    html += items.length ? `<div class="lib-shelf">${items.map((t) => {
+      const nt = normTrack(t);
+      const expanded = state.libExpandedAlbum === nt.albumId;
+      return `<div class="lib-spine${expanded ? ' expanded' : ''}" data-album="${esc(nt.albumId)}" onclick="toggleAlbumSpine('${esc(nt.albumId)}')" role="button" tabindex="0">
+        <div class="lib-spine-text"><span class="lib-spine-title">${esc(nt.album || nt.name)}</span><span class="lib-spine-artist">${esc(nt.artist)}</span></div>
+        <div class="lib-spine-thumb"><img src="${esc(imgUrl(nt))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"></div></div>`;
+    }).join('')}</div>` : emptyHTML('disc', 'No albums yet', 'Play an album track first.');
+    if (!state.discoverCache) loadHome();
+    html += libTimelineHTML();
   } else if (tab === 'Songs') {
-    const list = state.historyList.map((h) => h.track);
-    indexTracks(list);
-    state.queue.context = list.map(normTrack);
-    html += list.length ? trackTableHTML(list, { context: true }) : emptyHTML('music', 'No songs yet', 'Play some music first.');
+    const list = state.historyList;
+    indexTracks(list.map((h) => h.track));
+    state.queue.context = list.map((h) => normTrack(h.track));
+    html += list.length ? libRowsHTML(list, state.libSort !== 'title') : emptyHTML('music', 'No songs yet', 'Play some music first.');
   } else if (tab === 'Favorites') {
     const list = [...state.favorites].map((id) => trackById(id)).filter(Boolean);
     state.queue.context = list.map(normTrack);
@@ -1058,7 +1411,7 @@ function renderLibrary(v) {
     html += list.length ? `<table class="track-table"><tbody>${list.map((h, i) => {
       const nt = normTrack(h.track);
       return `<tr class="tt-row" onclick="playTrackById('${esc(nt.id)}')"><td class="tt-num">${i + 1}</td>
-        <td class="tt-title"><img src="${esc(imgUrl(nt))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span><span class="tt-name">${esc(nt.name)}</span><span class="tt-artist">${esc(nt.artist)}</span></span></td>
+        <td class="tt-title"><img src="${esc(imgUrl(nt))}" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span><span class="tt-name">${esc(nt.name)}</span><span class="tt-artist">${esc(nt.artist)}</span></span></td>
         <td class="tt-album">${new Date(h.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td>
         <td class="tt-dur">${fmtDur(nt.duration)}</td></tr>`;
     }).join('')}</tbody></table>` : emptyHTML('history', 'No history yet', 'Songs you play will show up here.');
@@ -1086,28 +1439,79 @@ function renderLibrary(v) {
   }
   v.innerHTML = html;
   if (tab === 'Cover Flow') initCoverFlow();
+  if (tab === 'Albums') {
+    tintSpines();
+    if (state.libExpandedAlbum) loadExpandedAlbum(state.libExpandedAlbum);
+  }
 }
-function setLibTab(t) { state.libraryTab = t; renderView(); }
-function coverDeck() {
+function setLibTab(t) {
+  state.libraryTab = t;
+  if (t !== 'Albums') state.libExpandedAlbum = null;
+  renderView();
+}
+/* Coverflow deck per kind: songs from history/favorites/trending, albums
+   from history + featured albums, playlists from user + featured playlists,
+   artists from history + top artists. Each item carries deckTarget — the id
+   to open/play when the card is tapped. */
+function coverDeck(kind = state.cfTab) {
   const seen = new Map();
-  const add = (t) => { const nt = normTrack(t); if (nt.image && nt.image !== PH && !seen.has(nt.id)) seen.set(nt.id, nt); };
-  state.historyList.forEach((h) => add(h.track));
-  [...state.favorites].map((id) => trackById(id)).filter(Boolean).forEach(add);
+  const add = (t, target) => {
+    const nt = normTrack(t);
+    if (nt.image && nt.image !== PH && !seen.has(nt.id)) { nt.deckTarget = target(nt); seen.set(nt.id, nt); }
+  };
   const d = state.discoverCache;
-  if (d) [...(d.trending_songs || []), ...(d.new_releases || [])].forEach(add);
+  if (kind === 'songs') {
+    state.historyList.forEach((h) => add(h.track, (nt) => nt.id));
+    [...state.favorites].map((id) => trackById(id)).filter(Boolean).forEach((t) => add(t, (nt) => nt.id));
+    if (d) [...(d.trending_songs || []), ...(d.new_releases || [])].forEach((t) => add(t, (nt) => nt.id));
+  } else if (kind === 'albums') {
+    const map = new Map();
+    state.historyList.forEach((h) => { if (h.track.albumId && !map.has(h.track.albumId)) map.set(h.track.albumId, h.track); });
+    [...map.values()].forEach((t) => add(t, (nt) => nt.albumId || nt.id));
+    if (d) (d.featured_albums || []).forEach((a) => add(a, (nt) => nt.id));
+  } else if (kind === 'playlists') {
+    state.playlists.forEach((p) => { const t = p.songs[0]; if (t) add(t, () => p.id); });
+    if (d) (d.featured_playlists || []).forEach((p) => add(p, (nt) => nt.id));
+  } else if (kind === 'artists') {
+    const map = new Map();
+    state.historyList.forEach((h) => artistNames(h.track).forEach((a) => { if (!map.has(a)) map.set(a, h.track); }));
+    [...map.values()].forEach((t) => add(t, (nt) => nt.artistId || nt.id));
+    if (d) (d.top_artists || []).forEach((a) => add(a, (nt) => nt.artistId || nt.id));
+  }
   return [...seen.values()].slice(0, 12);
 }
+function setCfTab(k) { state.cfTab = k; cfIndex = 0; renderView(); }
+function cfActivate(target) {
+  const kind = state.cfTab;
+  if (kind === 'songs') playTrackById(target);
+  else if (kind === 'albums') openRelease(target);
+  else if (kind === 'playlists') openPlaylist(target);
+  else openArtist(target);
+}
+function cfToggleCenter() {
+  const item = cfDeck[cfIndex];
+  if (!item) return;
+  if (state.cfTab === 'songs' && state.playing && state.playing.id === item.id) { togglePlay(); return; }
+  cfActivate(item.deckTarget || item.id);
+}
+let cfDeck = [];
 function coverFlowHTML() {
   const deck = coverDeck();
+  cfDeck = deck;
   if (deck.length < 3) return emptyHTML('box3d', 'Not enough covers yet', 'Play a few songs and come back — the flow fills from your history and trending.');
   indexTracks(deck);
-  return `<div class="cf-stage" id="cfStage">
+  const tabs = [['songs', 'Songs'], ['albums', 'Albums'], ['playlists', 'Playlists'], ['artists', 'Artists']];
+  return `<div class="cf-tabs">${tabs.map(([k, l]) => `<button class="cf-tab${state.cfTab === k ? ' active' : ''}" onclick="setCfTab('${k}')">${l}<span class="count">${coverDeck(k).length}</span></button>`).join('')}</div>
+  <div class="cf-stage" id="cfStage">
     <button class="cf-nav cf-prev" id="cfPrev" aria-label="Previous">${ic('chevL', 20)}</button>
-    <div class="cf-track" id="cfTrack">${deck.map((t, i) => `<div class="cf-card" data-id="${esc(t.id)}" data-i="${i}" onclick="cfGo(${i});playTrackById('${esc(t.id)}')">
+    <div class="cf-track" id="cfTrack">${deck.map((t, i) => `<div class="cf-card" data-id="${esc(t.id)}" data-i="${i}" onclick="cfGo(${i});cfActivate('${esc(t.deckTarget || t.id)}')">
       <img src="${esc(imgUrl(t))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
-      <div class="cf-title">${esc(t.name)}</div><div class="cf-sub">${esc(t.artist)}</div></div>`).join('')}</div>
+      <button class="cf-center-play" aria-label="Play" onclick="event.stopPropagation();cfToggleCenter()">${ic('play', 18)}</button>
+      </div>`).join('')}</div>
     <button class="cf-nav cf-next" id="cfNext" aria-label="Next">${ic('chevR', 20)}</button>
   </div>
+  <div class="cf-floor"></div>
+  <div class="cf-caption"><div class="cf-caption-title" id="cfCapTitle"></div><div class="cf-caption-artist" id="cfCapArtist"></div></div>
   <div class="cf-hint">Tap a cover to play it</div>`;
 }
 let cfIndex = 0;
@@ -1126,11 +1530,23 @@ function cfGo(i, instant = false) {
   cfIndex = Math.max(0, Math.min(cards.length - 1, i));
   cards.forEach((el, j) => {
     const off = j - cfIndex;
-    el.style.transform = `translateX(${off * 120}px) translateZ(${-Math.abs(off) * 160}px) rotateY(${off * -28}deg)`;
+    el.style.transform = `translateX(${off * 120}px) translateZ(${-Math.abs(off) * 160}px) rotateY(${off * -45}deg)`;
     el.style.opacity = Math.abs(off) > 3 ? '0' : String(1 - Math.abs(off) * 0.22);
     el.style.zIndex = String(100 - Math.abs(off));
     el.classList.toggle('active', j === cfIndex);
   });
+  // caption below the center cover + play/pause icon on the center overlay
+  const item = cfDeck[cfIndex];
+  const capT = $('#cfCapTitle'), capA = $('#cfCapArtist');
+  if (item) {
+    if (capT) capT.textContent = item.name || '';
+    if (capA) capA.textContent = item.artist || '';
+  }
+  const btn = document.querySelector('.cf-card.active .cf-center-play');
+  if (btn) {
+    const isPlaying = state.cfTab === 'songs' && state.playing && item && state.playing.id === item.id && state.isPlaying;
+    btn.innerHTML = ic(isPlaying ? 'pause' : 'play', 18);
+  }
 }
 function replaySummaryHTML() {
   const h = state.historyList;
@@ -1152,22 +1568,61 @@ async function renderRelease(v, id) {
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading album…</span></div>`;
   try {
     const d = await api('/api/albums/' + encodeURIComponent(id));
-    const songs = (d.songs || []).map(normTrack);
+    // NOTE: /api/albums/<id> returns a bare LIST of song objects, not
+    // {name, songs, ...} — album name/artist/cover come from the songs.
+    const songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
     indexTracks(songs);
-    const header = `<header class="page-hero" id="detailHero">
-      <img class="hero-cover" src="${esc(imgUrl(d))}" alt="" onerror="this.onerror=null;this.src='${PH}'">
-      <div class="hero-meta"><div class="hero-kicker">Album</div>
-      <h1 class="hero-title">${esc(d.name || 'Album')}</h1>
-      <div class="hero-sub">${esc(d.artist || '')}${d.year ? ' • ' + esc(d.year) : ''}${songs.length ? ' • ' + songs.length + ' songs' : ''}</div>
-      <div class="hero-actions"><button class="btn-primary" onclick="playReleaseSongs()">${ic('play', 15)} Play</button></div></div>
-    </header>`;
-    v.innerHTML = header + (songs.length ? trackTableHTML(songs, { context: true }) : emptyHTML('disc', 'No songs', 'This album has no playable songs.'));
     state.queue.context = songs;
-    tintHero($('#detailHero'), imgUrl(d));
+    const totalMin = Math.round(songs.reduce((a, t) => a + (Number(t.duration) || 0), 0) / 60);
+    const fav = state.favAlbums.has(String(id));
+    const albumName = Array.isArray(d) ? (songs[0]?.album || 'Album') : (d.name || 'Album');
+    const albumArtist = Array.isArray(d) ? (songs[0]?.artist || '') : (d.artist || '');
+    const albumYear = Array.isArray(d) ? '' : (d.year || '');
+    const albumCover = Array.isArray(d) ? (songs[0] ? imgUrl(songs[0]) : PH) : imgUrl(d);
+    v.innerHTML = `<div class="detail-cols">
+      <div class="detail-left">
+        <button class="search-back" onclick="goBack()" aria-label="Back">${ic('chevL', 18)}</button>
+        <img class="detail-cover" src="${esc(albumCover)}" alt="" onerror="this.onerror=null;this.src='${PH}'">
+        <div class="detail-kicker">Album${albumYear ? ' · ' + esc(albumYear) : ''}</div>
+        <h1 class="detail-title">${esc(albumName)}</h1>
+        <div class="detail-artist-row">
+          <img class="detail-avatar" src="${esc(albumCover)}" alt="" width="32" height="32" onerror="this.onerror=null;this.src='${PH}'">
+          <span>${esc(albumArtist)}</span>
+        </div>
+        <div class="detail-actions">
+          <button class="hero-play" onclick="playReleaseSongs()">${ic('play', 15)} Play</button>
+          <button class="detail-round-btn" onclick="shuffleReleaseSongs()" aria-label="Shuffle" title="Shuffle">${ic('shuffle', 16)}</button>
+          <button class="detail-round-btn${fav ? ' liked' : ''}" onclick="toggleFavAlbum('${esc(id)}')" aria-label="Favorite" title="Favorite">${ic('heart', 16)}</button>
+          <button class="detail-round-btn" onclick="copyAlbumLink('${esc(id)}')" aria-label="Copy link" title="Copy link">${ic('more', 16)}</button>
+        </div>
+      </div>
+      <div class="detail-right">
+        <div class="detail-tracks-head"><h2>Tracks</h2><span>${songs.length} track${songs.length === 1 ? '' : 's'} · ${totalMin} min</span></div>
+        ${songs.length ? songs.map((t, i) => detailRowHTML(t, i)).join('') : emptyHTML('disc', 'No songs', 'This album has no playable songs.')}
+      </div>
+    </div>`;
   } catch { v.innerHTML = emptyHTML('disc', 'Album not found', 'It may have been removed.'); }
+}
+/* Album track row: number (equalizer bars + accent when playing, play
+   triangle on hover via CSS), title (+ feat. muted), duration. */
+function detailRowHTML(t, i) {
+  const playing = state.playing && state.playing.id === t.id;
+  const names = (t.artist || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const feat = names.length > 1 ? names.slice(1).join(', ') : '';
+  return `<div class="detail-row${playing ? ' playing' : ''}" data-id="${esc(t.id)}" onclick="playTrackById('${esc(t.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(t.id)}')">
+    <span class="detail-num">${playing ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : (i + 1)}</span>
+    <span class="detail-row-meta"><span class="detail-row-title">${esc(t.name)}</span>${feat ? `<span class="detail-row-feat">feat. ${esc(feat)}</span>` : ''}</span>
+    <span class="detail-dur">${fmtDur(t.duration)}</span>
+  </div>`;
 }
 function playReleaseSongs() {
   if (state.queue.context.length) playTrack(state.queue.context[0], state.queue.context, 0);
+}
+function shuffleReleaseSongs() {
+  const list = state.queue.context;
+  if (!list.length) return;
+  const shuffled = [...list].sort(() => Math.random() - 0.5);
+  playTrack(shuffled[0], shuffled, 0);
 }
 async function renderArtist(v, id) {
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading artist…</span></div>`;
@@ -1201,18 +1656,27 @@ async function renderPlaylist(v, id) {
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading playlist…</span></div>`;
   try {
     const d = await api('/api/playlists/' + encodeURIComponent(id));
-    const songs = (d.songs || []).map(normTrack);
+    // NOTE: /api/playlists/<id> returns a bare LIST of song objects, like
+    // the album endpoint. Playlist name/creator come from the search result
+    // the user came from (state.search.results) when available.
+    const songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
     indexTracks(songs);
-    const header = `<header class="page-hero" id="detailHero">
-      <img class="hero-cover" src="${esc(imgUrl(d))}" alt="" onerror="this.onerror=null;this.src='${PH}'">
-      <div class="hero-meta"><div class="hero-kicker">Playlist</div>
-      <h1 class="hero-title">${esc(d.name || 'Playlist')}</h1>
-      <div class="hero-sub">${d.owner ? esc(d.owner) + ' • ' : ''}${songs.length} songs</div>
-      <div class="hero-actions"><button class="btn-primary" onclick="playReleaseSongs()">${ic('play', 15)} Play</button></div></div>
-    </header>`;
-    v.innerHTML = header + (songs.length ? trackTableHTML(songs, { context: true }) : emptyHTML('listMusic', 'Empty playlist', ''));
     state.queue.context = songs;
-    tintHero($('#detailHero'), imgUrl(d));
+    plSongs = songs;
+    plAdded = {}; // API playlists carry no per-song added date — '—' is honest
+    state.plView = { q: '', sort: 'default' };
+    const fromSearch = (state.search.results?.playlists || []).find((p) => String(p.id) === String(id));
+    const plName = Array.isArray(d) ? (fromSearch?.name || 'Playlist') : (d.name || 'Playlist');
+    const plImage = Array.isArray(d) ? (fromSearch ? imgUrl(fromSearch) : (songs[0] ? imgUrl(songs[0]) : PH)) : imgUrl(d);
+    const plCreator = Array.isArray(d) ? (fromSearch?.description || '') : (d.description || '');
+    v.innerHTML = playlistDetailHTML({
+      name: plName, image: plImage, kicker: 'Playlist',
+      // API description is the curator name ('Saavn Editor'), shown as
+      // creator; there is no separate description text or tags in the data.
+      creator: plCreator, id,
+    });
+    renderPlRows();
+    tintHero($('.pl-card'), plImage);
   } catch { v.innerHTML = emptyHTML('listMusic', 'Playlist not found', 'It may have been removed.'); }
 }
 function renderUserPlaylist(v, pid) {
@@ -1221,14 +1685,73 @@ function renderUserPlaylist(v, pid) {
   const songs = p.songs.map(normTrack);
   indexTracks(songs);
   state.queue.context = songs;
-  v.innerHTML = `<header class="page-hero">
-      <div class="hero-cover pl-cover-big">${ic('listMusic', 44)}</div>
-      <div class="hero-meta"><div class="hero-kicker">Your playlist</div>
-      <h1 class="hero-title">${esc(p.name)}</h1>
-      <div class="hero-sub">${songs.length} song${songs.length === 1 ? '' : 's'}</div>
-      <div class="hero-actions"><button class="btn-primary" onclick="playReleaseSongs()">${ic('play', 15)} Play</button>
-      <button class="btn-ghost" onclick="deletePlaylist('${esc(p.id)}')">${ic('trash', 15)} Delete</button></div></div>
-    </header>` + (songs.length ? trackTableHTML(songs, { context: true }) : emptyHTML('listMusic', 'Empty playlist', 'Add songs from any context menu.'));
+  plSongs = songs;
+  plAdded = p.added || {};
+  state.plView = { q: '', sort: 'default' };
+  v.innerHTML = playlistDetailHTML({
+    name: p.name, image: p.songs.length ? imgUrl(p.songs[0]) : PH, kicker: 'Your playlist',
+    creator: '', id: pid, isUser: true,
+  });
+  renderPlRows();
+  if (p.songs.length) tintHero($('.pl-card'), imgUrl(p.songs[0]));
+}
+/* Playlist detail: left cover-color card + right search/sort + table.
+   Tag pills and description render ONLY when real data exists (the API
+   returns neither for playlists, so they are omitted). */
+let plSongs = [];
+let plAdded = {};
+function playlistDetailHTML(o) {
+  return `<div class="detail-cols">
+    <div class="detail-left pl-card" id="plCard">
+      <button class="search-back" onclick="goBack()" aria-label="Back">${ic('chevL', 18)}</button>
+      <img class="detail-cover" src="${esc(o.image)}" alt="" onerror="this.onerror=null;this.src='${PH}'">
+      <div class="detail-kicker">${esc(o.kicker)}</div>
+      <h1 class="detail-title">${esc(o.name)}</h1>
+      ${o.creator ? `<div class="detail-artist-row"><img class="detail-avatar" src="${esc(o.image)}" alt="" width="32" height="32" onerror="this.onerror=null;this.src='${PH}'"><span>${esc(o.creator)}</span></div>` : ''}
+      ${o.description ? `<div class="detail-desc">${esc(o.description)}</div>` : ''}
+      ${o.tags && o.tags.length ? `<div class="detail-tags">${o.tags.map((t) => `<span class="detail-tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      <div class="detail-actions">
+        <button class="hero-play" onclick="playReleaseSongs()">${ic('play', 15)} Play</button>
+        <button class="detail-round-btn" onclick="shuffleReleaseSongs()" aria-label="Shuffle" title="Shuffle">${ic('shuffle', 16)}</button>
+        ${o.isUser ? `<button class="detail-round-btn" onclick="deletePlaylist('${esc(o.id)}')" aria-label="Delete" title="Delete">${ic('trash', 16)}</button>` : `<button class="detail-round-btn" onclick="copyAlbumLink('${esc(o.id)}')" aria-label="Copy link" title="Copy link">${ic('more', 16)}</button>`}
+      </div>
+    </div>
+    <div class="detail-right">
+      <div class="pl-toolbar">
+        <input class="pl-search" id="plSearch" type="text" placeholder="Search in playlist" value="${esc(state.plView.q)}" oninput="setPlQuery(this.value)">
+        <div class="pl-sort"><button class="pl-sort-btn${state.plView.sort === 'default' ? ' active' : ''}" data-sort="default" onclick="setPlSort('default')">Default</button><span class="pl-sort-sep">|</span><button class="pl-sort-btn${state.plView.sort === 'title' ? ' active' : ''}" data-sort="title" onclick="setPlSort('title')">Title A–Z</button><span class="pl-sort-sep">|</span><button class="pl-sort-btn${state.plView.sort === 'album' ? ' active' : ''}" data-sort="album" onclick="setPlSort('album')">Album A–Z</button></div>
+      </div>
+      <div class="pl-head-row"><span class="pl-h-num">#</span><span class="pl-h-title">Title</span><span class="pl-h-album">Album</span><span class="pl-h-date">Date Added</span><span class="pl-h-clock">${ic('clock', 14)}</span></div>
+      <div id="plRows"></div>
+    </div>
+  </div>`;
+}
+function renderPlRows() {
+  const host = $('#plRows');
+  if (!host) return;
+  let list = [...plSongs];
+  const q = (state.plView.q || '').toLowerCase();
+  if (q) list = list.filter((t) => (t.name + ' ' + t.artist + ' ' + (t.album || '')).toLowerCase().includes(q));
+  if (state.plView.sort === 'title') list.sort((a, b) => a.name.localeCompare(b.name));
+  else if (state.plView.sort === 'album') list.sort((a, b) => (a.album || '').localeCompare(b.album || ''));
+  host.innerHTML = list.length ? list.map((t, i) => {
+    const playing = state.playing && state.playing.id === t.id;
+    const added = plAdded[t.id];
+    return `<div class="pl-row${playing ? ' playing' : ''}" data-id="${esc(t.id)}" onclick="playTrackById('${esc(t.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(t.id)}')">
+      <span class="pl-num">${i + 1}</span>
+      <img class="pl-cover" src="${esc(imgUrl(t))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+      <span class="pl-meta"><span class="pl-title">${esc(t.name)}</span><span class="pl-artist">${esc(t.artist)}</span></span>
+      <span class="pl-album">${esc(t.album || '—')}</span>
+      <span class="pl-date">${added ? new Date(added).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</span>
+      <span class="pl-dur">${fmtDur(t.duration)}</span>
+    </div>`;
+  }).join('') : emptyHTML('listMusic', 'No matches', 'Try a different search.');
+}
+function setPlQuery(q) { state.plView.q = q; renderPlRows(); }
+function setPlSort(s) {
+  state.plView.sort = s;
+  $$('.pl-sort-btn').forEach((b) => b.classList.toggle('active', b.dataset.sort === s));
+  renderPlRows();
 }
 function renderRadio(v) {
   const stations = ['Romantic', 'Workout', 'Focus', 'Party', 'Chill', 'Sad'];
@@ -1307,9 +1830,6 @@ function openNowPlaying() {
   state.npOpen = true;
   const np = $('#nowPlaying');
   np.classList.add('open');
-  // inline display: the stylesheet's #nowPlaying{display:none} (ID selector)
-  // beats .now-playing.open, so the class alone never shows the overlay
-  np.style.display = 'block';
   document.body.classList.add('np-open');
   $('#npChrome').style.opacity = '';
   syncNpMeta();
@@ -1317,16 +1837,18 @@ function openNowPlaying() {
   extractPalette(imgUrl(state.playing), (p) => setCoverColor(p.dominant));
   armNpChromeHide();
   startViz();
+  // animated WebGL field behind the content (np-bg.js); stops on close
+  if (typeof npBgStart === 'function') npBgStart();
 }
 function closeNowPlaying() {
   state.npOpen = false;
   const np = $('#nowPlaying');
   np.classList.remove('open');
-  np.style.display = '';
   document.body.classList.remove('np-open');
   $('#npChrome').style.opacity = '';
   clearTimeout(npChromeTimer);
   cancelAnimationFrame(vizRaf);
+  if (typeof npBgStop === 'function') npBgStop();
 }
 function renderNowPlaying() {
   if (!state.npOpen) return;
@@ -1337,7 +1859,7 @@ function renderNowPlaying() {
 function renderNpPanel() {
   const panel = $('#npPanel');
   if (!panel) return;
-  $$('#npTabs .np-tab').forEach((b) => b.classList.toggle('active', b.dataset.nptab === state.npTab));
+  $$('#npTopTabs .np-tab').forEach((b) => b.classList.toggle('active', b.dataset.nptab === state.npTab));
   if (state.npTab === 'lyrics') {
     renderNpLyrics();
   } else if (state.npTab === 'queue') {
@@ -1550,6 +2072,10 @@ function addToPlaylist(trackId, playlistId) {
   if (!p || !t) return;
   if (p.songs.some((s) => s.id === t.id)) { toast('Already in ' + p.name, 'warning'); return; }
   p.songs.push(t);
+  // Date Added for the playlist detail table (goes forward only; older
+  // entries show '—' — nothing invented).
+  p.added = p.added || {};
+  p.added[t.id] = Date.now();
   savePlaylists();
   toast('Added to ' + p.name, 'success');
 }
@@ -1682,6 +2208,8 @@ function applyTheme() {
   document.body.dataset.theme = state.settings.theme;
   const rt = $('#railTheme');
   if (rt) rt.innerHTML = state.settings.theme === 'dark' ? ic('sun', 20) : ic('moon', 20);
+  const mt = $('#mThemeBtn');
+  if (mt) mt.innerHTML = state.settings.theme === 'dark' ? ic('sun', 18) : ic('moon', 18);
   // keep toasts + gooey search bar on the app's current theme (gooey accent
   // follows var(--accent) in CSS, so no accent sync is needed here)
   if (window.sileo) window.sileo.init({ theme: state.settings.theme });
@@ -1818,7 +2346,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
     e.preventDefault();
     navigate({ type: 'search', nav: 'search' });
-    setTimeout(() => { const inp = $('#searchInput'); if (inp) inp.focus(); }, 50);
+    setTimeout(focusGooeyInput, 50);
     return;
   }
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); return; }
@@ -1838,6 +2366,8 @@ function wireChrome() {
   // rail icons
   const navIcons = { home: 'home', explore: 'compass', library: 'listMusic', search: 'search' };
   $$('.rail-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 20); });
+  // mobile AnimatedBottomBar icons (same set as the rail)
+  $$('.abb-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 22); });
   $('#railEq').innerHTML = ic('sliders', 20);
   $('#railSettings').innerHTML = ic('settings', 20);
   $('#railAvatar').innerHTML = ic('music', 18);
@@ -1853,7 +2383,7 @@ function wireChrome() {
   $('#mpMute').innerHTML = ic('volume', 16);
   $('#mpQueue').innerHTML = ic('queue', 16);
   // NP icons
-  $('#npClose').innerHTML = ic('x', 20);
+  $('#npClose').innerHTML = ic('chevD', 20);
   $('#npQueueTop').innerHTML = ic('queue', 18);
   $('#npExpand').innerHTML = ic('maximize', 18);
   $('#npHeart').innerHTML = ic('heart', 18);
@@ -1873,13 +2403,24 @@ function wireChrome() {
 function wireEvents() {
   $$('.rail-btn[data-nav]').forEach((b) => b.addEventListener('click', () => {
     const nav = b.dataset.nav;
+    // top-level nav lands on the library home, not whatever sub-tab was open
+    if (nav === 'library') state.libraryTab = 'Recently Added';
     navigate({ type: nav, nav });
   }));
+  // mobile AnimatedBottomBar nav + iOS header theme toggle
+  $$('.abb-btn[data-nav]').forEach((b) => b.addEventListener('click', () => {
+    const nav = b.dataset.nav;
+    if (nav === 'library') state.libraryTab = 'Recently Added';
+    navigate({ type: nav, nav });
+  }));
+  $('#mThemeBtn').addEventListener('click', () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark'));
+  let abbResizeT = null;
+  window.addEventListener('resize', () => { clearTimeout(abbResizeT); abbResizeT = setTimeout(positionAbbHill, 120); });
   $('#railLogo').addEventListener('click', () => navigate({ type: 'home', nav: 'home' }));
   $('#railEq').addEventListener('click', openEq);
   $('#railTheme').addEventListener('click', () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark'));
   $('#railSettings').addEventListener('click', openSettings);
-  $('#railAvatar').addEventListener('click', () => navigate({ type: 'library', nav: 'library' }));
+  $('#railAvatar').addEventListener('click', () => { state.libraryTab = 'Recently Added'; navigate({ type: 'library', nav: 'library' }); });
   // mini player
   $('#mpPlay').addEventListener('click', togglePlay);
   $('#mpPrev').addEventListener('click', prevTrack);
@@ -1942,7 +2483,7 @@ function wireEvents() {
     else $('#nowPlaying').requestFullscreen?.();
   });
   $('#npQueueTop').addEventListener('click', () => { state.npTab = 'queue'; renderNpPanel(); });
-  $$('#npTabs .np-tab').forEach((b) => b.addEventListener('click', () => {
+  $$('#npTopTabs .np-tab').forEach((b) => b.addEventListener('click', () => {
     state.npTab = b.dataset.nptab;
     if (state.npTab === 'similar' && state.playing) loadSimilar(state.playing);
     renderNpPanel();

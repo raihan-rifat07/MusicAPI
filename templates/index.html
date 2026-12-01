@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/styles.css">
+<link rel="stylesheet" href="/static/css/fidelity.css">
 <link rel="stylesheet" href="/static/css/sileo-toast.css">
 <link rel="stylesheet" href="/static/css/gooey-search-tabs.css">
 </head>
@@ -35,6 +36,29 @@
       <button class="rail-btn" id="railSettings" title="Settings" aria-label="Settings"></button>
       <button class="rail-avatar" id="railAvatar" title="Your library" aria-label="Your library"></button>
     </div>
+  </nav>
+
+  <!-- iOS-style floating header (mobile only, <=900px) -->
+  <header class="ios-header" id="mobileHeader">
+    <span class="ios-logo" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 32 32" fill="none">
+        <path d="M13.5 23.5V9.8l9-1.9v13.6" stroke="#0B0B0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="10.8" cy="23.5" r="3" fill="#0B0B0D"/>
+        <circle cx="19.8" cy="20.4" r="3" fill="#0B0B0D"/>
+      </svg>
+    </span>
+    <span class="ios-title">MusicAPI</span>
+    <button id="mThemeBtn" title="Switch theme" aria-label="Switch theme"></button>
+  </header>
+
+  <!-- AnimatedBottomBar mobile nav (mobile only, <=900px) -->
+  <nav class="abb-bar" id="mobileNav" aria-label="Mobile navigation">
+    <span class="abb-hill" id="abbHill" aria-hidden="true"></span>
+    <span class="abb-droplet" id="abbDroplet" aria-hidden="true"></span>
+    <button class="abb-btn" data-nav="home" title="Home" aria-label="Home"></button>
+    <button class="abb-btn" data-nav="explore" title="Explore" aria-label="Explore"></button>
+    <button class="abb-btn" data-nav="library" title="Library" aria-label="Library"></button>
+    <button class="abb-btn" data-nav="search" title="Search" aria-label="Search"></button>
   </nav>
 
   <!-- Page area -->
@@ -94,53 +118,58 @@
 <!-- Now Playing full-screen -->
 <div class="now-playing" id="nowPlaying" aria-label="Now Playing">
   <div class="np-bg" id="npBg"></div>
+  <canvas id="npBgCanvas" aria-hidden="true"></canvas>
   <canvas class="np-viz" id="npViz" style="display:none"></canvas>
   <div class="np-chrome" id="npChrome">
-    <div class="np-left">
-      <button class="np-icon-btn" id="npClose" title="Close" aria-label="Close"></button>
-    </div>
     <div class="np-viz-picker" id="vizPicker"></div>
     <div class="np-right">
       <button class="np-icon-btn" id="npQueueTop" title="Up Next" aria-label="Up Next"></button>
       <button class="np-icon-btn" id="npExpand" title="Fullscreen" aria-label="Fullscreen"></button>
     </div>
   </div>
+  <div class="np-top-tabs" id="npTopTabs">
+    <button class="np-tab active" data-nptab="lyrics">Now Playing</button>
+    <button class="np-tab" data-nptab="queue">Queue</button>
+    <button class="np-tab" data-nptab="similar">Similar</button>
+  </div>
   <div class="np-body">
     <div class="np-left-col">
-      <div class="np-art np-cover" id="npArt"><div class="sheen" id="npSheen"></div></div>
+      <div class="np-lyrics-head" id="npLyricsHead">
+        <div class="np-from" id="npFrom"></div>
+        <div class="np-lt" id="npLyricsTitle">—</div>
+        <div class="np-la" id="npLyricsArtist">—</div>
+        <div class="np-div"></div>
+      </div>
+      <div class="np-panel" id="npPanel"></div>
+    </div>
+    <div class="np-right-col">
+      <div class="np-art np-cover" id="npArt" data-bg-lens><div class="sheen" id="npSheen"></div></div>
       <div class="np-meta">
         <div style="min-width:0">
           <div class="t" id="npTitle">—</div>
           <div class="s" id="npSub">—</div>
         </div>
-        <button class="np-heart" id="npHeart" aria-label="Favorite"></button>
-      </div>
-      <div class="np-transport">
-        <button id="npShuffle" title="Shuffle" aria-label="Shuffle"></button>
-        <button id="npPrev" title="Previous" aria-label="Previous"></button>
-        <button class="np-play" id="npPlay" title="Play" aria-label="Play"></button>
-        <button id="npNext" title="Next" aria-label="Next"></button>
-        <button id="npRepeat" title="Repeat" aria-label="Repeat"></button>
-      </div>
-      <div class="np-seek">
-        <div class="np-track" id="npTrack"><div class="np-fill" id="npFill"></div><div class="np-edge" id="npEdge"></div></div>
-        <div class="np-times"><span id="npCur">0:00</span><span class="np-quality" id="npQuality" style="display:none"></span><span id="npDur">0:00</span></div>
-      </div>
-      <div class="np-bottom-row">
-        <button id="npEqBtn" title="Equalizer" aria-label="Equalizer"></button>
-        <button id="npMute" title="Mute" aria-label="Mute"></button>
-        <input type="range" id="npVol" min="0" max="100" value="80" aria-label="Volume">
-        <button id="npDownload" title="Download" aria-label="Download"></button>
       </div>
     </div>
-    <div class="np-right-col">
-      <div class="np-tabs" id="npTabs">
-        <button class="np-tab active" data-nptab="lyrics">Lyrics</button>
-        <button class="np-tab" data-nptab="queue">Up Next</button>
-        <button class="np-tab" data-nptab="similar">Similar</button>
-      </div>
-      <div class="np-panel" id="npPanel"></div>
+  </div>
+  <div class="np-bottom-bar" id="npBottomBar">
+    <button class="np-icon-btn np-collapse" id="npClose" title="Close" aria-label="Close"></button>
+    <div class="np-seek">
+      <div class="np-track" id="npTrack"><div class="np-fill" id="npFill"></div><div class="np-edge" id="npEdge"></div></div>
+      <div class="np-times"><span id="npCur">0:00</span><span class="np-quality" id="npQuality" style="display:none"></span><span id="npDur">0:00</span></div>
     </div>
+    <button id="npShuffle" title="Shuffle" aria-label="Shuffle"></button>
+    <div class="np-transport">
+      <button id="npPrev" title="Previous" aria-label="Previous"></button>
+      <button class="np-play" id="npPlay" title="Play" aria-label="Play"></button>
+      <button id="npNext" title="Next" aria-label="Next"></button>
+    </div>
+    <button id="npRepeat" title="Repeat" aria-label="Repeat"></button>
+    <button class="np-heart" id="npHeart" aria-label="Favorite"></button>
+    <button id="npMute" title="Mute" aria-label="Mute"></button>
+    <input type="range" id="npVol" min="0" max="100" value="80" aria-label="Volume">
+    <button id="npEqBtn" title="Equalizer" aria-label="Equalizer"></button>
+    <button id="npDownload" title="Download" aria-label="Download"></button>
   </div>
 </div>
 
@@ -170,6 +199,7 @@
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
 <script src="/static/js/sileo-toast.js"></script>
 <script src="/static/js/gooey-search-tabs.js"></script>
+<script src="/static/js/np-bg.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>

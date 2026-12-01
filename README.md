@@ -3,13 +3,13 @@
 <p align="center">
   <strong>THE MUSIC EXPERIENCE, REIMAGINED.</strong>
   <br />
-  A YesPlayMusic-style web player with a 72px icon rail and floating segmented player.
+  A YesPlayMusic-style web player, rebuilt to match the YesPlayMusic 3.0 screenshots: 72px icon rail, single gooey search bar, record-shelf Library, animated Now Playing, and a mobile AnimatedBottomBar.
   <br />
   Discover, stream, organize, and experience music through a beautifully crafted interface.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.2.0-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.2.1-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
@@ -58,7 +58,9 @@
 
 ## Overview
 
-**MusicAPI** is a modern browser-based music platform designed around a YesPlayMusic-style interface: a 72px icon rail, a floating segmented player bar, and cover-color Now Playing.
+**MusicAPI** is a modern browser-based music platform designed around a YesPlayMusic-style interface, rebuilt in v3.2.1 to follow the YesPlayMusic 3.0 screenshots: a 72px icon rail, a greeting-led Home with music shelves, a single gooey search bar with scope tabs, a Library with a record shelf and month-grouped rows, a floating segmented player bar, and a Now Playing screen with top pill tabs, big synced lyrics, and a cover-color background with an animated WebGL field.
+
+On mobile (≤900px) the rail is replaced by an iOS-style floating glass header and an AnimatedBottomBar-style floating bottom navigation pill with a gliding liquid hill and droplet animation.
 
 It combines a feature-rich music player, a comprehensive discovery interface, synchronized lyrics, dynamic visualizations, and a locally managed music library into a single web application.
 
@@ -83,8 +85,8 @@ Rather than focusing only on basic playback, MusicAPI aims to deliver a complete
 | Music Source | JioSaavn integration |
 | Backend | Python + Flask |
 | Lyrics | LRCLib |
-| Interface | YesPlayMusic-style (72px rail, segmented player) |
-| Search | Songs, albums, artists, playlists |
+| Interface | YesPlayMusic-style (72px rail, segmented player, record-shelf Library, mobile AnimatedBottomBar) |
+| Search | Single gooey search bar, scope tabs (All / Songs / Albums / Artists / Playlists) |
 | Playback | Streaming, queue, shuffle, repeat |
 | Audio Quality | Selectable stream quality |
 | Visualizations | Five visualization modes |
@@ -106,8 +108,9 @@ The interface is designed to resemble a polished desktop music application while
 - 72px icon rail with Home, Explore, Library, Search, Settings, and avatar.
 - Backward and forward navigation.
 - Integrated theme controls.
-- Dedicated search area.
+- A single gooey search bar (the only search input — the old standalone search box was removed in v3.2.1).
 - Floating segmented player bar.
+- On mobile (≤900px): iOS-style floating glass header and an AnimatedBottomBar-style floating bottom navigation pill (Home / Explore / Library / Search) with a gliding liquid hill, droplet animation, and a lifting active icon; the icon rail is hidden.
 
 **YesPlayMusic-style design**
 - Dark-first palette with six accent colors (Lilac default).
@@ -130,13 +133,13 @@ The YPM-style presentation is concentrated around the icon rail, segmented playe
 The home screen provides a central location for discovering music.
 
 **Discovery sections**
-- Trending music.
+- Time-of-day greeting with mood chips.
 - Recently played tracks.
+- Trending music.
 - New releases.
 - Featured albums.
 - Featured playlists.
 - Top artists.
-- Recommended collections.
 
 **Mood-based exploration**
 
@@ -158,7 +161,7 @@ Explore music through dedicated mood categories:
 
 ### 03. Advanced Search
 
-MusicAPI includes a unified search experience designed to make music discovery more engaging.
+MusicAPI includes a unified search experience designed to make music discovery more engaging. There is exactly one search input: the gooey search bar. It expands from a pill, takes the query, and carries the scope tabs — the old standalone search box was removed in v3.2.1.
 
 **Search capabilities**
 - Song search.
@@ -166,16 +169,18 @@ MusicAPI includes a unified search experience designed to make music discovery m
 - Artist search.
 - Playlist search.
 - Autocomplete suggestions.
-- Search result filtering.
+- Search result filtering by scope tab.
 - Top result presentation.
 - Top songs section.
 
-**Search categories**
+**Search categories (gooey tabs, collapsed by default)**
 - All
 - Songs
 - Albums
 - Artists
 - Playlists
+
+Tabs show labels only (no result counts). Switching a tab re-filters the current results; a new query re-runs the search in the active scope.
 
 **Search interaction**
 - Keyboard-accessible search.
@@ -207,9 +212,9 @@ The splash remains visible for at least 2.8 seconds to provide a consistent tran
 The Library provides a central location for managing music collections.
 
 **Library sections**
-- Recently Added
-- Artists
-- Albums
+- Recently Added (compact rows grouped by month)
+- Artists (circular artist bubbles)
+- Albums (record shelf — covers standing in a row like spines, slight alternating tilt)
 - Songs
 - Favorites
 - Local Media
@@ -235,12 +240,12 @@ The Library provides a central location for managing music collections.
 
 ### 06. Album, Artist & Playlist Pages
 
-Dedicated detail views provide contextual information and playback controls.
+Dedicated detail views provide contextual information and playback controls, in a two-column layout: artwork and information on the left, the track list on the right.
 
 **Album pages**
-- Album artwork.
-- Album information.
-- Track listing.
+- Large album artwork with a cover-color page background.
+- Album information (artist, year, track count).
+- Numbered track listing with durations.
 - Play controls.
 - Shuffle playback.
 - Track selection.
@@ -321,9 +326,13 @@ Now Playing is a dedicated immersive listening environment.
 
 **Dynamic background**
 - Gradient built from the playing cover's dominant color.
+- Animated WebGL field (`static/js/np-bg.js`) layered over the cover-color gradient, animating only while Now Playing is open (restored in v3.2.1).
 - Artwork-based color palette.
-- Blurred album artwork.
 - Atmospheric lighting.
+
+**Top pill tabs**
+- Lyrics (default), Up Next, Similar — centered pill tabs at the top of the screen.
+- There is no Comments tab: there is no comments data source, so none is shown rather than fake comments.
 
 **Album artwork**
 - Three-dimensional tilt interaction.
@@ -919,6 +928,15 @@ Recommendations depend on the availability of seed-track information and matchin
 
 ## Version History
 
+### v3.2.1 — Screenshot-Faithful UI
+
+- Search is now a single bar: the standalone top search input was removed, and the gooey search bar is the only search input (typing, Enter, suggest, and scope tabs all live in it).
+- Library rebuilt to match the YesPlayMusic 3.0 Library screenshot: record shelf for albums, compact 56px rows grouped by month for Recently Added, circular artist bubbles, plus the existing 3D Cover Flow. Fixed the giant full-width covers in library rows and the stray floating count badge.
+- Animated Now Playing background restored: the WebGL field (`static/js/np-bg.js`) is back, layered over the cover-color gradient and animating only while Now Playing is open.
+- Now Playing top pill tabs (Lyrics / Up Next / Similar) centered at the top of the screen.
+- Mobile rebuilt: iOS-style floating glass header and an AnimatedBottomBar-style floating bottom navigation pill (gliding liquid hill, droplet animation, lifting active icon); the icon rail is desktop-only and the player bar clears the mobile nav.
+- Album and playlist pages use the two-column layout (artwork + info left, track list right) with cover-color page backgrounds.
+
 ### v3.2.0 — YesPlayMusic-Style Interface
 
 - Rebuilt the web UI in the style of YesPlayMusic 3.0 (fresh code, no upstream code copied): 72px icon rail, floating segmented player bar, cover-color Now Playing, six accent colors (Lilac default), Archivo typography, squircle corners.
@@ -973,6 +991,9 @@ The browser edition focuses on web-native functionality. The following desktop-o
 - Native local-directory scanner.
 - Twelve additional desktop lyric visualizers.
 - 2026 Replay Stories modal.
+- Song comments: Now Playing has no Comments tab because there is no comments data source.
+- Spotify/YouTube URL playback: MusicAPI plays JioSaavn tracks and local files only; pasting a Spotify or YouTube link is not supported.
+- Voice-chat features: this is a file/streaming player, not a voice-chat bot — pause/resume/seek-in-voice-chat and voice-chat admin controls do not apply.
 
 ---
 

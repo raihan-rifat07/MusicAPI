@@ -403,7 +403,8 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
   --line: rgba(255, 255, 255, 0.14);
   color: #fff;
 }
-.now-playing.open { display: block; }
+/* v3.2.1: ID selector so .open beats the #nowPlaying{display:none} rule (JS inline display still wins when set) */
+#nowPlaying.open, .now-playing.open { display: block; }
 /* Cover-color gradient layer (contract hook; JS may inject this div) */
 .np-bg {
   position: absolute; inset: 0; z-index: 0;
@@ -426,7 +427,8 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 18px; transition: opacity 300ms;
 }
-.np-chrome.hidden { opacity: 0; pointer-events: none; }
+/* v3.2.1: opacity-only — chrome stays the hit target so it can unhide (JS fades via inline opacity; pointer-events:none deadlocked it) */
+.np-chrome.hidden { opacity: 0; }
 .np-chrome .np-left, .np-chrome .np-right { display: flex; align-items: center; gap: 8px; }
 .np-icon-btn {
   width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -1084,4 +1086,188 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   --gst-tab-indicator-bg: var(--accent-soft);
   --gst-tab-active-text: #0b0b0d;
   --gst-bridge-bg: #ffffff;
+}
+
+/* ================= v3.2.1 fix round ================= */
+/* --- 1. Search: the gooey component's input is the ONLY search bar.
+   Belt-and-braces: hide the old standalone input even if markup still has it. --- */
+#searchInput, .search-box { display: none !important; }
+#gooeySearch.gooey-search-host { max-width: none; width: 100%; margin: 2px 0 18px; }
+#gooeySearch .gooey-search-tabs-wrapper { width: 100%; }
+
+/* --- 2. Library: YPM-style month groups, compact rows, record shelf, artist bubbles --- */
+.lib-month {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); margin: 28px 0 10px;
+}
+.lib-month:first-child { margin-top: 4px; }
+.lib-rows { display: flex; flex-direction: column; min-width: 0; }
+.lib-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 6px 10px; border-radius: 12px; cursor: pointer; transition: background 120ms;
+}
+.lib-row:hover { background: var(--surface); }
+.lib-row.playing .lib-title { color: var(--accent); }
+.lib-row .lib-cover {
+  width: 56px; height: 56px; flex: none; border-radius: 12px; overflow: hidden;
+  background: var(--raised);
+}
+.lib-row .lib-cover img { width: 100%; height: 100%; object-fit: cover; }
+/* HARD CAP — a row cover can never render large, even if markup is loose */
+.lib-row img {
+  width: 56px !important; height: 56px !important;
+  max-width: 56px !important; max-height: 56px !important; object-fit: cover;
+}
+.lib-row .lib-meta { flex: 1; min-width: 0; }
+.lib-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-artist { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.lib-dur { flex: none; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.lib-heart {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--faint);
+}
+.lib-heart:hover { color: var(--ink); background: var(--surface); }
+.lib-heart.liked { color: var(--heart); }
+.lib-heart.liked svg { fill: var(--heart); }
+.lib-heart svg { width: 18px; height: 18px; display: block; }
+
+/* Record shelf: covers standing in a row like spines, slight alternating tilt */
+.lib-shelf { display: flex; gap: 18px; overflow-x: auto; padding: 20px 4px 14px; scrollbar-width: none; }
+.lib-shelf::-webkit-scrollbar { display: none; }
+.lib-shelf-card { flex: none; width: 160px; cursor: pointer; }
+.lib-shelf-card .lib-cover {
+  width: 160px; height: 160px; border-radius: 12px; overflow: hidden;
+  background: var(--raised); box-shadow: var(--shadow-card);
+  transform: rotate(var(--tilt, -1.5deg)); transition: transform 220ms var(--ease-spring);
+}
+.lib-shelf-card:nth-child(even) .lib-cover { --tilt: 1.5deg; }
+.lib-shelf-card:hover .lib-cover { transform: rotate(0deg) translateY(-4px); }
+.lib-shelf-card .lib-cover img { width: 100%; height: 100%; object-fit: cover; }
+.lib-shelf-card img { max-width: 180px; }
+.lib-shelf-card .lib-title { margin-top: 10px; }
+.lib-shelf-card .lib-artist { margin-top: 2px; }
+
+/* Artist bubbles: circular cover + name below, centered */
+.artist-bubble-row { display: flex; gap: 18px; overflow-x: auto; padding: 8px 2px 14px; scrollbar-width: none; }
+.artist-bubble-row::-webkit-scrollbar { display: none; }
+.artist-bubble { flex: none; width: 132px; text-align: center; cursor: pointer; }
+.artist-bubble .lib-cover {
+  width: 120px; height: 120px; border-radius: 50%; overflow: hidden; margin: 0 auto;
+  background: var(--raised); box-shadow: var(--shadow-card);
+  transition: transform 220ms var(--ease-spring);
+}
+.artist-bubble:hover .lib-cover { transform: scale(1.04); }
+.artist-bubble .lib-cover img { width: 100%; height: 100%; object-fit: cover; }
+.artist-bubble .lib-name {
+  font-size: 13px; font-weight: 600; margin-top: 10px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* --- 3. Now Playing animated background canvas ---
+   Above the .np-bg cover-color gradient (z-index 0), below lyrics/content (z-index 2+). */
+#npBgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.85; pointer-events: none; }
+
+/* --- 4. Mobile (<=900px): iOS floating header + AnimatedBottomBar nav --- */
+#mobileHeader, #mobileNav { display: none; }
+@media (max-width: 900px) {
+  #rail { display: none !important; }
+  .page, #main { margin-left: 0; }
+  .page-fade { left: 0; }
+  .view { padding: 76px 16px 196px; }
+
+  /* iOS floating header pill */
+  #mobileHeader.ios-header {
+    position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60;
+    height: 48px; width: max-content; min-width: 220px; max-width: calc(100vw - 24px);
+    padding: 0 8px 0 12px; border-radius: 24px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(24, 24, 27, 0.72);
+    backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  body[data-theme="light"] #mobileHeader.ios-header, html.light #mobileHeader.ios-header { background: rgba(255, 255, 255, 0.78); }
+  #mobileHeader .ios-logo {
+    width: 28px; height: 28px; flex: none; border-radius: 9px; background: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #mobileHeader .ios-logo svg { width: 16px; height: 16px; display: block; }
+  #mobileHeader .ios-logo svg path { stroke: var(--ground); }
+  #mobileHeader .ios-logo svg circle { fill: var(--ground); }
+  #mobileHeader .ios-title, #mobileHeader > span {
+    flex: 1; font-size: 15px; font-weight: 800; letter-spacing: -0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #mThemeBtn {
+    width: 34px; height: 34px; flex: none; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  #mThemeBtn:hover { background: var(--surface); color: var(--ink); }
+  #mThemeBtn svg { width: 18px; height: 18px; display: block; }
+
+  /* AnimatedBottomBar: floating glass pill, 72px high, 28px radius */
+  #mobileNav.abb-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
+    height: 72px; width: min(320px, calc(100vw - 28px)); border-radius: 28px;
+    display: flex; align-items: center; justify-content: space-around;
+    background: rgba(24, 24, 27, 0.72);
+    backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  body[data-theme="light"] #mobileNav.abb-bar, html.light #mobileNav.abb-bar { background: rgba(255, 255, 255, 0.78); }
+  /* Liquid hill: accent bump gliding under the active icon (JS sets left/transform) */
+  .abb-hill {
+    position: absolute; bottom: 12px; left: 0; width: 48px; height: 48px; z-index: 0;
+    border-radius: 18px; background: var(--accent); opacity: 0.22; pointer-events: none;
+    transition: left 450ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 6px 18px var(--accent-soft);
+  }
+  /* Droplet: rises and fades on tab change (JS toggles .droplet-go, positions left) */
+  .abb-droplet {
+    position: absolute; top: -4px; left: 0; width: 10px; height: 10px; z-index: 2;
+    background: var(--accent); border-radius: 50% 50% 50% 0;
+    transform: translate(-50%, 0) rotate(45deg);
+    opacity: 0; pointer-events: none;
+  }
+  .abb-droplet.droplet-go { animation: abb-drop 500ms ease-out forwards; }
+  @keyframes abb-drop {
+    0% { opacity: 1; transform: translate(-50%, 0) rotate(45deg) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -26px) rotate(45deg) scale(0.4); }
+  }
+  .abb-btn {
+    position: relative; z-index: 1; width: 48px; height: 48px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); border-radius: 16px;
+    transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), color 200ms;
+  }
+  .abb-btn svg { width: 24px; height: 24px; display: block; }
+  .abb-btn.active { color: var(--ink); transform: translateY(-10px) scale(1.1); }
+  .abb-btn.active svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
+  .abb-btn.active svg path, .abb-btn.active svg circle,
+  .abb-btn.active svg line, .abb-btn.active svg polyline { stroke-width: 2.4; }
+
+  /* Player bar clears the bottom nav (nav top edge = 86px; player 64px + 100px offset) */
+  .miniplayer, #miniPlayer { left: 0; bottom: 100px; }
+  .toast-wrap, #toasts { bottom: 182px; }
+  body [data-sileo-viewport][data-position="bottom-center"] { bottom: 182px; }
+
+  /* Player segments: tighter at this width (volume/queue already hidden) */
+  .mp-progress { width: 160px; }
+  .mp-now { width: 190px; }
+  .np-bottom-row input[type=range] { display: none; }
+}
+@media (max-width: 640px) {
+  .mp-progress { width: 120px; }
+  .mp-now { width: 160px; }
+  .mp-controls { width: 120px; }
+  .mp-controls button { width: 40px; }
+}
+@media (max-width: 420px) {
+  /* 390px viewport: 148 + 96 + 120 + 2x6 gaps = 376px, no horizontal overflow */
+  .mp-progress { width: 96px; }
+  .mp-now { width: 148px; }
+  .mp-times span:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .abb-hill, .abb-btn { transition: none; }
+  .abb-droplet.droplet-go { animation: none; }
 }
