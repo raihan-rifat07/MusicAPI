@@ -3,13 +3,13 @@
 <p align="center">
   <strong>THE MUSIC EXPERIENCE, REIMAGINED.</strong>
   <br />
-  A YesPlayMusic-style web player, rebuilt to match the YesPlayMusic 3.0 screenshots: 72px icon rail, single gooey search bar, record-shelf Library, animated Now Playing, and a mobile AnimatedBottomBar.
+  A YesPlayMusic-style web player, rebuilt to match the YesPlayMusic 3.0 screenshots: 72px icon rail, single gooey search bar, record-shelf Library, animated Now Playing, and a LastWave-style mobile shell (glass dock, glass mini-player, LastWave Now Playing).
   <br />
   Discover, stream, organize, and experience music through a beautifully crafted interface.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.2.4-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.3.0-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
@@ -912,6 +912,16 @@ Recommendations depend on the availability of seed-track information and matchin
 ---
 
 ## Version History
+
+### v3.3.0 — LastWave-Style Mobile UI & Audio Features
+
+- Mobile UI rebuilt in the style of LastWave-Native (fresh code, no upstream code copied — LastWave is a GPL-3.0 Kotlin app, this stays MIT): obsidian dark surfaces, opt-in Liquid Glass dock / header / mini-player, cover-derived dynamic accent, 6 preset palettes (Crimson, Violet, Ocean, Sage, Amber, Rose) + Mono + Custom, AMOLED pure-black mode, and the LastWave Signature lime/teal theme. The desktop UI is unchanged.
+- Mobile Now Playing rebuilt LastWave-style: cover gestures (swipe for next/prev, double-tap to like, double-tap the sides to seek ±5s), play pill with label, a 3-segment Shuffle / Audio / Repeat utility row, a quality badge with an honest signal-path dialog, queue drag reorder and swipe-to-remove with 3s undo, and lyrics anchored at 18% with tap-to-seek and font scale.
+- New audio features on mobile (all off by default): sleep timer with a countdown pill, crossfade (1–12s), skip silence, tempo & pitch (0.50–1.50×), and in-browser loudness leveling (approximate — not true ReplayGain/LUFS metering).
+- Lyrics: share the current lines as a quote card (canvas PNG or Web Share) and download a real .lrc sidecar (the button stays hidden when lyrics are unsynced — no fake timestamps).
+- Library: Quick Picks from local listening history, drag to reorder playlist tracks, and a listening-stats section (plays, time listened, top tracks & artists).
+- Offline: cache tracks in IndexedDB and play them offline, with an offline banner and per-playlist caching (500 MB cap, oldest-first eviction). No service worker yet, so the app shell itself is not available offline.
+- Honest limits: streams stay at 320kbps AAC — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence. Those need native hardware or another service's account.
 
 ### v3.2.4 — Favorites Survive Cold Reload
 

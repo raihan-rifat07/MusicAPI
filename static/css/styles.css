@@ -809,7 +809,7 @@ tr:hover .tt-more { opacity: 1; }
 .eq-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
 /* EQ panel (contract hook; floating panel above the player when used instead of the modal) */
 #eqPanel {
-  position: fixed; right: 18px; bottom: 100px; z-index: 60; width: min(480px, 92vw);
+  position: fixed; right: 18px; bottom: 100px; z-index: 85; width: min(480px, 92vw);
   background: var(--floating); border: 1px solid var(--line); border-radius: 22px;
   box-shadow: var(--shadow-dock); padding: 16px; display: none;
 }

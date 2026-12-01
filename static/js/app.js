@@ -1,4 +1,4 @@
-/* MusicAPI 3.2.4 — frontend. YPM-style shell (72px icon rail, segmented
+/* MusicAPI 3.3.0 — frontend. YPM-style shell (72px icon rail, segmented
    floating player, cover-color Now Playing), music from the app's own
    JioSaavn backend, MSM search splash animation. */
 'use strict';
@@ -103,7 +103,7 @@ async function api(path) {
 }
 /* App version: live from /api/health (single source of truth in app.py);
    falls back to the release constant until the first health response. */
-let APP_VERSION = '3.2.4';
+let APP_VERSION = '3.3.0';
 function fetchAppVersion() {
   api('/api/health').then((h) => { if (h && h.version) APP_VERSION = String(h.version); }).catch(() => { /* keep the fallback */ });
 }
@@ -265,6 +265,18 @@ function ensureAudioGraph() {
     return true;
   } catch (e) { console.warn('WebAudio unavailable', e); return false; }
 }
+
+/* LastWave audio bridge (v3.3.0): read-only exposure for lw-audio.js.
+   Crossfade needs the queue; loudness leveling needs the analyser node. */
+window.LWBridge = {
+  get state() { return state; },
+  get graph() {
+    if (!eqReady) return null;
+    return { actx: actx, analyser: analyser, eqIn: eqNodes[0] };
+  },
+  ensureAudioGraph: ensureAudioGraph,
+};
+
 function applyEq() {
   if (!eqReady) return;
   const gains = state.eq.on ? state.eq.gains : EQ_PRESETS.Flat;

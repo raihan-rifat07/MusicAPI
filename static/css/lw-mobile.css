@@ -1,0 +1,406 @@
+/* ==========================================================================
+   MusicAPI v3.3.0 — LastWave mobile shell (<=900px ONLY)
+   Loaded LAST in <head>, after v322-mobile.css / gooey-search-tabs.css.
+
+   Everything in this file lives inside @media (max-width: 900px): the
+   desktop UI is untouched. Design tokens are measured facts from
+   LastWave-Native (GPL-3.0, Kotlin/Compose) — see
+   ~/workspace/.lw-test/contract.md §1 and parts/theme.md. NO code was
+   copied from LastWave; this is a fresh CSS rebuild from those facts.
+
+   What it does (mobile only):
+   - LastWave design tokens as CSS vars: dark obsidian surfaces
+     (#0C0C0E -> #232328), AMOLED pure-black variant, LastWave Signature
+     theme (lime #C9FB00 + teal #012226, opt-in), 6 preset accent seeds
+     (Crimson/Violet/Ocean/Sage/Amber/Rose) + Mono + Custom — exactly the
+     6 presets in the LastWave source (its README claims 19; the source
+     has 6 — do not invent more).
+   - Replaces the 3 mobile chrome pieces: AnimatedBottomBar nav ->
+     LastWave floating glass dock (32dp corners, selected pill +
+     label), iOS floating header -> LastWave glass header recipe,
+     segmented mini player -> single glass pill (100dp) with a 3dp
+     accent progress line.
+   - Liquid Glass is OPT-IN (default off, Experimental setting in the
+     Settings modal): when off, chrome uses surfaceContainerHighest at
+     0.8 alpha (LastWave's own fallback). When on, backdrop-filter
+     blur(12px) saturate(1.1) for nav/mini-player, blur(24px)
+     saturate(1.6) + sheen for the header.
+   - Theme switches animate color roles over 600ms (LastWave
+     THEME_TRANSITION_MS); disabled under prefers-reduced-motion.
+   - Accent values come from static/js/lw-theme.js, which sets
+     --lw-accent / --lw-accent-soft / --lw-on-accent inline on <body>
+     plus data-lw-* attributes. Dynamic accent = cover-derived
+     (extractPalette); browsers have no wallpaper-color API, so there
+     is no wallpaper Monet on web.
+
+   Honest limits (do not "fix" by faking):
+   - Icons stay the app's stroke icon set: LastWave uses filled icons
+     for the "on" state, but MusicAPI's ic() set has no filled
+     variants. Active state is the selected pill + accent color only.
+   - No Hi-Res/lossless claims anywhere: the backend caps at 320kbps.
+   ========================================================================== */
+
+@media (max-width: 900px) {
+
+  /* ---------- 1. LastWave tokens (dark obsidian, contract §1.2) ---------- */
+  body[data-lw-resolved="dark"] {
+    --lw-bg: #0C0C0E;
+    --lw-surface-lowest: #070709;
+    --lw-surface-low: #111113;
+    --lw-surface: #161619;
+    --lw-surface-high: #1C1C20;
+    --lw-surface-highest: #232328;
+    --lw-surface-variant: #1E1E23;
+    --lw-surface-bright: #2A2A30;
+    --lw-on-surface: #F7F7F8;
+    --lw-on-surface-variant: #A1A1AA;
+    /* Map the app's surface roles onto the obsidian scale (mobile only). */
+    --ground: var(--lw-bg);
+    --surface: var(--lw-surface);
+    --raised: var(--lw-surface-high);
+    --floating: var(--lw-surface);
+    --hover: var(--lw-surface-highest);
+    --tip: var(--lw-surface-bright);
+  }
+
+  /* AMOLED (Pure Black): dark scheme, containers lerped toward black. */
+  body[data-lw-resolved="dark"][data-lw-amoled="on"] {
+    --lw-bg: #000000;
+    --lw-surface-lowest: #000000;
+    --lw-surface-low: #070707;
+    --lw-surface: #0D0D0D;
+    --lw-surface-high: #141414;
+    --lw-surface-highest: #1A1A1A;
+    --lw-surface-variant: #141414;
+    --lw-surface-bright: #222222;
+  }
+
+  /* LastWave Signature theme — dark (logo colors, contract §1.2). */
+  body[data-lw-signature="on"][data-lw-resolved="dark"] {
+    --lw-bg: #01181B;
+    --lw-surface-lowest: #001214;
+    --lw-surface-low: #011E22;
+    --lw-surface: #02272C;
+    --lw-surface-high: #04333A;
+    --lw-surface-highest: #073F47;
+    --lw-surface-variant: #063B42;
+    --lw-surface-bright: #063B42;
+    --lw-on-surface: #E4F8F8;
+    --lw-on-surface-variant: #A1CACE;
+    --ink: #E4F8F8;
+    --muted: #A1CACE;
+    --faint: #7FB3BB;
+    --line: rgba(228, 248, 248, 0.12);
+    --line-strong: rgba(228, 248, 248, 0.22);
+  }
+
+  /* LastWave Signature theme — light. */
+  body[data-lw-signature="on"][data-lw-resolved="light"] {
+    --lw-bg: #F2FBF7;
+    --lw-surface-lowest: #FFFFFF;
+    --lw-surface-low: #EAF6F2;
+    --lw-surface: #E0F1EC;
+    --lw-surface-high: #D6EAE5;
+    --lw-surface-highest: #CCE4DE;
+    --lw-surface-variant: #D6ECE8;
+    --lw-surface-bright: #FFFFFF;
+    --lw-on-surface: #012226;
+    --lw-on-surface-variant: #1E464B;
+    --ink: #012226;
+    --muted: #1E464B;
+    --faint: #5A8E89;
+    --line: rgba(1, 34, 38, 0.10);
+    --line-strong: rgba(1, 34, 38, 0.18);
+  }
+
+  /* Signature + AMOLED: pure-black background, teal containers. */
+  body[data-lw-signature="on"][data-lw-resolved="dark"][data-lw-amoled="on"] {
+    --lw-bg: #000000;
+    --lw-surface-lowest: #000000;
+    --lw-surface-low: #001214;
+    --lw-surface: #011E22;
+    --lw-surface-high: #02272C;
+    --lw-surface-highest: #04333A;
+    --lw-surface-variant: #02272C;
+    --lw-surface-bright: #063B42;
+  }
+
+  /* ---------- 2. Accent override (mobile only) ----------
+     --lw-accent / --lw-accent-soft / --lw-on-accent are set inline on
+     <body> by lw-theme.js. Light mode keeps the existing light surfaces
+     and only re-tints the accent (contract §1.2: light surfaces are
+     generated M3 tones in source, no fixed hex). */
+  body[data-lw-accent-active="on"] {
+    --accent: var(--lw-accent);
+    --accent-soft: var(--lw-accent-soft);
+    --accent-ink: var(--lw-on-accent);
+  }
+
+  /* ---------- 3. 600ms theme transition (contract §1.1) ----------
+     Narrow property list on purpose: left/width/transform/opacity keep
+     their own transitions/animations (hill, droplet, seek fill). */
+  @media (prefers-reduced-motion: no-preference) {
+    body.lw-animating * {
+      transition-property: background-color, border-color, color, fill, stroke !important;
+      transition-duration: 600ms !important;
+      transition-timing-function: ease !important;
+    }
+  }
+
+  /* ---------- 4. Glass fallback (glass OFF — the default) ----------
+     LastWave fallback: surfaceContainerHighest at 0.8 alpha, clipped to
+     the same shape. Applies to all three chrome pieces. */
+  #mobileHeader.ios-header,
+  #mobileNav.abb-bar,
+  #miniPlayer .mp-seg {
+    background: rgba(35, 35, 40, 0.80);
+  }
+  body[data-lw-resolved="light"] #mobileHeader.ios-header,
+  body[data-lw-resolved="light"] #mobileNav.abb-bar,
+  body[data-lw-resolved="light"] #miniPlayer .mp-seg {
+    background: rgba(255, 255, 255, 0.80);
+  }
+
+  /* ---------- 5. Liquid Glass (opt-in, Experimental) ----------
+     Recipe (contract §1.8): blur 12dp base, saturation 1.1, scrim
+     0.18–0.56 alpha (black dark / white light). Header recipe: blur
+     24dp, saturation 1.6, tint + top sheen fading at 55%. */
+  body[data-lw-glass="on"] #mobileNav.abb-bar,
+  body[data-lw-glass="on"] #miniPlayer .mp-seg {
+    background: rgba(12, 12, 14, 0.45);
+    backdrop-filter: blur(12px) saturate(1.1);
+    -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  }
+  body[data-lw-glass="on"][data-lw-resolved="light"] #mobileNav.abb-bar,
+  body[data-lw-glass="on"][data-lw-resolved="light"] #miniPlayer .mp-seg {
+    background: rgba(255, 255, 255, 0.55);
+  }
+  body[data-lw-glass="on"] #mobileHeader.ios-header {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 55%),
+      rgba(12, 12, 14, 0.30);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  }
+  body[data-lw-glass="on"][data-lw-resolved="light"] #mobileHeader.ios-header {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
+      rgba(255, 255, 255, 0.46);
+  }
+
+  /* ---------- 6. Bottom nav: LastWave floating glass dock ----------
+     Replaces the AnimatedBottomBar look (hill + droplet are hidden;
+     the JS that positions them still runs, harmlessly). Dock: 32dp
+     corners, 48dp items, 6dp gaps, 12px vertical / 16px horizontal
+     padding. Selected item = primaryContainer pill + label (label
+     shown only when selected, per LastWave). Drag across the dock
+     switches tabs (pointer handling in lw-theme.js). */
+  #mobileNav.abb-bar {
+    height: 72px;
+    width: min(320px, calc(100vw - 28px));
+    border-radius: 32px;
+    padding: 12px 16px;
+    justify-content: center;
+    gap: 6px;
+    touch-action: pan-y;
+  }
+  .abb-hill, .abb-droplet { display: none !important; }
+  #mobileNav .abb-btn {
+    width: 48px; height: 48px; flex: none;
+    border-radius: 16px;
+    color: var(--muted);
+    transform: none;
+    transition: background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms, width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #mobileNav .abb-btn svg { width: 24px; height: 24px; display: block; }
+  #mobileNav .abb-btn.active {
+    width: auto; min-width: 48px; padding: 0 18px; gap: 6px;
+    color: var(--ink);
+    /* Non-glass: solid primaryContainer-ish fill (accent-soft).
+       Glass: primaryContainer at 0.28 alpha (contract §9.1). */
+    background: var(--accent-soft);
+    transform: none;
+  }
+  body[data-lw-glass="on"] #mobileNav .abb-btn.active {
+    background: color-mix(in srgb, var(--lw-accent) 28%, transparent);
+  }
+  #mobileNav .abb-btn.active svg {
+    filter: none;
+  }
+  #mobileNav .abb-btn.active svg path,
+  #mobileNav .abb-btn.active svg circle,
+  #mobileNav .abb-btn.active svg line,
+  #mobileNav .abb-btn.active svg polyline {
+    stroke-width: 2;
+  }
+  /* Label: shown only on the selected tab (data-nav values are the
+     route keys: home / explore / library / search). */
+  #mobileNav .abb-btn::after { content: none; }
+  #mobileNav .abb-btn.active::after {
+    content: attr(data-nav);
+    text-transform: capitalize;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.01em;
+    line-height: 1; white-space: nowrap;
+  }
+  #mobileNav .abb-btn:active { transform: scale(0.96); }
+
+  /* ---------- 7. Header: LastWave glass header ----------
+     Geometry stays a floating pill (content already scrolls beneath
+     it via backdrop-filter); material switches to the LW header
+     recipe above. Height 52dp (LastWave header, contract §2.5). */
+  #mobileHeader.ios-header {
+    height: 52px;
+    border-radius: 24px;
+  }
+
+  /* ---------- 8. Mini player: single LastWave glass pill ----------
+     The three visible segments (now / progress / controls) fuse into
+     one 100dp pill: no gaps, no inner borders, outer corners fully
+     rounded, one shared drop shadow. Artwork 56dp / 18dp corners,
+     play icon 30dp, progress = 3dp accent line along the bottom of
+     the progress segment (the full-height fill + edge cursor are
+     replaced by it). */
+  #miniPlayer {
+    gap: 0;
+    filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.45));
+  }
+  #miniPlayer .mp-seg {
+    height: 72px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  #miniPlayer .mp-now {
+    border-radius: 100px 0 0 100px;
+    border-right: none;
+  }
+  #miniPlayer .mp-progress {
+    border-left: none;
+    border-right: none;
+  }
+  #miniPlayer .mp-controls {
+    border-radius: 0 100px 100px 0;
+    border-left: none;
+  }
+  #miniPlayer .mp-art {
+    width: 56px; height: 56px; border-radius: 18px;
+  }
+  #miniPlayer .mp-controls button { height: 72px; }
+  #miniPlayer .mp-play svg { width: 30px; height: 30px; }
+  #miniPlayer .mp-title { color: var(--ink); }
+  /* 3dp progress line (LastWave mini-player, contract §9.2). */
+  #miniPlayer .mp-fill {
+    top: auto; bottom: 0; height: 3px;
+    background: var(--lw-accent);
+  }
+  #miniPlayer .mp-edge { display: none; }
+  #miniPlayer .mp-heart:active, #miniPlayer .mp-dl:active,
+  #miniPlayer .mp-controls button:active { transform: scale(0.96); }
+
+  /* ---------- 9. LastWave settings section (injected by lw-theme.js) ----------
+     Lives inside the existing Settings modal; mobile only. Preset grid:
+     4 columns, 14dp gaps, 20dp tiles with a 2×2 tone preview
+     (tones 24 / 45 / 68 / 85, contract §1.4). */
+  .lw-set-section {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .lw-set-title {
+    font-size: 15px; font-weight: 800; letter-spacing: -0.02em;
+    margin: 0 0 14px;
+  }
+  .lw-set-note {
+    margin-top: 14px;
+    font-size: 12px; line-height: 1.55; color: var(--muted);
+  }
+  .lw-presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    width: 100%;
+  }
+  .lw-preset {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms ease, border-color 160ms ease;
+  }
+  .lw-preset .lw-swatches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .lw-preset .lw-swatches i { display: block; min-height: 0; }
+  .lw-preset .lw-swatches.lw-sweep {
+    background: conic-gradient(#E03030, #7C4DFF, #2196C6, #6B9E6B, #E0A030, #E0507A, #E03030);
+  }
+  .lw-preset-name {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    line-height: 1; white-space: nowrap;
+  }
+  .lw-preset.active {
+    border-color: var(--lw-accent);
+    box-shadow: 0 0 0 2px var(--floating), 0 0 0 4px var(--lw-accent);
+    transform: scale(1.04);
+  }
+  .lw-preset:active { transform: scale(0.94); }
+  .lw-preset .lw-custom-input {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    opacity: 0; cursor: pointer;
+  }
+  .lw-tag {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 99px;
+    padding: 2px 7px; margin-left: 8px; vertical-align: 1px;
+  }
+
+  /* ---------- 10. Narrow phones: keep the pill inside 360px ----------
+     Rebalance measured 2026-12-01 at 390px: v3.2.4 gave the title
+     column only ~28px (art 48 + heart 32 in a 148px segment), so the
+     title truncated to ~3 chars. Now 164 + 64 + 120 = 348px with an
+     8px gap in mp-now, giving the title ~44px — still truncated for
+     long titles (the segment physically cannot fit more at 390px),
+     but better than baseline, with art 56px and all controls kept.
+     The download button is display:none here by base CSS
+     (styles.css:1013) and stays that way; download lives in Now
+     Playing / track menus. */
+  @media (max-width: 420px) {
+    #miniPlayer .mp-now { width: 164px; gap: 8px; }
+    #miniPlayer .mp-progress { width: 64px; }
+    #miniPlayer .mp-controls { width: 120px; }
+  }
+
+  /* ---------- Glass kill-switch (v3.3.0 integration) ----------
+     Contract §1.8: Liquid Glass is opt-in, default OFF (shell spec wins
+     over the player batch's "glass on by default" note). The shell
+     (nav / header / mini-player) already keys its blur off
+     body[data-lw-glass="on"]; the player chrome + lyrics toolbar used
+     unconditional backdrop-filter, so when glass is off they fall back
+     to their translucent fills instead of blur. Only the filter is
+     removed here — backgrounds and .on accent states are untouched. */
+  body[data-lw-glass="off"] .lw-np-collapse,
+  body[data-lw-glass="off"] .lw-np-menu,
+  body[data-lw-glass="off"] .lw-title-actions #npHeart,
+  body[data-lw-glass="off"] #lwLyricsBtn,
+  body[data-lw-glass="off"] .lw-lyric-tools,
+  body[data-lw-glass="off"] #nowPlaying.open #npBottomBar .np-transport #npPrev,
+  body[data-lw-glass="off"] #nowPlaying.open #npBottomBar .np-transport #npNext,
+  body[data-lw-glass="off"] .lw-utility > button,
+  body[data-lw-glass="off"] .lw-lyr-btn {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
