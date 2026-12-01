@@ -10,8 +10,26 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/styles.css">
 <link rel="stylesheet" href="/static/css/fidelity.css">
+<link rel="stylesheet" href="/static/css/v322-search.css">
+<link rel="stylesheet" href="/static/css/v322-np.css">
+<link rel="stylesheet" href="/static/css/v322-settings.css">
+<link rel="stylesheet" href="/static/css/v322-spacing.css">
+<link rel="stylesheet" href="/static/css/v322-mobile.css">
+<link rel="stylesheet" href="/static/css/v322-comments.css">
+<link rel="stylesheet" href="/static/css/v322-artist.css">
+<link rel="stylesheet" href="/static/css/v322-coverflow.css">
+<link rel="stylesheet" href="/static/css/v322-details.css">
 <link rel="stylesheet" href="/static/css/sileo-toast.css">
 <link rel="stylesheet" href="/static/css/gooey-search-tabs.css">
+<style>
+  /* Mobile header settings button (v3.2.2): same pill-button look as #mThemeBtn, 40px */
+  #mSettingsBtn {
+    width: 40px; height: 40px; flex: none; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; color: var(--muted);
+  }
+  #mSettingsBtn:hover { background: var(--surface); color: var(--ink); }
+  #mSettingsBtn svg { width: 20px; height: 20px; display: block; }
+</style>
 </head>
 <body>
 <div id="app">
@@ -49,6 +67,7 @@
     </span>
     <span class="ios-title">MusicAPI</span>
     <button id="mThemeBtn" title="Switch theme" aria-label="Switch theme"></button>
+    <button id="mSettingsBtn" title="Settings" aria-label="Settings"></button>
   </header>
 
   <!-- AnimatedBottomBar mobile nav (mobile only, <=900px) -->
@@ -129,6 +148,7 @@
   </div>
   <div class="np-top-tabs" id="npTopTabs">
     <button class="np-tab active" data-nptab="lyrics">Now Playing</button>
+    <button class="np-tab" data-nptab="comments">Comments</button>
     <button class="np-tab" data-nptab="queue">Queue</button>
     <button class="np-tab" data-nptab="similar">Similar</button>
   </div>
@@ -201,5 +221,6 @@
 <script src="/static/js/gooey-search-tabs.js"></script>
 <script src="/static/js/np-bg.js"></script>
 <script src="/static/js/app.js"></script>
+<script src="/static/js/comments.js"></script>
 </body>
 </html>

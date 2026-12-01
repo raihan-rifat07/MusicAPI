@@ -1,0 +1,266 @@
+/* MusicAPI v3.2.2 — Artist page (YPM fidelity). Loads after fidelity.css.
+   Hooks come from the artist-page patch (app.js renderArtist):
+   .artist-page > .artist-back + .artist-hero + .artist-cols + .artist-discog.
+   Reuses existing pieces: .search-back (back circle), .hero-play (white pill),
+   .sr-follow (follow pill), .track-table/.tt-row (top tracks), .card-grid
+   (discography). This file only adds artist-specific layout + sizes. */
+
+.artist-page { display: flex; flex-direction: column; min-width: 0; }
+
+/* Back button (inherits .search-back circle) */
+.artist-back { align-self: flex-start; margin-bottom: 24px; }
+
+/* Hero: round avatar + "Artist" + huge name, actions right */
+.artist-hero { display: flex; align-items: center; gap: 28px; }
+.artist-avatar {
+  width: 160px; height: 160px; border-radius: 50%; object-fit: cover; flex: none;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.artist-hero-meta { min-width: 0; flex: 1; }
+.artist-kicker { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.artist-name {
+  font-family: 'Archivo', sans-serif; font-size: 56px; font-weight: 800;
+  letter-spacing: -0.03em; line-height: 1; font-stretch: 125%;
+  font-variation-settings: 'wdth' 125; margin-top: 8px; overflow-wrap: anywhere;
+}
+.artist-sub { font-size: 15px; color: var(--muted); margin-top: 10px; }
+.artist-hero-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.artist-hero-actions .hero-play { margin-top: 0; height: 48px; border-radius: 24px; padding: 0 24px; font-size: 15px; }
+.artist-hero-actions .sr-follow { height: 48px; border-radius: 24px; padding: 0 20px; font-size: 15px; }
+.artist-hero-actions .detail-round-btn {
+  width: 48px; height: 48px; border-radius: 50%; background: var(--raised);
+  color: var(--ink); border: 1px solid var(--line); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.artist-hero-actions .detail-round-btn:hover { background: var(--surface); }
+
+/* Two columns: Latest Release card left, Top Tracks right */
+.artist-cols {
+  display: grid; grid-template-columns: 400px minmax(0, 1fr);
+  column-gap: 48px; align-items: start; margin-top: 40px;
+}
+
+/* Latest Release card — cover-color bg (tintHero sets --cover-color) */
+.artist-latest { background: var(--cover-color, var(--raised)); border-radius: 24px; padding: 20px; color: #fff; }
+.artist-latest-label { font-size: 15px; font-weight: 700; color: rgba(255, 255, 255, 0.92); margin-bottom: 16px; }
+.artist-latest-body { display: flex; align-items: flex-end; gap: 16px; position: relative; }
+.artist-latest-cover {
+  width: 180px; height: 180px; border-radius: 12px; object-fit: cover; flex: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.artist-latest-info { min-width: 0; flex: 1; padding-bottom: 4px; }
+.artist-latest-meta { font-size: 13px; color: rgba(255, 255, 255, 0.75); }
+.artist-latest-title {
+  font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1;
+  margin-top: 6px; overflow-wrap: break-word; word-break: normal;
+}
+.artist-latest-play {
+  width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #0B0B0D;
+  border: none; cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; flex: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  transition: transform 120ms ease;
+  /* v3.2.2 fix: in-flow, the 56px play left the info column only ~92px wide
+     (400px card − 180px cover − gaps − play), so "Bhediya" broke mid-word.
+     Overlap the cover's bottom-right corner instead — the info column gets
+     the full remaining width (~164px) and the button keeps its position. */
+  position: absolute; left: 132px; bottom: 0; z-index: 1;
+}
+.artist-latest-play svg { width: 20px; height: 20px; }
+.artist-latest-play:hover { transform: scale(1.06); }
+
+/* Top Tracks */
+.artist-top { min-width: 0; }
+.artist-top-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.artist-top-title { font-size: 20px; font-weight: 700; }
+.artist-top-all {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font: 600 14px 'Archivo', sans-serif; padding: 4px 0; flex: none;
+}
+.artist-top-all:hover { color: var(--ink); }
+/* trackTableHTML rows: 56px, 40px covers, playing row highlighted
+   (base .track-table/.tt-row rules live in fidelity.css) */
+.artist-top .track-table { width: 100%; }
+/* v3.2.2 fix — the table itself blew out to the rows' max-content width
+   (715px in a 358px column on mobile): with .tt-row as display:flex, the
+   auto table layout sizes the table by content and ignores width:100%.
+   The rows are flex anyway, so the table/tbody add nothing — make them
+   plain blocks and the rows fill their container exactly. */
+.artist-top .track-table,
+.artist-top .track-table tbody { display: block; }
+.artist-top .track-table .tt-row { height: 56px; }
+.artist-top .track-table .tt-row.playing { background: var(--surface); border-radius: 10px; }
+.artist-top .track-table .tt-title img { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+/* v3.2.2 fix — Top Tracks titles squeezed to ~24px ("Tu…", "G…").
+   Root cause: styles.css sets max-width: 0 on .tt-title/.tt-artist/.tt-album
+   (a table-layout ellipsis trick), but fidelity.css makes .tt-row
+   display:flex, so the <td>s are flex items and max-width: 0 clamps them to
+   their 12px+12px padding — 24px total. .tt-name's flex:1 never applied: it
+   is a span nested inside .tt-title, not a flex item of the row. Undo the
+   clamp, make .tt-title the flex-1 child, and stack name/artist in a column
+   that ellipsizes only when genuinely too long. */
+.artist-top .track-table .tt-title {
+  max-width: none;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.artist-top .track-table .tt-title > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+.artist-top .track-table .tt-name {
+  flex: none;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artist-top .track-table .tt-artist {
+  flex: none;
+  display: block;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* YPM Top Tracks has no album column (it was invisible anyway, clamped to 0) */
+.artist-top .track-table .tt-album { display: none; }
+.artist-top .track-table .tt-heart,
+.artist-top .track-table .tt-dur,
+.artist-top .track-table .tt-more { flex: none; }
+
+/* Discography: counted tabs + cover grid (grid itself is .card-grid) */
+.artist-discog { margin-top: 48px; }
+.artist-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.artist-tab {
+  background: none; border: none; padding: 0 0 10px; cursor: pointer;
+  font: 600 16px 'Archivo', sans-serif; color: var(--muted);
+}
+.artist-tab .count { font-size: 13px; font-weight: 600; color: var(--faint, var(--muted)); margin-left: 4px; }
+.artist-tab.active { color: var(--ink); border-bottom: 2px solid var(--ink); margin-bottom: -1px; }
+.artist-tab.active .count { color: var(--muted); }
+
+/* Mobile: hero stacks (avatar above name), columns stack, card full-width */
+@media (max-width: 900px) {
+  .artist-hero { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .artist-avatar { width: 120px; height: 120px; }
+  .artist-name { font-size: 40px; }
+  .artist-hero-actions { width: 100%; flex-wrap: wrap; }
+  .artist-cols { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 32px; }
+  .artist-latest-cover { width: 140px; height: 140px; }
+  .artist-latest-title { font-size: 22px; }
+  .artist-latest-play { left: 92px; }
+  /* v3.2.2 fix — on a 390px row the fixed columns (num/heart/duration) +
+     cover leave ~30px for the title text, so even "Tum Hi Ho" truncates.
+     The "more" button is invisible on touch anyway (opacity:0 until hover),
+     so hide it here and tighten the row to give the title ~134px. */
+  .artist-top .track-table .tt-row { padding: 0 8px; gap: 8px; }
+  .artist-top .track-table .tt-title { padding: 0 8px; gap: 8px; }
+  .artist-top .track-table .tt-title img { width: 32px; height: 32px; }
+  .artist-top .track-table .tt-more { display: none; }
+  .artist-discog { margin-top: 36px; }
+}
+@media (max-width: 480px) {
+  .artist-latest-cover { width: 120px; height: 120px; }
+  .artist-latest-play { width: 48px; height: 48px; left: 80px; }
+  .artist-name { font-size: 34px; }
+}
+
+/* ==================================================================
+   v3.2.2 fix — Library track rows (Favorites / History / Local Media).
+   Same root cause as the artist Top Tracks fix above: styles.css sets
+   max-width: 0 on .tt-title/.tt-artist/.tt-album (a table-layout
+   ellipsis trick), but fidelity.css makes .tt-row display:flex, so the
+   <td>s are flex items and max-width: 0 clamps them to their 12px+12px
+   padding — 24px total. Measured before the fix (1280 + 390):
+   .tt-title 24px, .tt-name clientWidth 0 ("Tum Hi Ho" invisible),
+   .tt-album 24px ("Aashiqui 2" / "Dec 1" clamped).
+   Scope: these tables are DIRECT children of #view (renderLibrary sets
+   v.innerHTML = lib-head + table); the artist table is nested inside
+   .artist-page, so #view > .track-table matches library views only.
+   NOT covered here (measured fine, no overrides added):
+   - Library Songs / Recently Added use libRowsHTML (.lib-row/.lib-meta
+     has flex:1 + min-width:0 already): title 973px at 1280, no truncation.
+   - Queue (NP panel + sidecar) uses .q-row/.q-meta/.q-name — no .tt-*
+     classes, so the colliding max-width:0 rules never apply.
+   Table blow-out: BEFORE the fix the table fit (1156px at 1280, 358px
+   at 390) only because the clamped columns made the rows' max-content
+   tiny. AFTER unclamping, the rows' max-content (~444px) exceeds the
+   358px mobile container and the auto table layout sizes the table by
+   content, ignoring width:100% — so the table/tbody ARE made plain
+   blocks here, same as the artist fix (rows are flex anyway). */
+#view > .track-table,
+#view > .track-table tbody { display: block; }
+#view > .track-table .tt-row { height: 56px; }
+#view > .track-table .tt-row.playing { background: var(--surface); border-radius: 10px; }
+#view > .track-table .tt-title {
+  max-width: none;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#view > .track-table .tt-title img { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+#view > .track-table .tt-title > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+#view > .track-table .tt-name {
+  flex: none;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#view > .track-table .tt-artist {
+  flex: none;
+  display: block;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Album column (Favorites / Local Media) is real data, so keep it —
+   bounded so a long album name can never squeeze the title. History
+   reuses the same cell for the date ("Dec 1"), which is short and
+   shrinks to content. */
+#view > .track-table .tt-album {
+  flex: 0 1 200px;
+  min-width: 0;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* History has no heart column, so its "album" cell is the date: let it
+   take only its content width instead of the 200px album basis (on
+   mobile that basis alone squeezed the title to 29px). */
+#view > .track-table:not(:has(.tt-heart)) .tt-album { flex: none; }
+#view > .track-table .tt-heart,
+#view > .track-table .tt-dur,
+#view > .track-table .tt-more { flex: none; }
+
+@media (max-width: 900px) {
+  /* v3.2.2 fix — on a 390px row the fixed columns (num/heart/duration/
+     more) + cover + album leave ~30px for the title text. The "more"
+     button is invisible on touch anyway (opacity:0 until hover), so hide
+     it; hide the album column too — but ONLY in tables that have a heart
+     column (Favorites / Local Media). History has no heart, so its date
+     cell stays visible. */
+  #view > .track-table .tt-row { padding: 0 8px; gap: 8px; }
+  #view > .track-table .tt-title { padding: 0 8px; gap: 8px; }
+  #view > .track-table .tt-title img { width: 32px; height: 32px; }
+  #view > .track-table .tt-more { display: none; }
+  #view > .track-table:has(.tt-heart) .tt-album { display: none; }
+}

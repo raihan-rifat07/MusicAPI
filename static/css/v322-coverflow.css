@@ -1,0 +1,77 @@
+/* ==========================================================================
+   MusicAPI v3.2.2 — coverflow fix
+   Loaded AFTER fidelity.css. Owns ONLY coverflow layout.
+
+   Root causes (measured live on the v3.2.1 snapshot, desktop 1280px):
+   1. STAIRCASE: .cf-card was position:relative in normal flow and .cf-track
+      had NO layout CSS on desktop, so each 320px card took its own layout
+      slot and the 12 cards stacked vertically (stage 1156x2686, caption at
+      y=2955, only 2 cards visible). cfGo()'s translateX/rotateY only shift
+      the painted box — they never take a card out of flow. Fix: all cards
+      share one centered absolute origin (left:50% + margin-left:-160px)
+      and the JS arc spreads them from there; .cf-track gets
+      preserve-3d so translateZ/rotateY render in real 3D under the
+      stage's perspective (without it the cards flatten into the track
+      plane). .cf-stage gets a bounded height + overflow hidden so the
+      caption sits right below the stage instead of below the fold.
+      (Mobile already had this fix in v322-mobile.css — desktop never did.)
+   2. TAB OVERLAP: .cf-tabs was position:absolute; top:36px, anchored to
+      #main, so it landed exactly on the Library count-tab row (y≈36–39,
+      "Albums 1" under the "Songs 12" pill). Fix: tabs are plain in-flow
+      flex, centered, below .lib-head. (On mobile the old top:84px rule
+      becomes inert — top has no effect on a static element — while the
+      mobile max-width/overflow-x rules keep working.)
+   3. ACCUMULATING ANGLE (in cfGo, fixed by the patch): rotateY was
+      off*-45°, so cards at |off|=2 sat edge-on (invisible slivers) and
+      |off|=4 faced backwards. Now a constant ±45° for every side card.
+   Center cover is 320px (not 380px): at a 1280x800 viewport the 380px
+   card pushed the caption behind the floating mini player; 320px keeps
+   the whole arc + caption + hint above it with the reflection intact.
+   Specificity: #view/#cfStage-prefixed selectors beat fidelity.css
+   regardless of <link> order. Desktop geometry lives in
+   @media (min-width:901px) so v322-mobile.css keeps owning <=900px.
+   ========================================================================== */
+
+/* ---------- Tabs: in normal flow, centered, below the library head ---------- */
+#view .cf-tabs {
+  position: static;
+  top: auto; left: auto; transform: none;
+  justify-content: center;
+  margin: 4px 0 20px;
+}
+
+/* ---------- Stage: positioned, bounded, clips the run-off side cards ---------- */
+#cfStage { position: relative; overflow: hidden; }
+
+/* ---------- Track: the 3D room (preserve-3d at all widths — mobile needs
+   it too, otherwise translateZ has no effect and the arc goes flat) ---------- */
+#cfStage .cf-track { position: relative; transform-style: preserve-3d; }
+
+/* ---------- Floor: slim — the cover reflection already fills the gap ---------- */
+#view .cf-floor { height: 32px; }
+
+@media (min-width: 901px) {
+  /* ---------- Track height: 320px card + ~60px of floor reflection ---------- */
+  #cfStage .cf-track { height: 380px; }
+
+  /* All cards share one centered origin; cfGo()'s translateX/rotateY arc
+     spreads them from here. margin-left is half the 320px card width. */
+  #cfStage .cf-card {
+    position: absolute; left: 50%; top: 0;
+    width: 320px; height: 320px; margin-left: -160px;
+  }
+
+  /* ---------- Nav buttons: vertically centered circles at the stage edges ----------
+     (Desktop had NO rules for these at all — plain default buttons.
+     40px circles, same as the mobile rule in v322-mobile.css.) */
+  #cfStage .cf-nav {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 10;
+    width: 40px; height: 40px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  #cfStage .cf-nav.cf-prev { left: 16px; }
+  #cfStage .cf-nav.cf-next { right: 16px; }
+  #cfStage .cf-nav svg { width: 20px; height: 20px; display: block; }
+}

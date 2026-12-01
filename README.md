@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.2.1-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.2.2-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
@@ -17,48 +17,42 @@
 </p>
 
 <p align="center">
-  <a href="#-overview">Overview</a> •
-  <a href="#-features">Features</a> •
-  <a href="#-player-engine">Player Engine</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-api-reference">API Reference</a> •
-  <a href="#-deployment">Deployment</a>
+  <a href="#overview">Overview</a> •
+  <a href="#features">Features</a> •
+  <a href="#07-advanced-playback-engine">Player Engine</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#api-reference">API Reference</a> •
+  <a href="#deployment">Deployment</a>
 </p>
 
 ---
 
 ## Table of Contents
 
-- [Overview](#-overview)
-- [Core Highlights](#-core-highlights)
-- [Features](#-features)
-- [Interface & Experience](#-interface--experience)
-- [Music Discovery](#-music-discovery)
-- [Search Experience](#-search-experience)
-- [Music Library](#-music-library)
-- [Player Engine](#-player-engine)
-- [Now Playing](#-now-playing)
-- [Lyrics System](#-lyrics-system)
-- [Audio Engine & Equalizer](#-audio-engine--equalizer)
-- [Playlists & Personalization](#-playlists--personalization)
-- [Architecture](#-architecture)
-- [Technology Stack](#-technology-stack)
-- [Installation](#-installation)
-- [Configuration](#-configuration)
-- [API Reference](#-api-reference)
-- [Keyboard Shortcuts](#-keyboard-shortcuts)
-- [Deployment](#-deployment)
-- [Troubleshooting](#-troubleshooting)
-- [Version History](#-version-history)
-- [Limitations](#-limitations)
-- [Disclaimer](#-disclaimer)
-- [License](#-license)
+- [Overview](#overview)
+- [Core Highlights](#core-highlights)
+- [Features](#features)
+- [Interface Screenshots](#interface-screenshots)
+- [Architecture](#architecture)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [API Reference](#api-reference)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
+- [Version History](#version-history)
+- [Current Limitations](#current-limitations)
+- [Privacy & Data](#privacy--data)
+- [Disclaimer](#disclaimer)
+- [License](#license)
 
 ---
 
 ## Overview
 
-**MusicAPI** is a modern browser-based music platform designed around a YesPlayMusic-style interface, rebuilt in v3.2.1 to follow the YesPlayMusic 3.0 screenshots: a 72px icon rail, a greeting-led Home with music shelves, a single gooey search bar with scope tabs, a Library with a record shelf and month-grouped rows, a floating segmented player bar, and a Now Playing screen with top pill tabs, big synced lyrics, and a cover-color background with an animated WebGL field.
+**MusicAPI** is a modern browser-based music platform designed around a YesPlayMusic-style interface, rebuilt in v3.2.1 to follow the YesPlayMusic 3.0 screenshots and refined in v3.2.2: a 72px icon rail, a greeting-led Home with music shelves, a single gooey search bar with scope tabs, a Library with a record shelf and month-grouped rows, a floating segmented player bar, a Now Playing screen with top pill tabs (Lyrics, Up Next, Similar, Comments — comments are stored locally in this browser), big synced lyrics, and a cover-color background with an animated WebGL field, plus YPM-style artist pages with a Latest Release card and Top Tracks.
 
 On mobile (≤900px) the rail is replaced by an iOS-style floating glass header and an AnimatedBottomBar-style floating bottom navigation pill with a gliding liquid hill and droplet animation.
 
@@ -173,14 +167,14 @@ MusicAPI includes a unified search experience designed to make music discovery m
 - Top result presentation.
 - Top songs section.
 
-**Search categories (gooey tabs, collapsed by default)**
+**Search categories (scope tabs below the bar)**
 - All
 - Songs
 - Albums
 - Artists
 - Playlists
 
-Tabs show labels only (no result counts). Switching a tab re-filters the current results; a new query re-runs the search in the active scope.
+Tabs show real result counts (e.g. All 19, Songs 10). Switching a tab re-filters the current results; a new query re-runs the search in the active scope.
 
 **Search interaction**
 - Keyboard-accessible search.
@@ -251,10 +245,12 @@ Dedicated detail views provide contextual information and playback controls, in 
 - Track selection.
 
 **Artist pages**
+- YPM-style artist page: round artist avatar, huge artist name, Play and Follow buttons.
 - Artist biography.
 - Follower information.
-- Top songs.
-- Albums.
+- Latest Release card with album art, release date, and track count.
+- Top Tracks numbered list with durations.
+- Albums tab (Singles & EPs / Appears On are not shown — the music source provides no data for them, so nothing is faked).
 - Artist-focused music browsing.
 
 **Playlist pages**
@@ -331,8 +327,8 @@ Now Playing is a dedicated immersive listening environment.
 - Atmospheric lighting.
 
 **Top pill tabs**
-- Lyrics (default), Up Next, Similar — centered pill tabs at the top of the screen.
-- There is no Comments tab: there is no comments data source, so none is shown rather than fake comments.
+- Lyrics (default), Up Next, Similar, Comments — centered pill tabs at the top of the screen.
+- Comments are stored locally in this browser (localStorage): write a comment, like and reply; a fresh song shows an empty state instead of fake comments — there is no comments data source, so nothing is invented.
 
 **Album artwork**
 - Three-dimensional tilt interaction.
@@ -477,31 +473,22 @@ Additional interaction features include:
 
 ## Interface Screenshots
 
-Add real screenshots of your running application in the following locations.
+Real screenshots of the running application (v3.2.2).
 
-| Screen | Suggested filename |
-|---|---|
-| Home | `Home.png` |
-| Search | `Search.png` |
-| Library | `Library.png` |
-| Now Playing | `NowPlaying.png` |
-| Album Details | `Album.png` |
-| Artist Details | `Artist.png` |
-| Equalizer | `Equalizer.png` |
+<p align="center">
+  <img src="docs/screenshots/Home.png" alt="Home" width="48%" />
+  <img src="docs/screenshots/Search.png" alt="Search" width="48%" />
+</p>
 
-Example:
+<p align="center">
+  <img src="docs/screenshots/NowPlaying.png" alt="Now Playing" width="48%" />
+  <img src="docs/screenshots/Library.png" alt="Library" width="48%" />
+</p>
 
-```text
-docs/
-└── screenshots/
-    ├── Home.png
-    ├── Search.png
-    ├── Library.png
-    ├── NowPlaying.png
-    ├── Album.png
-    ├── Artist.png
-    └── Equalizer.png
-```
+<p align="center">
+  <img src="docs/screenshots/Mobile-Home.png" alt="Mobile Home" width="24%" />
+  <img src="docs/screenshots/Mobile-NowPlaying.png" alt="Mobile Now Playing" width="24%" />
+</p>
 
 ---
 
@@ -640,11 +627,9 @@ Before running MusicAPI, make sure you have:
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_REPOSITORY_URL
-cd YOUR_PROJECT_FOLDER
+git clone https://github.com/raihan-rifat07/MusicAPI.git
+cd MusicAPI
 ```
-
-Replace the placeholders with your actual repository URL and project directory.
 
 ### 2. Create a Virtual Environment
 
@@ -928,6 +913,15 @@ Recommendations depend on the availability of seed-track information and matchin
 
 ## Version History
 
+### v3.2.2 — Search Overlap, Now Playing & Comments Fix
+
+- Fixed the search header overlap: the back button, gooey search bar, and scope tabs no longer overlap or pile onto each other.
+- Fixed Now Playing lyrics: the top lyric lines are now visible from the start instead of being cut off, the cover is no longer clipped at the bottom, and the lyrics column clears the bottom player bar.
+- Fixed the settings modal layout: theme, accent, audio quality, and autoplay controls no longer overlap.
+- Added a Comments tab to Now Playing: comments are stored locally in this browser (localStorage) with like and reply; a song with no comments shows an empty state — no fake comments are ever shown.
+- Added a YPM-style artist page: round avatar, huge artist name, Play and Follow buttons, Latest Release card, Top Tracks list, and Albums tab.
+- Spacing pass across the app so sections no longer run into each other.
+
 ### v3.2.1 — Screenshot-Faithful UI
 
 - Search is now a single bar: the standalone top search input was removed, and the gooey search bar is the only search input (typing, Enter, suggest, and scope tabs all live in it).
@@ -991,7 +985,7 @@ The browser edition focuses on web-native functionality. The following desktop-o
 - Native local-directory scanner.
 - Twelve additional desktop lyric visualizers.
 - 2026 Replay Stories modal.
-- Song comments: Now Playing has no Comments tab because there is no comments data source.
+- Song comments: Now Playing has a Comments tab backed by localStorage — comments you write are stored only in this browser; a song with no comments shows an empty state, never fake comments.
 - Spotify/YouTube URL playback: MusicAPI plays JioSaavn tracks and local files only; pasting a Spotify or YouTube link is not supported.
 - Voice-chat features: this is a file/streaming player, not a voice-chat bot — pause/resume/seek-in-voice-chat and voice-chat admin controls do not apply.
 
@@ -1034,5 +1028,5 @@ Third-party dependencies and included assets may be subject to their own license
   <br />
   <sub>A listening experience beyond the ordinary.</sub>
   <br /><br />
-  <a href="#musicapi-311">Back to top ↑</a>
+  <a href="#musicapi">Back to top ↑</a>
 </p>
