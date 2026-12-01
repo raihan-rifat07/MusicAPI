@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/banner.png" alt="MusicAPI — The music experience, reimagined." width="100%" />
+  <img src="docs/screenshots/Home.png" alt="MusicAPI Home — greeting, mood chips, music shelves" width="100%" />
 </p>
 
 <p align="center">
-  <strong>THE MUSIC EXPERIENCE, REIMAGINED.</strong>
+  <strong>The music experience, reimagined.</strong>
   <br />
   A YesPlayMusic-style web player with a LastWave-style mobile shell — discover, stream, organize, and experience music through a beautifully crafted interface.
 </p>
