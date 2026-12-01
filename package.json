@@ -1,0 +1,1 @@
+{"description":"Build-time minification for MusicAPI static assets (JS/CSS). Readable source stays in the repo; only minified bundles are served by the deployed service.","devDependencies":{"clean-css":"^5.3.3","terser":"^5.44.1"},"name":"musicapi-assets","private":true,"scripts":{"minify":"node scripts/minify.js"},"version":"3.3.0"}
