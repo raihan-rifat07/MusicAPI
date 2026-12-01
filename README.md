@@ -1,8 +1,16 @@
-# MusicAPI 3.1.1
+# MusicAPI 3.2.0
 
-Apple Music-inspired Liquid Glass web player — Flask app with a 48px title bar, 256px acrylic sidebar, floating liquid-glass player dock with a 68-bar audio seekbar, full-screen Now Playing with fluid mesh + live lyrics.
+YesPlayMusic-style web player — Flask app with a 72px left icon rail, floating segmented player bar, and full-screen Now Playing tinted by the playing cover's dominant color. 90% the YPM look, 10% our own (MSM search splash, Download buttons, 10-band EQ, JioSaavn backend).
 
 Music comes from **JioSaavn directly** (the merged MusicAPI v2.0.0 backend in `jiosaavn.py` / `music_api.py` — no third-party API, no account, no key). Lyrics from LRCLib. The search animation is the **Music Search Mate splash** (from `music-search-mate-web`): glass query chip, 3D fanned album-card deck, shimmering status line, sliding progress bar, rotating music facts, fly-out to the results.
+
+## v3.2.0
+
+- **UI rebuild, YesPlayMusic-style** — the whole web UI was rewritten fresh (HTML/CSS/JS, no YPM code copied): 72px icon rail (Home / Explore / Library / Search, EQ + theme + settings + avatar at the bottom), page area with cover-tinted `.page-hero` headers, shelves of rounded cards, floating segmented mini player (Now / progress / shuffle / controls / repeat / volume / queue), and a full-screen Now Playing whose background is a gradient from the playing cover's dominant color (computed on a canvas) with synced lyrics, Up Next and Similar tabs.
+- **Design tokens** — Archivo font, squircle corners (14–22px), dark ground `#0B0B0D` / light `#FFFFFF`, 6 accents (Lilac default, Sky, Mint, Sun, Rose, Flame) switchable in Settings and persisted in localStorage, light/dark themes.
+- **Kept from v3.1.x** — MSM search splash (min 2.8s on screen, deck keeps shuffling, flash sweep on real covers), Download buttons (player + Now Playing), 10-band Web Audio EQ + 8 presets (reachable from the rail and from Now Playing), 5 visualizers (Classic / Bars / Particles / Starfield / Scope), 3D Cover Flow in the Library, Radio + endless autoplay, playlists / favorites / history / Replay in localStorage, local-media picker, context menus, shortcuts, Ctrl+K search with autocomplete.
+- **Removed** — the 68-bar audio seekbar (intentionally dropped: the YPM segmented player uses a plain fill scrubber with an accent edge line; click/drag seek still works on both the player and Now Playing progress segments) and the WebGL lavender field (`static/js/np-bg.js` deleted — Now Playing now uses the cover-color gradient instead of the MSM animated background and the fluid-mesh canvas).
+- **No "wave" naming** — everything still says MusicAPI; the visualizer is "Scope", not "Waveform".
 
 ## v3.1.1
 
@@ -24,19 +32,19 @@ python app.py          # or: gunicorn app:app --bind 0.0.0.0:$PORT
 
 Render: `render.yaml` is included (Docker, health check `/api/health`). No env vars needed.
 
-## What is in here (ported from the desktop app)
+## What is in here
 
-- **Shell** — title bar with back/forward + theme toggle, collapsible sidebar (256px → 64px rail) with search + Ctrl+K autocomplete popover, Liquid Glass restricted to the search bar, player dock and popovers, exactly like the desktop.
-- **Home / Explore** — hero showcase (220px), mood chips (ALL / Energize / Relax / Workout / Commute / Focus), Recently Played, Trending, New Releases, Featured Albums/Playlists, Top Artists shelves with carousel arrows.
-- **Search** — filter pills (All / Songs / Albums / Artists / Playlists), Top Result hero card + Top Songs, MSM splash animation on every search.
-- **Library** — Recently Added, Artists, Albums with **3D Cover Flow** (perspective/rotateY, arrows, grid toggle), Songs (44px track table), Favorites, Local Media (add your own audio files — played locally, never uploaded), Radio, Playlists, History.
-- **Detail views** — album/playlist split headers with Play/Shuffle, artist pages with bio, followers, top songs and albums.
-- **Player** — real 320kbps AAC streams, 68-bar audio seekbar (seeded per track), quality pill, shuffle / repeat (all/one), volume, mute, 3-tier queue (Yours → Context → Autoplay/Infinite Radio).
-- **Now Playing** — full-screen fluid mesh canvas tinted by the artwork palette, 3D-tilt artwork with sheen, borderless live lyrics with graduated depth-of-field blur + auto-scroll + instrumental `• • •` dots, visualizer picker (Classic / Bars / Particles / Starfield / Scope, driven by a real AnalyserNode).
-- **Lyrics drawer / Up Next** — 360px right sidecar, same as the desktop.
+- **Shell** — 72px left icon rail (logo, Home / Explore / Library / Search, EQ + theme + settings + avatar at the bottom), page area with cover-tinted headers, Ctrl+K search with autocomplete popover.
+- **Home / Explore** — greeting, mood chips (All / Energize / Relax / Workout / Commute / Focus), Recently Played, Trending, New Releases, Featured Albums/Playlists, Top Artists shelves of rounded cards.
+- **Search** — filter pills (All / Songs / Albums / Artists / Playlists), Top Result card + Top Songs, MSM splash animation on every search.
+- **Library** — Recently Added, Artists, Albums with **3D Cover Flow** (perspective/rotateY, arrows), Songs (track table), Favorites, Local Media (add your own audio files — played locally, never uploaded), Radio, Playlists, History, Replay.
+- **Detail views** — album/playlist/artist headers tinted from the cover's dominant color, with Play, top songs and albums.
+- **Player** — real 320kbps AAC streams, segmented floating bar (Now / progress scrubber with accent edge line / shuffle / prev-play-next / repeat / volume / queue), quality setting, shuffle / repeat (all/one), volume, mute, 3-tier queue (Yours → Context → Autoplay/Infinite Radio).
+- **Now Playing** — full-screen, background gradient from the playing cover's dominant color, big cover, synced lyrics with graduated fade + auto-scroll + instrumental `• • •` dots, Up Next and Similar tabs, visualizer picker (Classic / Bars / Particles / Starfield / Scope, driven by a real AnalyserNode), Download button.
+- **Lyrics drawer / Up Next** — right sidecar, Lyrics and Up Next tabs.
 - **Equalizer & DSP** — 10-band Web Audio EQ (31Hz–16kHz) with 8 presets, live.
-- **Playlists** — create / import (JioSaavn link or ID) / add-to-playlist / delete, favorites, listening history, 2026 Replay stats — all in localStorage.
-- **Extras** — right-click context menus, keyboard shortcuts (Space, Ctrl+K, ←/→ seek, ↑/↓ volume, M, L, N, Esc, Alt+←/→), light/dark themes, download as MP3, copy share links (`?track=<id>`).
+- **Playlists** — create / add-to-playlist / delete, favorites, listening history, 2026 Replay stats — all in localStorage.
+- **Extras** — right-click context menus, keyboard shortcuts (Space, Ctrl+K, ←/→ seek, ↑/↓ volume, M, L, N, Esc, Alt+←/→), light/dark themes + 6 accents, download as MP3, copy share links (`?track=<id>`).
 
 ## What is NOT ported (desktop-only)
 
@@ -58,6 +66,6 @@ Render: `render.yaml` is included (Docker, health check `/api/health`). No env v
 
 ## Credits
 
-- UI + feature design: Apple Music-inspired Liquid Glass player (SF Pro Display fonts included).
+- UI design: YesPlayMusic-style layout (icon rail, segmented floating player, cover-color Now Playing) — all HTML/CSS/JS written fresh for this project, no YesPlayMusic code copied (that app is GPL-3.0 Flutter).
 - Search splash animation: [vonavikon/music-search-mate-web](https://github.com/vonavikon/music-search-mate) (MIT).
 - Music backend: [sumitkolhe/jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api) (MIT) — ported to Python.

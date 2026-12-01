@@ -5,180 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MusicAPI — Music</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/styles.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <filter id="liquid-glass-lens" x="-20%" y="-20%" width="140%" height="140%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.008" numOctaves="3" result="glassNoise" />
-      <feDisplacementMap in="SourceGraphic" in2="glassNoise" scale="14" xChannelSelector="R" yChannelSelector="G" result="dispRed" />
-      <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="redChannel" />
-      <feDisplacementMap in="SourceGraphic" in2="glassNoise" scale="12" xChannelSelector="R" yChannelSelector="G" result="dispGreen" />
-      <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="greenChannel" />
-      <feDisplacementMap in="SourceGraphic" in2="glassNoise" scale="10" xChannelSelector="R" yChannelSelector="G" result="dispBlue" />
-      <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="blueChannel" />
-      <feComposite in="redChannel" in2="greenChannel" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rgBlend" />
-      <feComposite in="rgBlend" in2="blueChannel" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="chromaticGlass" />
-      <feGaussianBlur in="glassNoise" stdDeviation="1.5" result="sheenBlur" />
-      <feSpecularLighting in="sheenBlur" surfaceScale="2" specularConstant="0.8" specularExponent="20" lightingColor="#ffffff" result="sheenLit">
-        <feDistantLight azimuth="135" elevation="60" />
-      </feSpecularLighting>
-      <feComposite in="sheenLit" in2="SourceGraphic" operator="in" result="sheenTrim" />
-      <feComposite in="chromaticGlass" in2="sheenTrim" operator="arithmetic" k1="0" k2="1" k3="0.5" k4="0" result="finalLens" />
-    </filter>
-    <symbol id="wf-logo" viewBox="0 0 730 484">
-      <path d="M75,152 A40,40 0 0,1 115,192 V292 A40,40 0 0,1 35,292 V192 A40,40 0 0,1 75,152 Z M191,62 A40,40 0 0,1 231,102 V382 A40,40 0 0,1 151,382 V102 A40,40 0 0,1 191,62 Z M307,12 A40,40 0 0,1 347,52 V432 A40,40 0 0,1 267,432 V52 A40,40 0 0,1 307,12 Z M423,92 A40,40 0 0,1 463,132 V352 A40,40 0 0,1 383,352 V132 A40,40 0 0,1 423,92 Z M539,32 A40,40 0 0,1 579,72 V412 A40,40 0 0,1 499,412 V72 A40,40 0 0,1 539,32 Z M655,132 A40,40 0 0,1 695,172 V312 A40,40 0 0,1 615,312 V172 A40,40 0 0,1 655,132 Z" />
-    </symbol>
-  </defs>
-</svg>
-
 <div id="app">
-  <!-- Title bar (48px) -->
-  <header class="titlebar">
-    <div class="tb-left">
-      <div class="tb-nav">
-        <button class="tb-btn" id="btnBack" title="Go Back (Alt+Left)" aria-label="Back"></button>
-        <button class="tb-btn" id="btnForward" title="Go Forward (Alt+Right)" aria-label="Forward"></button>
-      </div>
-      <span class="tb-title" id="tbTitle">MusicAPI</span>
+  <!-- Left icon rail (72px) -->
+  <nav class="rail" id="rail" aria-label="Main navigation">
+    <button class="rail-logo" id="railLogo" title="MusicAPI — Home" aria-label="MusicAPI home">
+      <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M13.5 23.5V9.8l9-1.9v13.6" stroke="#0B0B0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="10.8" cy="23.5" r="3" fill="#0B0B0D"/>
+        <circle cx="19.8" cy="20.4" r="3" fill="#0B0B0D"/>
+      </svg>
+    </button>
+    <div class="rail-nav" id="railNav">
+      <button class="rail-btn" data-nav="home" title="Home" aria-label="Home"></button>
+      <button class="rail-btn" data-nav="explore" title="Explore" aria-label="Explore"></button>
+      <button class="rail-btn" data-nav="library" title="Library" aria-label="Library"></button>
+      <button class="rail-btn" data-nav="search" title="Search" aria-label="Search"></button>
     </div>
-    <div class="tb-right">
-      <span class="tb-web-badge">WEB</span>
-      <button class="tb-btn" id="btnTheme" title="Switch theme" aria-label="Switch theme"></button>
+    <div class="rail-bottom">
+      <button class="rail-btn" id="railEq" title="Equalizer" aria-label="Equalizer"></button>
+      <button class="rail-btn" id="railTheme" title="Switch theme" aria-label="Switch theme"></button>
+      <button class="rail-btn" id="railSettings" title="Settings" aria-label="Settings"></button>
+      <button class="rail-avatar" id="railAvatar" title="Your library" aria-label="Your library"></button>
     </div>
-  </header>
+  </nav>
 
-  <div class="body">
-    <!-- Sidebar (256px acrylic) -->
-    <aside class="sidebar liquid-glass-sidebar" id="sidebar">
-      <div class="sb-search" id="sbSearchWrap">
-        <form id="sbSearchForm" autocomplete="off">
-          <svg class="sb-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-          <input id="sbSearchInput" type="text" placeholder="Search" aria-label="Search" autocomplete="off">
-          <kbd class="sb-kbd" id="sbKbd">Ctrl+K</kbd>
-          <button type="button" class="sb-clear" id="sbClear" aria-label="Clear search" style="display:none"></button>
-        </form>
-        <button class="sb-collapse" id="btnCollapse" title="Collapse Sidebar" aria-label="Collapse Sidebar"></button>
-      </div>
-      <div class="sb-scroll" id="sbScroll">
-        <div class="sb-section">
-          <div class="sb-brand"><svg width="18" height="12" viewBox="0 0 730 484" fill="currentColor"><use href="#wf-logo"/></svg><span>Music</span></div>
-          <button class="nav-item" data-nav="home"><span class="lbl">Home</span></button>
-          <button class="nav-item" data-nav="explore"><span class="lbl">Explore</span></button>
-          <button class="nav-item" data-nav="radio"><span class="lbl">Radio &amp; Party</span></button>
-        </div>
-        <div class="sb-section">
-          <button class="sb-label" id="lblLibrary"><span class="lbl-text">Library</span></button>
-          <div id="libNav">
-            <button class="nav-item" data-nav="library" data-sub="Recently Added"><span class="lbl">Recently Added</span></button>
-            <button class="nav-item" data-nav="library" data-sub="Artists"><span class="lbl">Artists</span></button>
-            <button class="nav-item" data-nav="library" data-sub="CoverFlow"><span class="lbl">Albums (3D Flow)</span></button>
-            <button class="nav-item" data-nav="library" data-sub="Songs"><span class="lbl">Songs</span></button>
-            <button class="nav-item" data-nav="library" data-sub="Local Media"><span class="lbl">Local Media</span></button>
-            <button class="nav-item" data-nav="replay" style="color:var(--color-accent)"><span class="lbl">2026 Replay</span></button>
-          </div>
-        </div>
-        <div class="sb-section">
-          <div class="sb-label"><span class="lbl-text">Playlists</span><span class="sb-add"><button id="btnImportPl" title="Import playlist"></button><button id="btnNewPl" title="New Playlist"></button></span></div>
-          <div id="plNav">
-            <button class="nav-item" data-nav="library" data-sub="Favorites"><span class="lbl">Favorites</span></button>
-          </div>
-        </div>
-      </div>
-      <div class="sb-bottom">
-        <button class="nav-item" data-nav="equalizer"><span class="lbl">Equalizer &amp; DSP</span></button>
-        <button class="nav-item" data-nav="settings"><span class="lbl">Settings</span></button>
-      </div>
-    </aside>
+  <!-- Page area -->
+  <main class="page" id="main">
+    <div class="view" id="view"></div>
+    <div class="page-fade" aria-hidden="true"></div>
+  </main>
 
-    <!-- Main viewport -->
-    <main class="main" id="main"><div class="view" id="view"></div></main>
-
-    <!-- Right sidecar (lyrics / queue, 360px) -->
-    <aside class="sidecar" id="sidecar" aria-label="Lyrics and queue">
-      <div class="sc-head">
-        <div class="seg-tabs">
-          <button id="scTabLyrics" class="active">Lyrics</button>
-          <button id="scTabQueue">Up Next</button>
-        </div>
-        <button class="sc-close" id="scClose" aria-label="Close panel"></button>
+  <!-- Right sidecar (lyrics / queue) -->
+  <aside class="sidecar" id="sidecar" aria-label="Lyrics and queue">
+    <div class="sc-head">
+      <div class="seg-tabs">
+        <button id="scTabLyrics" class="active">Lyrics</button>
+        <button id="scTabQueue">Up Next</button>
       </div>
-      <div class="sc-body" id="scBody"></div>
-    </aside>
+      <button class="sc-close" id="scClose" aria-label="Close panel"></button>
+    </div>
+    <div class="sc-body" id="scBody"></div>
+  </aside>
 
-    <!-- Floating player dock -->
-    <div class="player-dock-wrap">
-      <div class="player-dock liquid-glass-capsule" id="playerDock">
-        <div class="pd-track" id="pdTrack">
-          <div class="pd-art" id="pdArt"><div class="ph" id="pdArtPh"></div></div>
-          <div class="pd-meta">
-            <div class="pd-title" id="pdTitle">Nothing playing</div>
-            <div class="pd-sub" id="pdSub">Pick a song to start listening</div>
-          </div>
-          <span class="pd-quality" id="pdQuality" style="display:none"></span>
-          <button class="pd-heart" id="pdHeart" aria-label="Favorite"></button>
-        </div>
-        <div class="pd-center">
-          <div class="pd-controls">
-            <button class="pd-ctrl" id="btnShuffle" title="Shuffle" aria-label="Shuffle"></button>
-            <button class="pd-ctrl" id="btnPrev" title="Previous" aria-label="Previous"></button>
-            <button class="pd-play" id="btnPlay" title="Play" aria-label="Play"></button>
-            <button class="pd-ctrl" id="btnNext" title="Next" aria-label="Next"></button>
-            <button class="pd-ctrl" id="btnRepeat" title="Repeat" aria-label="Repeat"></button>
-          </div>
-          <div class="pd-seek">
-            <span class="pd-time" id="tCur">0:00</span>
-            <div class="audio-seek" id="audioSeek"><canvas id="audioCanvas"></canvas></div>
-            <span class="pd-time" id="tDur">0:00</span>
-          </div>
-        </div>
-        <div class="pd-right">
-          <button class="pd-icon" id="btnEq" title="Equalizer" aria-label="Equalizer"></button>
-          <button class="pd-icon" id="btnLyrics" title="Lyrics" aria-label="Lyrics"></button>
-          <button class="pd-icon" id="btnQueue" title="Up Next" aria-label="Up Next"></button>
-          <div class="pd-vol">
-            <button class="pd-icon" id="btnMute" title="Mute" aria-label="Mute"></button>
-            <input type="range" id="volRange" min="0" max="100" value="80" aria-label="Volume">
-          </div>
-          <button class="pd-icon" id="btnDownload" title="Download" aria-label="Download"></button>
-          <button class="pd-icon" id="btnExpand" title="Now Playing" aria-label="Now Playing"></button>
-        </div>
+  <!-- Floating segmented mini player -->
+  <div class="miniplayer" id="miniPlayer" aria-label="Player">
+    <div class="mp-seg mp-now" id="mpNow">
+      <div class="mp-art" id="mpArt"><div class="ph" id="mpArtPh"></div></div>
+      <div class="mp-meta" id="mpMeta">
+        <div class="mp-title" id="mpTitle">Nothing playing</div>
+        <div class="mp-sub" id="mpSub">Pick a song to start listening</div>
+      </div>
+      <button class="mp-heart" id="mpHeart" aria-label="Favorite"></button>
+      <button class="mp-dl" id="mpDownload" title="Download" aria-label="Download"></button>
+    </div>
+    <div class="mp-seg mp-progress" id="mpProgress">
+      <div class="mp-lyric" id="mpLyric"></div>
+      <div class="mp-track" id="mpTrack">
+        <div class="mp-fill" id="mpFill"></div>
+        <div class="mp-edge" id="mpEdge"></div>
+      </div>
+      <div class="mp-times"><span id="mpCur">0:00</span><span id="mpDur">0:00</span></div>
+    </div>
+    <button class="mp-seg mp-shuffle" id="mpShuffle" title="Shuffle" aria-label="Shuffle"></button>
+    <div class="mp-seg mp-controls">
+      <button class="mp-ctrl" id="mpPrev" title="Previous" aria-label="Previous"></button>
+      <button class="mp-play" id="mpPlay" title="Play" aria-label="Play"></button>
+      <button class="mp-ctrl" id="mpNext" title="Next" aria-label="Next"></button>
+    </div>
+    <button class="mp-seg mp-repeat" id="mpRepeat" title="Repeat" aria-label="Repeat"></button>
+    <div class="mp-seg mp-volume" id="mpVolume">
+      <button class="mp-vol-btn" id="mpMute" title="Volume" aria-label="Volume"></button>
+      <div class="mp-vol-pop" id="mpVolPop">
+        <div class="mp-vol-track" id="mpVolTrack"><div class="mp-vol-fill" id="mpVolFill"></div></div>
       </div>
     </div>
+    <button class="mp-seg mp-queue" id="mpQueue" title="Up Next" aria-label="Up Next"></button>
   </div>
 </div>
 
 <!-- Now Playing full-screen -->
 <div class="now-playing" id="nowPlaying" aria-label="Now Playing">
-  <canvas class="np-bg" id="npBg"></canvas>
-  <canvas class="np-mesh" id="npMesh"></canvas>
-  <div class="np-blur-bg" id="npBlurBg"></div>
-  <div class="np-scrim"></div>
-  <canvas class="np-viz-canvas" id="npViz" style="display:none"></canvas>
+  <div class="np-bg" id="npBg"></div>
+  <canvas class="np-viz" id="npViz" style="display:none"></canvas>
   <div class="np-chrome" id="npChrome">
     <div class="np-left">
       <button class="np-icon-btn" id="npClose" title="Close" aria-label="Close"></button>
     </div>
     <div class="np-viz-picker" id="vizPicker"></div>
     <div class="np-right">
-      <button class="np-icon-btn" id="npQueue" title="Up Next" aria-label="Up Next"></button>
+      <button class="np-icon-btn" id="npQueueTop" title="Up Next" aria-label="Up Next"></button>
       <button class="np-icon-btn" id="npExpand" title="Fullscreen" aria-label="Fullscreen"></button>
     </div>
   </div>
   <div class="np-body">
     <div class="np-left-col">
-      <div class="np-art" id="npArt" data-bg-lens><div class="sheen" id="npSheen"></div></div>
+      <div class="np-art np-cover" id="npArt"><div class="sheen" id="npSheen"></div></div>
       <div class="np-meta">
         <div style="min-width:0">
           <div class="t" id="npTitle">—</div>
           <div class="s" id="npSub">—</div>
         </div>
         <button class="np-heart" id="npHeart" aria-label="Favorite"></button>
-      </div>
-      <div class="np-seek">
-        <div class="audio-seek" id="npAudioSeek"><canvas id="npAudioCanvas"></canvas></div>
-        <div class="np-times"><span id="npCur">0:00</span><span class="np-quality" id="npQuality" style="display:none"></span><span id="npDur">0:00</span></div>
       </div>
       <div class="np-transport">
         <button id="npShuffle" title="Shuffle" aria-label="Shuffle"></button>
@@ -187,23 +120,32 @@
         <button id="npNext" title="Next" aria-label="Next"></button>
         <button id="npRepeat" title="Repeat" aria-label="Repeat"></button>
       </div>
+      <div class="np-seek">
+        <div class="np-track" id="npTrack"><div class="np-fill" id="npFill"></div><div class="np-edge" id="npEdge"></div></div>
+        <div class="np-times"><span id="npCur">0:00</span><span class="np-quality" id="npQuality" style="display:none"></span><span id="npDur">0:00</span></div>
+      </div>
       <div class="np-bottom-row">
-        <button id="npEq" title="Equalizer" aria-label="Equalizer"></button>
+        <button id="npEqBtn" title="Equalizer" aria-label="Equalizer"></button>
         <button id="npMute" title="Mute" aria-label="Mute"></button>
         <input type="range" id="npVol" min="0" max="100" value="80" aria-label="Volume">
-        <button id="npLyricsBtn" title="Lyrics" aria-label="Lyrics"></button>
-        <button id="npQueueBtn" title="Up Next" aria-label="Up Next"></button>
         <button id="npDownload" title="Download" aria-label="Download"></button>
       </div>
     </div>
-    <div class="np-lyrics" id="npLyrics"></div>
+    <div class="np-right-col">
+      <div class="np-tabs" id="npTabs">
+        <button class="np-tab active" data-nptab="lyrics">Lyrics</button>
+        <button class="np-tab" data-nptab="queue">Up Next</button>
+        <button class="np-tab" data-nptab="similar">Similar</button>
+      </div>
+      <div class="np-panel" id="npPanel"></div>
+    </div>
   </div>
 </div>
 
 <!-- MSM search splash -->
 <div class="msm-splash" id="msmSplash" hidden>
   <div class="msm-querychip">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--color-text-secondary);flex:none"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted);flex:none"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
     <span class="qc-label">Searching for:</span>
     <span class="qc-q" id="msmQuery"></span>
     <button class="qc-cancel" id="msmCancel">Cancel</button>
@@ -221,10 +163,9 @@
 
 <div id="modalRoot"></div>
 <div id="ctxRoot"></div>
-<div class="toast-wrap" id="toastWrap"></div>
+<div class="toast-wrap" id="toasts"></div>
 <input type="file" id="localFileInput" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav,.aac" multiple hidden>
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
-<script src="/static/js/np-bg.js"></script>
 <script src="/static/js/app.js"></script>
 </body>
 </html>
