@@ -26,7 +26,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.2.3"})
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.2.4"})
 
 
 @app.route("/api/discover")
@@ -144,7 +144,7 @@ def lyrics():
     clean_title = re.sub(r"\[.*?\]", "", clean_title)
     clean_title = re.sub(r"\(.*?\)", "", clean_title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip() or title
-    headers = {"User-Agent": "MusicAPI/3.2.3"}
+    headers = {"User-Agent": "MusicAPI/3.2.4"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},

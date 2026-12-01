@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.2.3-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.2.4-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
@@ -912,6 +912,10 @@ Recommendations depend on the availability of seed-track information and matchin
 ---
 
 ## Version History
+
+### v3.2.4 — Favorites Survive Cold Reload
+
+- Fixed Favorites losing songs: a track favorited from search but never played vanished from Favorites after a page reload, because only the track ID was stored and the in-memory index never rebuilt from favorites. Favorite metadata is now stored alongside the IDs and re-indexed at startup, so favorites stay put across reloads.
 
 ### v3.2.3 — Mobile Now Playing Tabs Fix
 

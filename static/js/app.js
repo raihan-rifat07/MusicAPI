@@ -1,4 +1,4 @@
-/* MusicAPI 3.2.3 — frontend. YPM-style shell (72px icon rail, segmented
+/* MusicAPI 3.2.4 — frontend. YPM-style shell (72px icon rail, segmented
    floating player, cover-color Now Playing), music from the app's own
    JioSaavn backend, MSM search splash animation. */
 'use strict';
@@ -103,7 +103,7 @@ async function api(path) {
 }
 /* App version: live from /api/health (single source of truth in app.py);
    falls back to the release constant until the first health response. */
-let APP_VERSION = '3.2.3';
+let APP_VERSION = '3.2.4';
 function fetchAppVersion() {
   api('/api/health').then((h) => { if (h && h.version) APP_VERSION = String(h.version); }).catch(() => { /* keep the fallback */ });
 }
@@ -160,6 +160,11 @@ const state = {
   coverMode: 'flow',
   localSongs: [],
   favorites: new Set(store.get('favorites', [])),
+  // Normalized metadata of favorited tracks (wf_fav_tracks). wf_favorites
+  // stores ids only, and trackIndex is in-memory — without this, a
+  // favorited-but-never-played track is not re-indexed after a cold reload
+  // (it is in neither history nor discover) and vanishes from Favorites.
+  favTracks: store.get('fav_tracks', []),
   playlists: store.get('playlists', []), // {id, name, songs: [track]}
   historyList: store.get('history', []), // {track, at}
   settings: Object.assign({ theme: 'dark', accent: 'lilac', quality: '320kbps', volume: 80, autoplay: true }, store.get('settings', {})),
@@ -184,6 +189,7 @@ const audio = $('#audio');
 audio.volume = state.settings.volume / 100;
 
 function saveFavs() { store.set('favorites', [...state.favorites]); }
+function saveFavTracks() { store.set('fav_tracks', state.favTracks.slice(0, 200)); }
 function saveFavArtists() { store.set('fav_artists', [...state.favArtists]); }
 function saveFavAlbums() { store.set('fav_albums', [...state.favAlbums]); }
 function toggleFavAlbum(id) {
@@ -808,9 +814,15 @@ function toggleFav(id) {
   const t = trackById(id) || (state.playing && state.playing.id === id ? state.playing : null);
   if (state.favorites.has(id)) {
     state.favorites.delete(id);
+    state.favTracks = state.favTracks.filter((x) => String(x.id) !== String(id));
+    saveFavTracks();
     toast('Removed from Favorites', 'info');
   } else {
-    if (t) { state.favorites.add(id); indexTracks([t]); }
+    if (t) {
+      state.favorites.add(id); indexTracks([t]);
+      state.favTracks = state.favTracks.filter((x) => String(x.id) !== String(id));
+      state.favTracks.unshift(normTrack(t)); saveFavTracks();
+    }
     else state.favorites.add(id);
     toast('Added to Favorites', 'success');
   }
@@ -2809,6 +2821,10 @@ function init() {
   wireEvents();
   updatePlayerUI();
   loadHome();
+  // Rehydrate the track index from stored favorite metadata, so
+  // favorited-but-never-played tracks survive a cold reload (they are in
+  // neither persisted history nor discover). Must run before first render.
+  indexTracks(state.favTracks);
   fetchAppVersion();
   // deep link: ?track=<id>
   const params = new URLSearchParams(location.search);
