@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.2.2-8B7CFF?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Version-3.2.3-8B7CFF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Python-Flask-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
   <img src="https://img.shields.io/badge/Interface-YPM%20Style-9B8AFB?style=for-the-badge" />
@@ -912,6 +912,10 @@ Recommendations depend on the availability of seed-track information and matchin
 ---
 
 ## Version History
+
+### v3.2.3 — Mobile Now Playing Tabs Fix
+
+- Fixed Now Playing pill tabs on mobile: the tab row was covered by the full-screen body layer, so Comments, Queue and Similar could not be tapped on phones. The tabs now sit above that layer and switch panels on tap (desktop was unaffected).
 
 ### v3.2.2 — Search Overlap, Now Playing & Comments Fix
 

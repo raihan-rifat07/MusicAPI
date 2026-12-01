@@ -152,3 +152,32 @@
     overflow: visible; /* collapse the nested inner scroller */
   }
 }
+
+/* ---------- Mobile NP tabs: must sit above .np-body ----------
+   Measured failure at 390x844 (reproduced with real Playwright taps):
+   .np-body is position:absolute; inset:0; z-index:2 (styles.css:453), so
+   it covers the whole viewport. On mobile (<=900px) fidelity.css:667 and
+   v322-mobile.css make .np-top-tabs position:static, so its z-index is
+   inert and the body intercepts every tap on the pill tabs —
+   elementFromPoint at each tab centre returned DIV.np-body and real taps
+   on Comments / Queue / Similar timed out at 5s. Desktop is unaffected:
+   there the tabs are position:absolute with z-index:6.
+   Fix: keep the tabs exactly where they are in flow (relative, no offsets)
+   but give them a real stacking level above the body. Two IDs in the
+   selector beat v322-mobile.css's #nowPlaying.open .np-top-tabs
+   (1 ID + 2 classes) regardless of <link> order, so no !important. */
+@media (max-width: 900px) {
+  #nowPlaying.open #npTopTabs,
+  .now-playing.open #npTopTabs {
+    position: relative; /* was static: z-index did nothing, body ate the taps */
+    /* The desktop rule (fidelity.css:370) also sets top:36px / left:50% /
+       translateX(-50%) for the absolute layout. Those were inert while the
+       tabs were static, but a positioned box obeys them: without these
+       resets the row shifted +195px right and +36px down, sitting on top
+       of the cover. auto puts it exactly where static placed it. */
+    top: auto;
+    left: auto;
+    z-index: 3; /* above .np-body (2), below chrome / bottom bar (5) */
+  }
+}
+

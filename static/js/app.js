@@ -1,4 +1,4 @@
-/* MusicAPI 3.2.2 — frontend. YPM-style shell (72px icon rail, segmented
+/* MusicAPI 3.2.3 — frontend. YPM-style shell (72px icon rail, segmented
    floating player, cover-color Now Playing), music from the app's own
    JioSaavn backend, MSM search splash animation. */
 'use strict';
@@ -103,7 +103,7 @@ async function api(path) {
 }
 /* App version: live from /api/health (single source of truth in app.py);
    falls back to the release constant until the first health response. */
-let APP_VERSION = '3.2.2';
+let APP_VERSION = '3.2.3';
 function fetchAppVersion() {
   api('/api/health').then((h) => { if (h && h.version) APP_VERSION = String(h.version); }).catch(() => { /* keep the fallback */ });
 }
