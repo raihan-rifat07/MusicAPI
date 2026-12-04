@@ -16,14 +16,14 @@ def search_tracks(query, page=0, limit=5):
         tracks = []
         if data.get('results'):
             for track in data['results']:
-                
+
                 image_url = _clean_image_url(next((img['url'] for img in reversed(track.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
                 download_url = next((url['url'] for url in reversed(track.get('downloadUrl', []))), '')
-                
-                
+
+
                 song_id = track.get('id', '')
                 song_token = track.get('song', {}).get('token', '') if isinstance(track.get('song'), dict) else ''
-                
+
                 track_info = {
                     'id': song_token or song_id,
                     'name': track.get('name', ''),
@@ -46,35 +46,35 @@ def search_tracks(query, page=0, limit=5):
 def detect_mood(name, album=""):
     """Detect mood of a song based on title and album keywords"""
     text = f"{name} {album}".lower()
-    
+
     romantic_keywords = [
-        'love', 'romantic', 'romance', 'dil', 'pyar', 'pyaar', 'ishq', 'dhadkan', 'chahat', 
-        'humsafar', 'sanam', 'jaan', 'jaana', 'jaane', 'heart', 'forever', 'together', 'sweetheart', 
-        'tum hi ho', 'mohabat', 'mohabbat', 'sajna', 'sajhna', 'dildara', 'akhiyaan', 
+        'love', 'romantic', 'romance', 'dil', 'pyar', 'pyaar', 'ishq', 'dhadkan', 'chahat',
+        'humsafar', 'sanam', 'jaan', 'jaana', 'jaane', 'heart', 'forever', 'together', 'sweetheart',
+        'tum hi ho', 'mohabat', 'mohabbat', 'sajna', 'sajhna', 'dildara', 'akhiyaan',
         'yaara', 'yaari', 'yara', 'sajni', 'deewana', 'deewani', 'kesariya', 'zaalima',
-        'khairiyat', 'tum se hi', 'humsafar', 'dildara', 'sanam', 'lofi flip', 'lofi mix', 
-        'unplugged', 'darasal', 'piya', 'saiyaan', 'saiyyan', 'heeriye', 'ranjha', 'heer', 
-        'laila', 'majnu', 'aashiqui', 'aashiq', 'lofi', 'acoustic', 'rehna', 'tumhi', 
-        'dilbar', 'mehboob', 'mehbooba', 'ghazal', 'baahon', 'bahon', 'dua', 'sajda', 
-        'ibadat', 'jannat', 'rooh', 'dhadkanein', 'tu hi', 'meri jaan', 'haye', 
+        'khairiyat', 'tum se hi', 'humsafar', 'dildara', 'sanam', 'lofi flip', 'lofi mix',
+        'unplugged', 'darasal', 'piya', 'saiyaan', 'saiyyan', 'heeriye', 'ranjha', 'heer',
+        'laila', 'majnu', 'aashiqui', 'aashiq', 'lofi', 'acoustic', 'rehna', 'tumhi',
+        'dilbar', 'mehboob', 'mehbooba', 'ghazal', 'baahon', 'bahon', 'dua', 'sajda',
+        'ibadat', 'jannat', 'rooh', 'dhadkanein', 'tu hi', 'meri jaan', 'haye',
         'muskurahat', 'naina', 'nayan', 'aankhen', 'khwab', 'dunya', 'duniya', 'jahan', 'sapna'
     ]
-    
+
     sad_keywords = [
         'sad', 'dard', 'alone', 'aloneness', 'judai', 'breakup', 'cry', 'emotional',
         'tanha', 'bewafa', 'judaa', 'aansu', 'separation', 'gum', 'maula', 'tujhe bhula diya',
         'tanhai', 'rona', 'judaiyaan', 'ashear', 'mushkil', 'khamoshi', 'udaas', 'udaasi',
         'ghalat', 'zakhm', 'dard-e-dil', 'tadap', 'aansoo'
     ]
-    
+
     dance_keywords = [
-        'party', 'dance', 'club', 'remix', 'dj', 'groove', 'beat', 'beats', 'nasha', 
+        'party', 'dance', 'club', 'remix', 'dj', 'groove', 'beat', 'beats', 'nasha',
         'sharaab', 'hangover', 'dhamaka', 'masti', 'nacho', 'thumka', 'hip hop', 'rap',
         'edm', 'disco', 'dhol', 'bhangra', 'machayenge', 'swag', 'apna time aayega',
         'party all night', 'peene', 'daru', 'daaru', 'beer', 'whiskey', 'vodka', 'nashe',
         'bass', 'remixed'
     ]
-    
+
     if any(kw in text for kw in romantic_keywords):
         return 'romantic'
     elif any(kw in text for kw in sad_keywords):
@@ -86,7 +86,7 @@ def detect_mood(name, album=""):
 def get_recommendations(track_id, limit=20):
     """Get song recommendations based on a track ID with smart mood filter"""
     try:
-        
+
         seed_name = ""
         seed_album = ""
         seed_artists = []
@@ -104,7 +104,7 @@ def get_recommendations(track_id, limit=20):
         except Exception as e:
             print(f"Infinite Radio: seed lookup failed: {e}")
 
-        
+
         # Direct JioSaavn radio; [] when the station has nothing —
         # the mood/search fallback below still fills the list.
         raw_recs = []
@@ -112,18 +112,18 @@ def get_recommendations(track_id, limit=20):
             if not isinstance(track, dict):
                 continue
 
-            
+
             download_url = next((url['url'] for url in reversed(track.get('downloadUrl', []))
                                if isinstance(url, dict) and url.get('url')), '')
-            
+
             image_url = next((img['url'] for img in reversed(track.get('image', []))
                             if isinstance(img, dict) and img.get('url')), '')
 
-            
-            artist_names = [artist['name'].replace('&amp;', '&') 
+
+            artist_names = [artist['name'].replace('&amp;', '&')
                           for artist in track.get('artists', {}).get('primary', [])
                           if isinstance(artist, dict) and artist.get('name')]
-            
+
             track_info = {
                 'id': str(track.get('id', '')),
                 'name': str(track.get('name', '')),
@@ -138,24 +138,24 @@ def get_recommendations(track_id, limit=20):
                 'mood': detect_mood(str(track.get('name', '')), str(track.get('album', {}).get('name', 'N/A') if isinstance(track.get('album'), dict) else 'N/A'))
             }
             raw_recs.append(track_info)
-            
-        
-        
+
+
+
         if seed_mood != 'general':
             matching_count = sum(1 for r in raw_recs if r.get('mood', 'general') == seed_mood)
             if matching_count < 6 and seed_artists:
                 primary_artist = seed_artists[0]
                 mood_query = f"{primary_artist} {seed_mood}"
                 print(f"Infinite Radio: High-continuity fallback triggered. Fetching '{mood_query}' songs...")
-                
-                
+
+
                 fallback_tracks = search_tracks(mood_query, limit=10)
                 for ft in fallback_tracks:
-                    
+
                     if ft['id'] != track_id and not any(r['id'] == ft['id'] for r in raw_recs):
                         raw_recs.append(ft)
-            
-            
+
+
             matching_count = sum(1 for r in raw_recs if r.get('mood', 'general') == seed_mood)
             if matching_count < 6:
                 mood_terms = {
@@ -188,29 +188,29 @@ def get_recommendations(track_id, limit=20):
 
         scored_recs = []
         for index, track in enumerate(raw_recs):
-            
+
             score = 30 - index
-            
+
             track_mood = track.get('mood', 'general')
-            
-            
+
+
             if seed_mood != 'general' and track_mood == seed_mood:
                 score += 25
-            
-            
+
+
             if seed_artists and any(artist.lower() in track['artist'].lower() for artist in seed_artists):
                 score += 8
-                
+
             scored_recs.append((score, track))
-            
-        
+
+
         scored_recs.sort(key=lambda x: x[0], reverse=True)
-        
-        
+
+
         final_recs = [item[1] for item in scored_recs[:limit]]
         print(f"Infinite Radio: Sorted {len(final_recs)} songs. Top suggestion: '{final_recs[0]['name'] if final_recs else 'N/A'}'")
         return final_recs
-        
+
     except Exception as e:
         print(f"Error getting recommendations: {str(e)}")
         return []
@@ -218,19 +218,19 @@ def get_recommendations(track_id, limit=20):
 def _parse_song_payload(track):
     """Common helper to parse song payload into a standard track dictionary"""
     try:
-        
+
         download_url = next((u['url'] for u in reversed(track.get('downloadUrl', []))
                            if isinstance(u, dict) and u.get('url')), '')
-        
+
         image_url = _clean_image_url(next((img['url'] for img in reversed(track.get('image', []))
                         if isinstance(img, dict) and img.get('url')), ''))
 
-        
+
         artists = track.get('artists', {})
         primary_artists = artists.get('primary', []) if isinstance(artists, dict) else []
         artist_names = [a['name'].replace('&amp;', '&') for a in primary_artists
                       if isinstance(a, dict) and a.get('name')]
-        
+
         if not artist_names:
             if track.get('primaryArtists'):
                 artist_str = str(track.get('primaryArtists')).replace('&amp;', '&')
@@ -241,17 +241,17 @@ def _parse_song_payload(track):
         else:
             artist_str = ', '.join(artist_names)
 
-        
+
         album = track.get('album', {})
         album_name = album.get('name', 'N/A') if isinstance(album, dict) else (album or 'N/A')
 
-        
+
         song_id = track.get('id', '')
         song_token = track.get('song', {}).get('token', '') if isinstance(track.get('song'), dict) else ''
-        
+
         song_name = track.get('name') or track.get('title') or 'Unknown Song'
-        
-        
+
+
         import html
         if isinstance(song_name, str):
             song_name = html.unescape(song_name)
@@ -286,14 +286,14 @@ def search_albums(query, limit=6):
         if data.get('results'):
             for album in data['results']:
                 image_url = _clean_image_url(next((img['url'] for img in reversed(album.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
-                
-                
+
+
                 artists_data = album.get('artists', {})
                 if isinstance(artists_data, dict) and artists_data.get('primary'):
                     artist_name = ', '.join(a['name'] for a in artists_data['primary'] if isinstance(a, dict) and a.get('name'))
                 else:
                     artist_name = str(album.get('artist') or 'Various Artists')
-                
+
                 album_info = {
                     'id': str(album.get('id', '')),
                     'name': str(album.get('name') or album.get('title') or 'Unknown Album'),
@@ -317,9 +317,9 @@ def search_playlists(query, limit=6):
         if data.get('results'):
             for pl in data['results']:
                 image_url = _clean_image_url(next((img['url'] for img in reversed(pl.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
-                
+
                 desc_val = pl.get('description') or (f"{pl.get('songCount')} songs" if pl.get('songCount') else '')
-                
+
                 pl_info = {
                     'id': str(pl.get('id', '')),
                     'name': str(pl.get('name') or pl.get('title') or 'Unknown Playlist'),
@@ -371,7 +371,7 @@ def get_discover_data(language=None):
     if language and language.strip().lower() != 'all':
         lang_prefix = f"{language.strip().capitalize()} "
 
-    
+
     # parallel: the four sections are independent JioSaavn calls
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=4) as ex:
@@ -385,8 +385,8 @@ def get_discover_data(language=None):
         new_releases = f_new.result()
     if not new_releases:
         new_releases = search_tracks(f"{lang_prefix}Latest", limit=8)
-    
-    
+
+
     top_artists = [
         {'id': '459320', 'name': 'Arijit Singh', 'image': 'https://c.saavncdn.com/artists/Arijit_Singh_004_20241118063717_500x500.jpg'},
         {'id': '455130', 'name': 'Shreya Ghoshal', 'image': 'https://c.saavncdn.com/artists/Shreya_Ghoshal_007_20241101074144_500x500.jpg'},
@@ -395,7 +395,7 @@ def get_discover_data(language=None):
         {'id': '464656', 'name': 'Armaan Malik', 'image': 'https://c.saavncdn.com/artists/Armaan_Malik_005_20240819091627_500x500.jpg'},
         {'id': '456863', 'name': 'Badshah', 'image': 'https://c.saavncdn.com/artists/Badshah_006_20241118064015_500x500.jpg'}
     ]
-    
+
     return {
         'trending_songs': trending_songs,
         'featured_albums': featured_albums,
@@ -429,7 +429,7 @@ def search_all(query):
     """Perform a global unified search across songs, albums, playlists, and artists"""
     try:
         payload = jiosaavn.search_all(query)
-        
+
         results = {
             'songs': [],
             'albums': [],
@@ -438,12 +438,12 @@ def search_all(query):
             'topQuery': [],
             'sectionsOrder': []
         }
-        
+
         if payload:
             # Songs: autocomplete items carry no stream URL / duration, so
             # use the full search endpoint for the songs section instead.
             results['songs'] = search_tracks(query, limit=10)
-            
+
             if payload.get('albums', {}).get('results'):
                 for album in payload['albums']['results']:
                     image_url = _clean_image_url(next((img['url'] for img in reversed(album.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
@@ -455,7 +455,7 @@ def search_all(query):
                         'year': str(album.get('year', '')),
                         'type': 'album'
                     })
-            
+
             if payload.get('playlists', {}).get('results'):
                 for pl in payload['playlists']['results']:
                     image_url = _clean_image_url(next((img['url'] for img in reversed(pl.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
@@ -466,7 +466,7 @@ def search_all(query):
                         'image': str(image_url),
                         'type': 'playlist'
                     })
-            
+
             if payload.get('artists', {}).get('results'):
                 for artist in payload['artists']['results']:
                     image_url = _clean_image_url(next((img['url'] for img in reversed(artist.get('image', [])) if isinstance(img, dict) and img.get('url')), ''))
@@ -476,8 +476,8 @@ def search_all(query):
                         'image': str(image_url),
                         'type': 'artist'
                     })
-            
-            
+
+
             if payload.get('topQuery', {}).get('results'):
                 for item in payload['topQuery']['results']:
                     item_type = item.get('type')
@@ -523,19 +523,19 @@ def search_all(query):
                             'description': str(item.get('description') or item_type or ''),
                             'type': str(item_type or 'unknown')
                         })
-            
-            
+
+
             positions = {}
             for key in ['topQuery', 'songs', 'albums', 'artists', 'playlists']:
                 if key in payload and isinstance(payload[key], dict) and 'position' in payload[key]:
                     positions[key] = payload[key]['position']
-            
-            
+
+
             sorted_keys = sorted(positions.keys(), key=lambda k: positions[k])
-            
-            
+
+
             results['sectionsOrder'] = [k for k in sorted_keys if len(results.get(k, [])) > 0]
-            
+
         return results
     except Exception as e:
         print(f"Error in unified search: {str(e)}")
@@ -563,7 +563,7 @@ def _parse_bio(bio_data):
                 text = section.get('text', '').strip()
                 title = section.get('title', '').strip()
                 if text:
-                    
+
                     text = text.replace('\r\n', '\n').replace('\r', '\n')
                     if title and title.lower() != 'introduction':
                         paragraphs.append(f"{title}: {text}")
@@ -582,19 +582,19 @@ def get_artist_details(artist_id):
         data = jiosaavn.get_artist_by_id(artist_id)
 
         if data:
-            
-            
+
+
             image_url = _clean_image_url(next((img['url'] for img in reversed(data.get('image') or [])
                             if isinstance(img, dict) and img.get('url')), ''))
-            
-            
+
+
             top_songs = []
             for track in (data.get('topSongs') or []):
                 parsed = _parse_song_payload(track)
                 if parsed:
                     top_songs.append(parsed)
-                    
-            
+
+
             top_albums = []
             for album in (data.get('topAlbums') or []):
                 album_img = _clean_image_url(next((img['url'] for img in reversed(album.get('image') or [])
@@ -607,7 +607,7 @@ def get_artist_details(artist_id):
                     'year': str(album.get('year', '')),
                     'type': 'album'
                 })
-                
+
             return {
                 'id': str(data.get('id', artist_id)),
                 'name': str(data.get('name', 'Unknown Artist')),
