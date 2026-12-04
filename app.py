@@ -18,6 +18,10 @@ import jiosaavn
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
+from stats_logger import init_stats_logging
+
+init_stats_logging(app, "music")
+
 
 @app.route("/")
 def index():
@@ -26,7 +30,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.3.0"})
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.3.1"})
 
 
 @app.route("/api/discover")
@@ -144,7 +148,7 @@ def lyrics():
     clean_title = re.sub(r"\[.*?\]", "", clean_title)
     clean_title = re.sub(r"\(.*?\)", "", clean_title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip() or title
-    headers = {"User-Agent": "MusicAPI/3.3.0"}
+    headers = {"User-Agent": "MusicAPI/3.3.1"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},
