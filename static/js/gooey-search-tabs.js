@@ -31,6 +31,13 @@
  * slides between tabs. When tabs exist the wrapper width is locked to the
  * measured tabs width so the morph keeps a constant footprint.
  *
+ * MusicAPI addition — `lockExpanded: true` (search view only): the bar
+ * never collapses — Escape fires `onEscape` instead, and the X button
+ * clears the input instead of collapsing — because the search view's
+ * input must stay visible and keep typed text. Blur never collapses
+ * (there is no blur handler); only Escape / X did, and both are rerouted
+ * by this option.
+ *
  * Deliberate differences from the React lib:
  * - No framer-motion: springs are a small rAF damped-oscillator below.
  * - `value` is supported as a controlled initial value only; after mount use
@@ -364,7 +371,17 @@
       btn.type = 'button';
       btn.setAttribute('aria-label', 'Close search');
       btn.innerHTML = CLOSE_SVG;
-      btn.addEventListener('click', handleCollapse, { signal: signal });
+      btn.addEventListener('click', function () {
+        if (options.lockExpanded) {
+          // Search view: bar never collapses — X clears the query instead.
+          if (!controlledValue) internalValue = '';
+          input.value = '';
+          if (options.onChange) options.onChange('');
+          input.focus();
+          return;
+        }
+        handleCollapse();
+      }, { signal: signal });
       return btn;
     }
 
@@ -588,6 +605,7 @@
 
     function handleCollapse() {
       if (!expanded || destroyed) return;
+      if (options.lockExpanded) return; // search view: bar stays expanded
       expanded = false;
       wrapper.setAttribute('data-expanded', 'false');
       trigger.setAttribute('aria-label', 'Open search');
@@ -692,7 +710,13 @@
         if (e.key === 'Enter') {
           if (options.onSearch) options.onSearch(currentValue());
         } else if (e.key === 'Escape') {
-          handleCollapse();
+          if (options.lockExpanded) {
+            // Search view: never collapse — let the app hide the
+            // dropdown / cancel the running search instead.
+            if (options.onEscape) options.onEscape();
+          } else {
+            handleCollapse();
+          }
         }
       },
       { signal: signal }

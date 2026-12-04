@@ -96,6 +96,18 @@ const fmtDur = (d) => { const n = parseInt(d, 10); return Number.isFinite(n) && 
 const PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#242428"/><stop offset="1" stop-color="#0B0B0D"/></linearGradient></defs><rect width="500" height="500" fill="url(#g)"/><text x="250" y="290" font-size="180" text-anchor="middle" fill="rgba(255,255,255,0.35)" font-family="sans-serif">♪</text></svg>');
 function imgUrl(t) { const u = (t && (t.image || t.cover)) || ''; return (u && u !== '/static/default-album.png' && !u.includes('default-album')) ? u : PH; }
 function imgTag(t, cls = '') { return `<img src="${esc(imgUrl(t))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'" class="${cls}">`; }
+/* Artist letter avatar: the API often returns no artist image (imgUrl falls
+   back to the generic ♪ placeholder). A coloured circle with the artist's
+   first letter reads as an identity, not a broken image. Hue is a stable
+   hash of the name, so the same artist always gets the same colour. */
+function hasRealImage(t) { return imgUrl(t) !== PH; }
+function artistAvatar(name, size) {
+  const n = String(name || '?').trim() || '?';
+  const ch = (n[0] || '?').toUpperCase();
+  let h = 0; for (const c of n) h = (h * 31 + c.codePointAt(0)) % 360;
+  const px = size ? `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;` : '';
+  return `<span class="artist-avatar-letter" style="background:hsl(${h} 60% 42%);${px}" aria-hidden="true">${esc(ch)}</span>`;
+}
 async function api(path) {
   const r = await fetch(path);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -438,9 +450,13 @@ function updateTimeUI() {
   }
 }
 function updatePlayButtons() {
+  // Icon AND label stay in sync: the static title="Play" in the template
+  // used to survive every state change, so tooltips/screen readers always
+  // read "Play" even while the pause icon showed.
+  const label = state.isPlaying ? 'Pause' : 'Play';
   const playIco = state.isPlaying ? ic('pause', 15) : ic('play', 15);
-  const mp = $('#mpPlay'); if (mp) mp.innerHTML = playIco;
-  const np = $('#npPlay'); if (np) np.innerHTML = state.isPlaying ? ic('pause', 24) : ic('play', 24);
+  const mp = $('#mpPlay'); if (mp) { mp.innerHTML = playIco; mp.title = label; mp.setAttribute('aria-label', label); }
+  const np = $('#npPlay'); if (np) { np.innerHTML = state.isPlaying ? ic('pause', 24) : ic('play', 24); np.title = label; np.setAttribute('aria-label', label); }
   $$('.tt-row.playing .tt-num').forEach((el) => { el.innerHTML = state.isPlaying ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : ic('play', 12); });
   $$('.track-card.playing').forEach((el) => { el.classList.toggle('is-playing', state.isPlaying); });
   syncDetailRows();
@@ -531,7 +547,10 @@ function syncNpMeta() {
   img.src = imgUrl(t); img.alt = '';
   img.onerror = function () { this.onerror = null; this.src = PH; };
   art.prepend(img);
-  $('#npPlay').innerHTML = state.isPlaying ? ic('pause', 24) : ic('play', 24);
+  const npPlayEl = $('#npPlay');
+  npPlayEl.innerHTML = state.isPlaying ? ic('pause', 24) : ic('play', 24);
+  npPlayEl.title = state.isPlaying ? 'Pause' : 'Play';
+  npPlayEl.setAttribute('aria-label', state.isPlaying ? 'Pause' : 'Play');
 }
 
 /* ---------------- lyrics helpers ---------------- */
@@ -786,7 +805,7 @@ function cardHTML(t, kind) {
     : `playTrackById('${esc(nt.id)}')`;
   const playing = state.playing && state.playing.id === nt.id;
   return `<div class="track-card card${playing ? ' playing' : ''}" data-kind="${kind}" data-id="${esc(nt.id)}" onclick="${click}" role="button" tabindex="0" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(nt.id)}')">
-    <div class="card-cover${kind === 'artist' ? ' round' : ''}">${imgTag(nt)}<button class="card-play" aria-label="Play" onclick="event.stopPropagation();${click}">${ic('play', 18)}</button></div>
+    <div class="card-cover${kind === 'artist' ? ' round' : ''}">${kind === 'artist' && !hasRealImage(nt) ? artistAvatar(nt.name) : imgTag(nt)}<button class="card-play" aria-label="Play" onclick="event.stopPropagation();${click}">${ic('play', 18)}</button></div>
     <div class="card-title">${esc(nt.name)}</div>
     <div class="card-sub">${sub}</div>
   </div>`;
@@ -885,6 +904,25 @@ function greeting() {
   return 'Good night';
 }
 const MOODS = ['All', 'Energize', 'Relax', 'Workout', 'Commute', 'Focus'];
+/* Home shelves share tracks: the same song can appear as both Trending and
+   New Release, and the API can even list it twice under different ids
+   ("Gehra Hua (From \"Dhurandhar\")" vs "Gehra Hua"). Dedupe by id AND by
+   normalised title + first artist (parentheticals like "(From …)" /
+   "[Remix]" stripped), so the same song never renders twice on Home. */
+function dedupeTracks(list, seen = new Set()) {
+  // Title + the full artist SET (sorted — the API lists the same artists
+  // in different orders for the same song, e.g. both Gehra Hua versions).
+  const nameKey = (t) => 'n:' + String(t.name || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()
+    + '|' + String(t.artist || '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean).sort().join('+');
+  return (list || []).filter((t) => {
+    const nt = normTrack(t);
+    const id = String(nt.id);
+    const nk = nameKey(nt);
+    if (!id || seen.has('i:' + id) || seen.has(nk)) return false;
+    seen.add('i:' + id); seen.add(nk);
+    return true;
+  });
+}
 function renderHome(v) {
   loadHome();
   const d = state.home;
@@ -893,7 +931,7 @@ function renderHome(v) {
   let html = `<div class="home-head"><div class="home-date">${esc(today)}</div><h1 class="home-greet">${greeting()}</h1>
     <div class="mood-chips">${MOODS.map((m, i) => `<button class="chip${i === 0 ? ' active' : ''}" data-mood="${m}" onclick="moodSearch('${m}')">${m}</button>`).join('')}</div></div>`;
   if (d) {
-    const tr = (d.trending_songs || []).slice(0, 8);
+    const tr = dedupeTracks((d.trending_songs || []).slice(0, 8));
     const fp = (d.featured_playlists || []).slice(0, 8);
     if (tr.length) html += homeHeroHTML(tr);
     if (fp.length) {
@@ -915,8 +953,9 @@ function renderHome(v) {
     html += shelfHTML('Recently Played', recent.map((t) => cardHTML(t, 'song')).join(''));
   }
   if (d) {
-    const tr = (d.trending_songs || []).slice(0, 8);
-    const nr = (d.new_releases || []).slice(0, 8);
+    const seenHome = new Set();
+    const tr = dedupeTracks((d.trending_songs || []).slice(0, 8), seenHome);
+    const nr = dedupeTracks((d.new_releases || []).slice(0, 8), seenHome);
     const fa = (d.featured_albums || []).slice(0, 8);
     const ta = (d.top_artists || []).slice(0, 8);
     if (tr.length) html += shelfHTML('Trending Now', tr.map((t) => cardHTML(t, 'song')).join(''));
@@ -1110,8 +1149,13 @@ function msmHideSplash() {
     $('#msmChip').classList.remove('show');
   }, wait);
 }
+/* In-flight search fetch — aborted by msmCancelSearch (inline Cancel
+   button / Esc) so a cancelled search stops on the wire, not just in the
+   UI. The sid check in doSearch still guards late responses. */
+let searchAbort = null;
 function msmCancelSearch() {
   msmSearchId++;
+  if (searchAbort) { try { searchAbort.abort(); } catch { /* already done */ } }
   clearInterval(msmDeckTimer); clearInterval(msmFactTimer); clearInterval(msmStatusTimer);
   const s = $('#msmSplash');
   if (s) { s.classList.remove('show'); s.hidden = true; }
@@ -1121,59 +1165,103 @@ function msmCancelSearch() {
 }
 
 /* ---------------- search ---------------- */
+/* v3.3.1: NO blocking splash anymore — the old msmSplash overlay froze
+   the page for the whole 15-23s search. Instead the results area shows
+   inline skeleton rows + a small non-blocking progress note with a
+   Cancel button (msmCancelSearch, also on Esc) while the fetch runs, and
+   the page stays usable. msmShowSplash/msmHideSplash still exist for the
+   chip flow, but doSearch never calls them now. #msmChip is never shown
+   from search (nothing adds .show to it anymore). */
 async function doSearch(q, keepFilter = false) {
   q = (q || '').trim();
   if (!q) return;
+  hideSuggest();
   state.search.q = q;
   if (!keepFilter) state.search.filter = 'all';
   state.search.viewAll = null;
   state.search.loading = true;
   const sid = ++msmSearchId;
-  msmShowSplash(q);
+  if (searchAbort) { try { searchAbort.abort(); } catch { /* already done */ } }
+  searchAbort = new AbortController();
+  // Show the inline skeleton + progress note immediately (search view only).
+  if (state.route.type === 'search') renderView();
   try {
-    const res = await api('/api/search?query=' + encodeURIComponent(q));
+    // Abortable fetch (api() has no signal param) — same JSON decoding.
+    const r = await fetch('/api/search?query=' + encodeURIComponent(q), { signal: searchAbort.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const res = decodeDeep(await r.json());
     if (sid !== msmSearchId) return;
     state.search.results = res;
     indexTracks(res.songs || []);
     indexTracks(res.albums || []);
     indexTracks(res.artists || []);
     indexTracks(res.playlists || []);
-    msmUpdateDeck((res.songs || []).slice(0, 3).map((t) => imgUrl(t)));
     if (!((res.songs || []).length || (res.albums || []).length || (res.artists || []).length || (res.playlists || []).length)) {
       toast(`No results for “${q}”`, 'warning');
     }
   } catch (e) {
-    if (sid !== msmSearchId) return;
+    if (sid !== msmSearchId) return; // cancelled / superseded — stay quiet
+    if (e && e.name === 'AbortError') return;
     toast('Search failed — try again', 'error');
     state.search.results = { songs: [], albums: [], artists: [], playlists: [] };
   } finally {
     state.search.loading = false;
-    msmHideSplash();
     if (state.route.type === 'search') renderView();
   }
 }
 let suggestTimer = null;
+function hideSuggest() {
+  const pop = $('#suggestPop');
+  if (!pop) return;
+  pop.innerHTML = ''; pop.classList.remove('show');
+}
 /* Suggest/autocomplete for the gooey search input (the ONLY search input
    since v3.2.1 — the old standalone #searchInput was removed). Called from
-   the gooey component's onChange with the current query text. */
+   the gooey component's onChange with the current query text.
+   v3.3.1: rich dropdown — small thumb + type label + artist name per row.
+   /api/suggest returns structured [{title, type, artist, image, id}]
+   (max 7); bare arrays of strings still work (backward compat). Song /
+   album / playlist rows run doSearch; artist rows open the artist page.
+   Hides on outside click / Esc (bound once in mountGooeySearch) and on
+   search (doSearch calls hideSuggest). */
 async function updateSuggest(q) {
   q = (q || '').trim();
   const pop = $('#suggestPop');
   if (!pop) return;
   clearTimeout(suggestTimer);
-  if (q.length < 2) { pop.innerHTML = ''; pop.classList.remove('show'); return; }
+  if (q.length < 2) { hideSuggest(); return; }
   suggestTimer = setTimeout(async () => {
     try {
       const d = await api('/api/suggest?query=' + encodeURIComponent(q));
-      // /api/suggest returns a bare array of strings, not {suggestions:[]}
+      // Stale guard: the user may have typed on — only render for the
+      // query that is still in the input.
+      const gi = $('#gooeySearch .gooey-search-tabs-input');
+      if (gi && gi.value.trim() !== q) return;
+      // /api/suggest returns structured objects; bare strings also work.
       const items = (Array.isArray(d) ? d : (d.suggestions || d.results || [])).slice(0, 7);
-      if (!items.length) { pop.innerHTML = ''; pop.classList.remove('show'); return; }
+      if (!items.length) { hideSuggest(); return; }
       pop.innerHTML = items.map((s) => {
-        const label = typeof s === 'string' ? s : (s.title || s.name || '');
-        return `<button class="sug-item" onclick="doSearch('${esc(label.replace(/'/g, "\\'"))}')">${ic('search', 13)}<span>${esc(label)}</span></button>`;
+        if (typeof s === 'string') {
+          return `<button class="sug-item" onclick="doSearch('${esc(s.replace(/'/g, "\\'"))}')">${ic('search', 13)}<span>${esc(s)}</span></button>`;
+        }
+        const title = s.title || s.name || '';
+        if (!title) return '';
+        const type = String(s.type || 'song').toLowerCase();
+        const artist = s.artist || '';
+        const img = s.image || '';
+        const id = String(s.id || '');
+        const click = (type === 'artist' && id)
+          ? `openArtist('${esc(id)}')`
+          : `doSearch('${esc(title.replace(/'/g, "\\'"))}')`;
+        const icon = type === 'artist' ? 'users' : type === 'album' ? 'disc' : type === 'playlist' ? 'listMusic' : 'music';
+        const thumb = img
+          ? `<img class="sug-thumb${type === 'artist' ? ' round' : ''}" src="${esc(img)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+          : `<span class="sug-ic">${ic(icon, 14)}</span>`;
+        return `<button class="sug-item sug-rich" onclick="hideSuggest();${click}">${thumb}<span class="sug-meta"><span class="sug-title">${esc(title)}</span>${artist ? `<span class="sug-sub">${esc(artist)}</span>` : ''}</span><span class="sug-type">${esc(type)}</span></button>`;
       }).join('');
+      if (!pop.innerHTML) { hideSuggest(); return; }
       pop.classList.add('show');
-    } catch { pop.innerHTML = ''; pop.classList.remove('show'); }
+    } catch { hideSuggest(); }
   }, 300);
 }
 /* Scope tabs row below the search pill (v3.2.2): the gooey component no
@@ -1211,9 +1299,20 @@ function renderSearch(v) {
     <div class="gooey-search-host" id="gooeySearch"></div>
   </div>
   ${scopeTabsHTML()}`;
+  // v3.3.1: non-blocking progress — a slim note above the results with a
+  // Cancel button (no overlay; the page stays usable while searching).
+  if (s.loading) {
+    html += `<div class="search-progress" role="status"><span class="sp-dot" aria-hidden="true"></span><span>Searching JioSaavn for “${esc(s.q)}”…</span><button class="sp-cancel" type="button" onclick="msmCancelSearch()">Cancel</button></div>`;
+  }
   const res = s.results;
   if (!res) {
-    html += emptyHTML('search', 'Search MusicAPI', 'Type a song, album or artist above — results come live from JioSaavn.');
+    // While the first search for this query is in flight, show skeleton
+    // rows in place of the empty state.
+    if (s.loading) {
+      html += `<div class="sr-skel-list" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(() => `<div class="sr-row sr-skel"><span class="sk-cover"></span><span class="sk-meta"><span class="sk-line"></span><span class="sk-line short"></span></span><span class="sk-album"></span><span class="sk-dur"></span></div>`).join('')}</div>`;
+    } else {
+      html += emptyHTML('search', 'Search MusicAPI', 'Type a song, album or artist above — results come live from JioSaavn.');
+    }
   } else {
     const songs = res.songs || [];
     const albums = res.albums || [];
@@ -1224,8 +1323,8 @@ function renderSearch(v) {
       html += emptyHTML('search', 'No results', `Nothing found for “${s.q}”. Try another spelling.`);
     }
     // Two-column results: songs + albums on the left, artists + playlists
-    // on the right. Years come from the API when present (songs carry no
-    // year in the API payload, so those cells show '—' — see srRowHTML).
+    // on the right. Years render only when the API provides one
+    // (srRowHTML omits the year cell entirely otherwise).
     let left = '';
     if (show('songs') && songs.length) {
       indexTracks(songs);
@@ -1246,10 +1345,12 @@ function renderSearch(v) {
       right += `<section class="sr-artists"><div class="sr-head"><h2 class="shelf-title">Artists</h2><button class="sr-all" onclick="setSearchFilter('artists')">All ${artists.length} &gt;</button></div>
         ${artists.slice(0, 5).map((t) => {
           const id = String(t.artistId || t.id);
-          const name = t.name || t.title || 'Artist';
+          // Upstream sometimes joins names with '|' ("Sachin-Jigar|Arijit
+          // Singh") — display as a normal comma list.
+          const name = (t.name || t.title || 'Artist').replace(/\|/g, ', ');
           const following = state.favArtists.has(id);
           return `<div class="sr-artist-row" onclick="openArtist('${esc(id)}')" role="button" tabindex="0">
-            <img class="sr-avatar" src="${esc(imgUrl(t))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
+            ${hasRealImage(t) ? `<img class="sr-avatar" src="${esc(imgUrl(t))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">` : artistAvatar(name, 48)}
             <span class="sr-artist-name">${esc(name)}</span>
             <button class="sr-follow${following ? ' following' : ''}" onclick="event.stopPropagation();toggleFavArtist('${esc(id)}','${esc(name.replace(/'/g, "\\'"))}')">${following ? 'Following' : 'Follow'}</button></div>`;
         }).join('')}</section>`;
@@ -1270,18 +1371,19 @@ function renderSearch(v) {
   mountGooeySearch();
 }
 /* 48px-cover song row for search results: title+artist, album, year, heart,
-   duration. Year shows only when the API provides one (search songs carry
-   no year in the API payload — the backend drops it — so '—' is honest). */
+   duration. The year cell is omitted entirely when the API provides no
+   year (no '—' placeholder) — the grid columns in v322-search.css keep
+   rows aligned with or without it. */
 function srRowHTML(t) {
   const nt = normTrack(t);
   const playing = state.playing && state.playing.id === nt.id;
   const liked = state.favorites.has(nt.id);
-  const year = nt.year ? String(nt.year).slice(0, 4) : '—';
+  const year = nt.year ? String(nt.year).slice(0, 4) : '';
   return `<div class="sr-row${playing ? ' playing' : ''}" data-id="${esc(nt.id)}" onclick="playTrackById('${esc(nt.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(nt.id)}')">
     <img class="sr-cover" src="${esc(imgUrl(nt))}" alt="" width="48" height="48" loading="lazy" onerror="this.onerror=null;this.src='${PH}'">
     <span class="sr-meta"><span class="sr-title">${esc(nt.name)}</span><span class="sr-artist">${esc(nt.artist)}</span></span>
     <span class="sr-album">${esc(nt.album || '—')}</span>
-    <span class="sr-year">${esc(year)}</span>
+    ${year ? `<span class="sr-year">${esc(year)}</span>` : ''}
     <button class="sr-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
     <span class="sr-dur">${fmtDur(nt.duration)}</span>
   </div>`;
@@ -1301,10 +1403,13 @@ function setSearchViewAll(k) {
    goo-filtered wrapper, so the goo filter merged them into a single blob
    overlapping the input. The 5 scope tabs now live in scopeTabsHTML(), a
    plain .scope-tabs row below the pill; the filter state lives in
-   state.search.filter (set by setSearchFilter). Collapsed by default (the
-   bar shows the trigger; expanding reveals the input) — defaultExpanded
-   must stay false. Since v3.2.1 the gooey bar's input is the ONLY search
-   input: its onChange drives the suggest popover and its Enter (onSearch)
+   state.search.filter (set by setSearchFilter). v3.3.1: ALWAYS EXPANDED
+   (defaultExpanded: true + lockExpanded: true) — the collapsed pill hid
+   typed text (0-width, opacity-0 input), so the bar stays open, keeps
+   its value on blur, and Esc / X never collapse it (Esc hides the
+   dropdown / cancels a running search instead; X clears the query).
+   Since v3.2.1 the gooey bar's input is the ONLY search input: its
+   onChange drives the suggest popover and its Enter (onSearch)
    runs doSearch. */
 let gooeySearch = null;
 /* Focus the gooey search input (used by Ctrl+K): expand the bar first —
@@ -1314,10 +1419,25 @@ function focusGooeyInput() {
   const gi = $('#gooeySearch .gooey-search-tabs-input');
   if (gi) gi.focus();
 }
+/* Suggest popover hide triggers bound once (not per mount — the bar is
+   re-mounted on every renderSearch): outside click and Esc anywhere. */
+let suggestHideBound = false;
+function bindSuggestHideOnce() {
+  if (suggestHideBound) return;
+  suggestHideBound = true;
+  document.addEventListener('click', (e) => {
+    const pop = $('#suggestPop');
+    if (pop && pop.classList.contains('show') && !e.target.closest('.search-head')) hideSuggest();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideSuggest();
+  });
+}
 function mountGooeySearch() {
   if (!window.GooeySearchTabs) return;
   const host = $('#gooeySearch');
   if (!host) return;
+  bindSuggestHideOnce();
   if (gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
   // v3.2.2: NO tabs here — see the header comment above. The component
   // renders bar + tabs in one goo-filtered wrapper; with tabs it merged
@@ -1326,17 +1446,22 @@ function mountGooeySearch() {
     tabs: [],
     placeholder: 'Search songs, albums, artists…',
     defaultValue: state.search.q || '',
-    defaultExpanded: false,
+    defaultExpanded: true,
+    lockExpanded: true,
     preset: 'smooth',
     gooey: true,
     gooeyIntensity: 0.5,
     theme: state.settings.theme,
     searchPosition: 'left',
     onChange: (value) => { updateSuggest(value); },
+    onEscape: () => {
+      hideSuggest();
+      if (state.search.loading) msmCancelSearch();
+    },
     onSearch: (value) => {
       const v = (value || '').trim();
       if (v) {
-        $('#suggestPop')?.classList.remove('show');
+        hideSuggest();
         // filter is owned by the scope-tabs row (setSearchFilter), not by
         // the gooey instance (it has no tabs now — getActiveTab() is '').
         doSearch(v, true);
@@ -1367,7 +1492,12 @@ function libRowsHTML(entries, grouped = true) {
     </div>`;
   };
   if (!grouped) {
-    const items = entries.map((h) => normTrack(h.track)).sort((a, b) => a.name.localeCompare(b.name));
+    // Title A–Z: unique tracks only (history can hold the same song several
+    // times), sorted by TRACK title, locale-aware, case-insensitive.
+    const seen = new Set();
+    const items = entries.map((h) => normTrack(h.track))
+      .filter((t) => { if (seen.has(t.id)) return false; seen.add(t.id); return true; })
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
     return `<div class="lib-rows">${items.map(rowHTML).join('')}</div>`;
   }
   const groups = new Map();
@@ -1496,7 +1626,10 @@ function libTimelineHTML() {
 function renderLibrary(v) {
   const tab = state.libraryTab;
   const counts = libCounts();
-  const OTHER_TABS = ['Recently Added', 'Favorites', 'History', 'Radio', 'Local Media', 'Replay', 'Cover Flow'];
+  const OTHER_TABS = ['Recently Added', 'Favorites', 'History', 'Radio', 'Local Media', 'Replay'];
+  // NOTE: 'Cover Flow' is deliberately NOT in OTHER_TABS — it already has
+  // its own toolbar button (.lib-cf-btn above); listing it twice showed
+  // two "Cover Flow" entries in the library toolbar.
   let html = `<div class="lib-head"><h1 class="home-greet">Your Library</h1>
     <div class="lib-bar">
       <div class="lib-count-tabs">${[['Songs', counts.songs], ['Albums', counts.albums], ['Playlists', counts.playlists], ['Artists', counts.artists]].map(([t, n]) => `<button class="lib-count-tab${tab === t ? ' active' : ''}" onclick="setLibTab('${t}')">${t} <span class="count">${n}</span></button>`).join('')}</div>
@@ -1508,7 +1641,13 @@ function renderLibrary(v) {
     const entries = state.historyList.slice(0, 20);
     indexTracks(entries.map((h) => h.track));
     state.queue.context = entries.map((h) => normTrack(h.track));
-    html += entries.length ? libRowsHTML(entries) : emptyHTML('clock', 'Nothing yet', 'Songs you play will show up here.');
+    // ROOT-CAUSE FIX (v3.3.1): this branch used to ignore state.libSort
+    // entirely and always rendered month-grouped (recency) rows, so the
+    // "Title A–Z" button lit up but the order never changed — and this is
+    // the DEFAULT library tab, so that is what users saw. Now Title A–Z
+    // renders the flat title-sorted list, Release Date the month groups
+    // (newest first), same as the Songs tab.
+    html += entries.length ? libRowsHTML(entries, state.libSort !== 'title') : emptyHTML('clock', 'Nothing yet', 'Songs you play will show up here.');
   } else if (tab === 'Artists') {
     const map = new Map();
     state.historyList.forEach((h) => artistNames(h.track).forEach((a) => { if (!map.has(a)) map.set(a, h.track); }));
@@ -1526,7 +1665,7 @@ function renderLibrary(v) {
     const map = new Map();
     state.historyList.forEach((h) => { if (h.track.albumId && !map.has(h.track.albumId)) map.set(h.track.albumId, h.track); });
     let items = [...map.values()].slice(0, 12);
-    if (state.libSort === 'title') items.sort((a, b) => (a.album || a.name || '').localeCompare(b.album || b.name || ''));
+    if (state.libSort === 'title') items.sort((a, b) => (a.album || a.name || '').localeCompare(b.album || b.name || '', undefined, { sensitivity: 'base' })); // album name IS the displayed title on a spine, so this is title sort for albums
     if (state.libExpandedAlbum) html += `<div id="libExpanded"><div class="lib-expanded-card"><div class="loading">${ic('music', 20)}<span>Loading album…</span></div></div></div>`;
     html += items.length ? `<div class="lib-shelf">${items.map((t) => {
       const nt = normTrack(t);
@@ -2091,6 +2230,9 @@ function updateQueueUI() {
 }
 function renderSidecar() {
   const sc = $('#sidecar');
+  // drives the desktop shrink: .page / .miniplayer / .page-fade give the
+  // sidecar room instead of sliding under it (see styles.css body.sc-open)
+  document.body.classList.toggle('sc-open', !!state.sidecar);
   if (!state.sidecar) { sc.classList.remove('open'); return; }
   sc.classList.add('open');
   $('#scTabLyrics').classList.toggle('active', state.sidecar === 'lyrics');
@@ -2608,6 +2750,8 @@ function setVolume(v) {
   saveSettings();
   const fill = $('#mpVolFill');
   if (fill) fill.style.height = v + '%';
+  const vn = document.querySelector('#mpVolPop .mp-vol-num');
+  if (vn) vn.textContent = v + '%';
   const npVol = $('#npVol');
   if (npVol) npVol.value = String(v);
   updateMuteIcons();
@@ -2645,6 +2789,8 @@ function isTyping() {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    const mpVolEsc = $('#mpVolume');
+    if (mpVolEsc && mpVolEsc.classList.contains('open')) { mpVolEsc.classList.remove('open'); return; }
     if ($('#eqPanel')) { closeEq(); return; }
     if ($('#modalRoot').innerHTML) { closeModal(); return; }
     if ($('#ctxRoot').innerHTML) { closeCtx(); return; }
@@ -2673,14 +2819,38 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------------- init / wiring ---------------- */
+// Rail expand/collapse toggle (floating rail, 2026-12-04). The button is
+// created here (no template change); its label lives in data-label and is
+// rendered by CSS .rail-btn::after, so icon rewrites never wipe it.
+function syncRailExpandBtn() {
+  const ex = $('#railExpand');
+  if (!ex) return;
+  const expanded = document.body.classList.contains('rail-expanded');
+  ex.innerHTML = ic(expanded ? 'chevL' : 'chevR', 20);
+  ex.dataset.label = expanded ? 'Collapse' : 'Expand';
+  ex.title = expanded ? 'Collapse menu' : 'Expand menu';
+  ex.setAttribute('aria-label', expanded ? 'Collapse menu' : 'Expand menu');
+}
 function wireChrome() {
   // rail icons
   const navIcons = { home: 'home', explore: 'compass', library: 'listMusic', search: 'search' };
-  $$('.rail-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 20); });
+  const navLabels = { home: 'Home', explore: 'Explore', library: 'Library', search: 'Search' };
+  $$('.rail-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 20); b.dataset.label = navLabels[b.dataset.nav] || b.dataset.nav; });
   // mobile AnimatedBottomBar icons (same set as the rail)
   $$('.abb-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 22); });
   $('#railEq').innerHTML = ic('sliders', 20);
+  $('#railEq').dataset.label = 'Equalizer';
+  $('#railTheme').dataset.label = 'Theme';
   $('#railSettings').innerHTML = ic('settings', 20);
+  $('#railSettings').dataset.label = 'Settings';
+  if (!$('#railExpand')) {
+    const ex = document.createElement('button');
+    ex.id = 'railExpand';
+    ex.className = 'rail-btn';
+    const bottom = document.querySelector('.rail-bottom');
+    if (bottom) bottom.prepend(ex);
+  }
+  syncRailExpandBtn();
   $('#mSettingsBtn').innerHTML = ic('settings', 20);
   $('#railAvatar').innerHTML = ic('music', 18);
   applyTheme();
@@ -2730,6 +2900,10 @@ function wireEvents() {
   let abbResizeT = null;
   window.addEventListener('resize', () => { clearTimeout(abbResizeT); abbResizeT = setTimeout(positionAbbHill, 120); });
   $('#railLogo').addEventListener('click', () => navigate({ type: 'home', nav: 'home' }));
+  $('#railExpand').addEventListener('click', () => {
+    document.body.classList.toggle('rail-expanded');
+    syncRailExpandBtn();
+  });
   $('#railEq').addEventListener('click', openEq);
   $('#railTheme').addEventListener('click', () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark'));
   $('#railSettings').addEventListener('click', openSettings);
@@ -2759,7 +2933,29 @@ function wireEvents() {
   $('#mpDownload').addEventListener('click', (e) => { e.stopPropagation(); downloadCurrent(); });
   $('#mpNow').addEventListener('click', openNowPlaying);
   $('#mpQueue').addEventListener('click', () => { state.sidecar === 'queue' ? closeSidecar() : openSidecar('queue'); });
-  $('#mpMute').addEventListener('click', () => { audio.muted = !audio.muted; updateMuteIcons(); });
+  // Volume: click toggles the slider popover (hover alone never worked on
+  // touch, and the old click only muted with no slider). Mute lives on the
+  // slider itself (drag to 0 = muted icon), the "m" key, and NP mute.
+  const mpVol = $('#mpVolume');
+  const mpVolPop = $('#mpVolPop');
+  if (mpVolPop && !mpVolPop.querySelector('.mp-vol-num')) {
+    const vn = document.createElement('div');
+    vn.className = 'mp-vol-num';
+    vn.textContent = Math.round((audio.muted ? 0 : audio.volume) * 100) + '%';
+    mpVolPop.appendChild(vn);
+  }
+  $('#mpMute').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!mpVol) return;
+    mpVol.classList.toggle('open');
+    $('#mpMute').setAttribute('aria-expanded', mpVol.classList.contains('open') ? 'true' : 'false');
+  });
+  document.addEventListener('click', (e) => {
+    if (mpVol && mpVol.classList.contains('open') && !mpVol.contains(e.target)) {
+      mpVol.classList.remove('open');
+      $('#mpMute').setAttribute('aria-expanded', 'false');
+    }
+  });
   const volTrack = $('#mpVolTrack');
   const volSeek = (e) => {
     const r = volTrack.getBoundingClientRect();
@@ -2814,7 +3010,6 @@ function wireEvents() {
   // MSM splash
   $('#msmCancel').addEventListener('click', msmCancelSearch);
   $('#msmChip').addEventListener('click', () => {
-    if (state.search.loading) msmShowSplash(state.search.q);
     navigate({ type: 'search', nav: 'search' });
   });
   // local files

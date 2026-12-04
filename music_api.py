@@ -1,4 +1,188 @@
+import threading
+import time
+
 import jiosaavn  # direct JioSaavn client — no third-party API anymore
+
+# --- search cache (v3.3.1 fix) -------------------------------------------
+# In-memory TTL cache for search_all() results + raw autocomplete payloads.
+# The two upstream calls (autocomplete.get + search.getResults) run
+# sequentially before, which is why a search took 15-23s; parallelising
+# helps, but a repeat query / suggest-after-search should not hit the
+# network at all. Key = normalised query (lower + strip), TTL 120s,
+# max ~200 entries (oldest evicted), guarded by a lock.
+_CACHE_TTL = 120
+_CACHE_MAX = 200
+_SEARCH_CACHE = {}
+_SEARCH_CACHE_LOCK = threading.Lock()
+_AC_CACHE = {}
+_AC_CACHE_LOCK = threading.Lock()
+
+
+def _norm_key(q):
+    return (q or '').strip().lower()
+
+
+def _norm_text(s):
+    return ' '.join(str(s or '').lower().split())
+
+
+def _norm_artists(artist):
+    """Artist credit as a sorted tuple — 'Mithoon, Arijit Singh' and
+    'Arijit Singh, Mithoon' are the same credit set, so the same song
+    upstream with reordered artists still dedupes to one row."""
+    parts = [p.strip() for p in str(artist or '').replace(' & ', ',').split(',')]
+    return tuple(sorted(_norm_text(p) for p in parts if _norm_text(p)))
+
+
+def _cache_get(cache, lock, key):
+    with lock:
+        ent = cache.get(key)
+        if not ent:
+            return None
+        if time.time() - ent[0] > _CACHE_TTL:
+            del cache[key]
+            return None
+        return ent[1]
+
+
+def _cache_put(cache, lock, key, value):
+    with lock:
+        if len(cache) >= _CACHE_MAX:
+            oldest = min(cache, key=lambda k: cache[k][0])
+            del cache[oldest]
+        cache[key] = (time.time(), value)
+
+
+def _first_image_url(item):
+    """Smallest cover URL from a raw autocomplete item (image = [{url}])."""
+    for img in (item.get('image') or []):
+        if isinstance(img, dict) and img.get('url'):
+            return _clean_image_url(img['url'])
+    return ''
+
+
+def get_autocomplete(query):
+    """Raw autocomplete.get payload, cached — shared by search_all() and
+    /api/suggest so the dropdown never pays for a second upstream call."""
+    key = _norm_key(query)
+    hit = _cache_get(_AC_CACHE, _AC_CACHE_LOCK, key)
+    if hit is not None:
+        return hit
+    payload = jiosaavn.search_all(query)
+    _cache_put(_AC_CACHE, _AC_CACHE_LOCK, key, payload)
+    return payload
+
+
+def suggest_items(query, limit=7):
+    """Structured autocomplete items for /api/suggest:
+    [{title, type, artist, image, id}] — topQuery first, then songs,
+    artists, albums, playlists; deduped by (title, type)."""
+    payload = get_autocomplete(query)
+    out, seen = [], set()
+
+    def push(title, typ, artist='', image='', sid=''):
+        t = (title or '').strip()
+        if not t:
+            return
+        k = (_norm_text(t), (typ or '').lower())
+        if k in seen:
+            return
+        seen.add(k)
+        out.append({'title': t, 'type': str(typ or 'song'),
+                    'artist': str(artist or ''), 'image': str(image or ''),
+                    'id': str(sid or '')})
+
+    def artist_of(item):
+        return item.get('primaryArtists') or item.get('singers') or ''
+
+    for item in (payload.get('topQuery', {}) or {}).get('results', []) or []:
+        if isinstance(item, dict):
+            push(item.get('title'), item.get('type') or 'song',
+                 artist_of(item), _first_image_url(item), item.get('id'))
+    for section in ('songs', 'artists', 'albums', 'playlists'):
+        for item in (payload.get(section, {}) or {}).get('results', []) or []:
+            if isinstance(item, dict):
+                push(item.get('title'), item.get('type') or section[:-1],
+                     artist_of(item), _first_image_url(item), item.get('id'))
+    return out[:limit]
+
+
+def _dedupe_songs(songs):
+    """Dedupe by normalised (name, artist) — keeps the first/best entry
+    (e.g. 'Taradu' twice from upstream collapses to one)."""
+    seen, out = set(), []
+    for t in songs or []:
+        k = (_norm_text(t.get('name')), _norm_artists(t.get('artist')))
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(t)
+    return out
+
+
+def _dedupe_by_id(items):
+    seen, out = set(), []
+    for it in items or []:
+        k = str(it.get('id') or '')
+        if k and k in seen:
+            continue
+        seen.add(k)
+        out.append(it)
+    return out
+
+
+def _base_title(name):
+    """Title with trailing (...) / [...] groups stripped, normalised —
+    'Tu Mil Jaaye (From "KING")' matches the query 'tu mil jaaye' as an
+    exact title, so the famous version (by playCount) wins over a bare
+    same-name cover instead of the parenthetical demoting it."""
+    s = _norm_text(name)
+    changed = True
+    while changed and s:
+        changed = False
+        for op, cl in (('(', ')'), ('[', ']')):
+            if s.endswith(cl):
+                i = s.rfind(op)
+                if i > 0:
+                    s = s[:i].strip()
+                    changed = True
+    return s
+
+
+def _pc_bucket(pc):
+    """PlayCount rounded to 2 significant digits — same-recording title
+    variants ('Tum Hi Ho' vs 'Tum Hi Ho (From "Aashiqui 2")') carry
+    near-identical counts, so they land in one bucket and count as a tie."""
+    pc = int(pc or 0)
+    if pc <= 0:
+        return 0
+    s = str(pc)
+    if len(s) <= 2:
+        return pc
+    return int(s[:2]) * (10 ** (len(s) - 2))
+
+
+def _rank_songs(songs, query):
+    """Exact (base-)title match first, then title-starts-with-query, then
+    higher playCount — so the original (e.g. The Weeknd's 'Blinding
+    Lights') outranks covers/remixes instead of upstream order deciding.
+    Inside the exact tier, playCount is compared by 2-significant-digit
+    bucket: a famous version ('Tu Mil Jaaye (From "KING")', 3.4M) beats a
+    bare same-name cover (31k), while same-recording variants with a
+    ~0.0004% count gap tie and the clean exact title wins."""
+    q = _norm_text(query)
+
+    def key(t):
+        name = _norm_text(t.get('name'))
+        base = _base_title(t.get('name'))
+        tier = 0 if base == q else (1 if base.startswith(q) else 2)
+        try:
+            pc = int(t.get('playCount') or 0)
+        except (TypeError, ValueError):
+            pc = 0
+        return (tier, -_pc_bucket(pc), 0 if name == q else 1, -pc)
+
+    return sorted(songs or [], key=key)
 
 def _clean_image_url(url):
     if not url or not isinstance(url, str):
@@ -30,6 +214,8 @@ def search_tracks(query, page=0, limit=5):
                     'artist': ', '.join(artist['name'] for artist in track.get('artists', {}).get('primary', [])),
                     'album': track.get('album', {}).get('name', 'N/A'),
                     'duration': track.get('duration', ''),
+                    'year': track.get('year') or '',
+                    'playCount': track.get('playCount') or 0,
                     'play_url': download_url,
                     'downloadUrls': track.get('downloadUrl', []),
                     'image': image_url,
@@ -266,6 +452,8 @@ def _parse_song_payload(track):
             'artist': str(artist_str),
             'album': str(album_name),
             'duration': str(track.get('duration', '')),
+            'year': str(track.get('year') or ''),
+            'playCount': track.get('playCount') or 0,
             'play_url': str(download_url),
             'downloadUrls': track.get('downloadUrl', []),
             'image': str(image_url or '/static/default-album.png'),
@@ -426,9 +614,39 @@ def search_artists(query, limit=6):
         return []
 
 def search_all(query):
-    """Perform a global unified search across songs, albums, playlists, and artists"""
+    """Perform a global unified search across songs, albums, playlists, and artists.
+
+    v3.3.1: the two upstream calls (autocomplete.get + search.getResults)
+    now run in parallel (ThreadPoolExecutor, same pattern as
+    get_discover_data) instead of sequentially, and results are cached
+    120s per normalised query. Songs are deduped by (name, artist) and
+    ranked exact-match > starts-with > playCount."""
     try:
-        payload = jiosaavn.search_all(query)
+        # NOTE: do not reuse the name `key` below — the sectionsOrder loop
+        # further down rebinds `key` to section names ('playlists', ...),
+        # which once made _cache_put store every result under 'playlists'
+        # and every lookup miss.
+        cache_key = _norm_key(query)
+        hit = _cache_get(_SEARCH_CACHE, _SEARCH_CACHE_LOCK, cache_key)
+        if hit is not None:
+            return hit
+
+        # Parallel: autocomplete payload (cached, shared with /api/suggest)
+        # + full song search — the two calls are independent.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_ac = ex.submit(get_autocomplete, query)
+            f_tr = ex.submit(search_tracks, query, limit=10)
+            try:
+                payload = f_ac.result()
+            except Exception as e:
+                print(f"Error in unified search (autocomplete): {str(e)}")
+                payload = None
+            try:
+                tracks = f_tr.result()
+            except Exception as e:
+                print(f"Error in unified search (tracks): {str(e)}")
+                tracks = []
 
         results = {
             'songs': [],
@@ -439,10 +657,12 @@ def search_all(query):
             'sectionsOrder': []
         }
 
+        # Songs come from the full search endpoint (autocomplete items
+        # carry no stream URL / duration) — set even if the autocomplete
+        # payload failed, so a partial upstream failure still shows songs.
+        results['songs'] = _rank_songs(_dedupe_songs(tracks), query)
+
         if payload:
-            # Songs: autocomplete items carry no stream URL / duration, so
-            # use the full search endpoint for the songs section instead.
-            results['songs'] = search_tracks(query, limit=10)
 
             if payload.get('albums', {}).get('results'):
                 for album in payload['albums']['results']:
@@ -536,6 +756,11 @@ def search_all(query):
 
             results['sectionsOrder'] = [k for k in sorted_keys if len(results.get(k, [])) > 0]
 
+        # Dedupe the non-song sections by id (upstream repeats entries).
+        for section in ('albums', 'playlists', 'artists', 'topQuery'):
+            results[section] = _dedupe_by_id(results[section])
+
+        _cache_put(_SEARCH_CACHE, _SEARCH_CACHE_LOCK, cache_key, results)
         return results
     except Exception as e:
         print(f"Error in unified search: {str(e)}")

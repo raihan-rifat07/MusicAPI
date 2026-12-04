@@ -32,6 +32,9 @@
   --shadow-dock: 0 24px 60px rgba(0, 0, 0, 0.70), 0 6px 20px rgba(0, 0, 0, 0.45);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --rail-w: 72px;
+  --rail-gap: 12px; /* floating rail: gap from the viewport edge */
+  --rail-w-expanded: 208px; /* rail width with icon + label rows */
+  --sc-w: 360px; /* sidecar (lyrics / Up Next) width; shrinks on narrower screens */
   color-scheme: dark;
   /* Legacy aliases (v3.1.0 var names, mapped to the new tokens) */
   --color-bg: var(--ground);
@@ -138,21 +141,27 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- App shell ---------- */
 #app { position: relative; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; background: var(--ground); }
-.page, #main { margin-left: var(--rail-w); height: 100%; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--ground); }
+.page, #main { margin-left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); height: 100%; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--ground); transition: margin-left 300ms var(--ease-spring), margin-right 300ms var(--ease-spring); }
 .view { padding: 28px 36px 150px; animation: view-in 180ms var(--ease-spring); max-width: 1280px; margin: 0 auto; }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 /* Bottom gradient fade above the floating player bar */
 .page-fade {
-  position: fixed; left: var(--rail-w); right: 0; bottom: 0; height: 110px; z-index: 30;
+  position: fixed; left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); right: 0; bottom: 0; height: 110px; z-index: 30;
   background: linear-gradient(180deg, transparent 0%, var(--ground) 55%, var(--ground) 100%);
-  pointer-events: none;
+  pointer-events: none; transition: left 300ms var(--ease-spring), right 300ms var(--ease-spring);
 }
 
-/* ---------- Left icon rail (72px) ---------- */
+/* ---------- Left icon rail (72px) — floating card, not a docked strip ---------- */
 .rail, #rail {
-  position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 50;
+  position: fixed; left: var(--rail-gap); top: var(--rail-gap); bottom: var(--rail-gap); width: var(--rail-w); z-index: 50;
   display: flex; flex-direction: column; align-items: center;
   padding: 20px 0 24px; user-select: none;
+  height: auto; max-height: calc(100dvh - (var(--rail-gap) * 2));
+  border-radius: 20px;
+  background: var(--floating); border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: width 250ms var(--ease-spring), padding 250ms var(--ease-spring);
 }
 .rail-logo {
   width: 40px; height: 40px; flex: none; border-radius: 14px; background: var(--ink);
@@ -168,10 +177,17 @@ a { color: inherit; text-decoration: none; }
 .rail-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .rail-btn {
   width: 48px; height: 48px; flex: none; border-radius: 16px;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
   color: var(--muted); transition: background 160ms, color 160ms, transform 120ms;
 }
-.rail-btn svg { width: 24px; height: 24px; display: block; }
+/* Rail labels come from data-label (set in wireChrome) so icon rewrites
+   in applyTheme() can never wipe them. Hidden while icons-only. */
+.rail-btn::after {
+  content: attr(data-label); display: none;
+  font-size: 14px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rail-btn svg { width: 24px; height: 24px; display: block; flex: none; }
 .rail-btn:hover { background: var(--surface); color: var(--ink); }
 .rail-btn:active { transform: scale(0.92); }
 .rail-btn.active { background: var(--raised); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
@@ -184,6 +200,22 @@ a { color: inherit; text-decoration: none; }
 #railAvatar:hover { transform: scale(1.06); }
 #railAvatar img { width: 100%; height: 100%; object-fit: cover; }
 #railAvatar svg { width: 20px; height: 20px; }
+
+/* ---------- Rail expanded (icon + label) — desktop only ----------
+   Nothing collapses the rail when the sidecar opens: expanded is purely
+   user-controlled via the #railExpand toggle (wireChrome/wireEvents). */
+@media (min-width: 901px) {
+  body.rail-expanded .rail, body.rail-expanded #rail { width: var(--rail-w-expanded); align-items: stretch; padding: 20px 12px 24px; }
+  body.rail-expanded .rail-nav, body.rail-expanded .rail-bottom { align-items: stretch; }
+  body.rail-expanded .rail-btn { width: 100%; justify-content: flex-start; padding: 0 12px; }
+  body.rail-expanded #railSettings { width: 100%; }
+  body.rail-expanded .rail-btn::after { display: block; }
+  body.rail-expanded .rail-logo { align-self: flex-start; margin-left: 4px; }
+  body.rail-expanded #railAvatar { align-self: flex-start; margin-left: 4px; }
+  body.rail-expanded .page, body.rail-expanded #main { margin-left: calc(var(--rail-gap) + var(--rail-w-expanded) + var(--rail-gap)); }
+  body.rail-expanded .page-fade { left: calc(var(--rail-gap) + var(--rail-w-expanded) + var(--rail-gap)); }
+  body.rail-expanded .miniplayer, body.rail-expanded #miniPlayer { left: calc(var(--rail-gap) + var(--rail-w-expanded) + var(--rail-gap)); }
+}
 
 /* Legacy sidebar item (kept in case JS renders playlist rows with it) */
 .nav-item {
@@ -201,9 +233,9 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- Floating segmented mini player ---------- */
 .miniplayer, #miniPlayer {
-  position: absolute; left: var(--rail-w); right: 0; bottom: 16px; z-index: 45;
+  position: absolute; left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); right: 0; bottom: 16px; z-index: 45;
   display: flex; justify-content: center; align-items: flex-end; gap: 6px;
-  pointer-events: none;
+  pointer-events: none; transition: left 300ms var(--ease-spring), right 300ms var(--ease-spring);
 }
 .miniplayer[hidden] { display: none !important; }
 .mp-seg {
@@ -339,14 +371,41 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 
 /* ---------- Right sidecar drawer (360px) ---------- */
 .sidecar, #sidecar {
-  position: absolute; top: 0; right: 0; bottom: 0; width: 360px; z-index: 35;
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--sc-w); z-index: 35;
   transform: translateX(105%); transition: transform 300ms var(--ease-spring);
   border-left: 1px solid var(--line);
   background: rgba(24, 24, 27, 0.88); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
   display: flex; flex-direction: column;
 }
 html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"] .sidecar { background: rgba(250, 250, 252, 0.92); }
-.sidecar.open { transform: translateX(0); }
+/* ROOT CAUSE (close bug, 2026-12-04): the base rule above is written as
+   `.sidecar, #sidecar` — the `#sidecar` branch has ID specificity (1,0,0),
+   which beats `.sidecar.open` (0,2,0). So the panel NEVER slid in: it sat
+   translated 105% off-viewport, its × 378px past the right edge, and no
+   real mouse click could ever land on it (elementFromPoint → null there).
+   The listener itself was fine — JS .click(), Esc and the Up Next toggle
+   all closed it. The open rule MUST carry the ID too. */
+#sidecar.open, .sidecar.open { transform: translateX(0); }
+/* Sidecar open (desktop only): the page shrinks instead of being covered —
+   title/thumbnail, player song info, headings and cards stay on-screen. */
+@media (min-width: 901px) {
+  body.sc-open .page, body.sc-open #main { margin-right: var(--sc-w); }
+  body.sc-open .page-fade { right: var(--sc-w); }
+  body.sc-open .miniplayer, body.sc-open #miniPlayer { right: var(--sc-w); }
+}
+/* Narrower sidecar so 1313–1400px screens keep room for content. */
+@media (max-width: 1400px) {
+  :root { --sc-w: 320px; }
+}
+/* With the sidecar open the player segments (964px fixed) overflow the
+   space left at <=1500px — shrink the progress segment so nothing clips.
+   Rail expanded too: also drop shuffle/repeat (same as the <=640px rule)
+   — otherwise the outer segments still clip ~50px each side at 1313px. */
+@media (min-width: 901px) and (max-width: 1500px) {
+  body.sc-open #miniPlayer .mp-progress { width: 200px; }
+  body.sc-open.rail-expanded #miniPlayer .mp-shuffle,
+  body.sc-open.rail-expanded #miniPlayer .mp-repeat { display: none; }
+}
 .sc-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
 .sc-head .seg-tabs { flex: 1; }
 .sc-head .seg-tabs button { flex: 1; }
@@ -999,7 +1058,7 @@ tr:hover .tt-more { opacity: 1; }
   .np-right-col { width: 100%; }
   .np-lyrics { padding: 0 8px 10vh; }
   .np-panel { overflow: visible; }
-  .sidecar { width: min(360px, 92vw); }
+  .sidecar { width: min(var(--sc-w), 92vw); }
   .detail-head .art { width: 160px; height: 160px; }
   .detail-head h1, .page-hero .hero-title { font-size: 26px; }
   .page-hero .hero-cover { width: 160px; height: 160px; }

@@ -67,22 +67,19 @@ def search_songs():
 
 @app.route("/api/suggest")
 def suggest():
-    """Autocomplete suggestions for the sidebar search popover."""
+    """Autocomplete suggestions for the sidebar search popover.
+
+    Uses music_api.suggest_items(), which shares the cached autocomplete
+    payload with search_all() — a suggest right after a search (or vice
+    versa) costs no upstream call. Returns structured items
+    [{title, type, artist, image, id}] (max 7); the frontend also accepts
+    the old bare-array-of-strings shape for backward compatibility.
+    """
     query = request.args.get("query", "")
     if not query:
         return jsonify([])
     try:
-        data = jiosaavn.search_all(query)
-        out = []
-        for item in (data.get("topQuery", {}) or {}).get("results", []) or []:
-            title = item.get("title") or ""
-            if title and title not in out:
-                out.append(title)
-        for item in (data.get("songs", {}) or {}).get("results", []) or []:
-            title = item.get("title") or ""
-            if title and title not in out:
-                out.append(title)
-        return jsonify(out[:8])
+        return jsonify(music_api.suggest_items(query, limit=7))
     except Exception:
         return jsonify([])
 

@@ -115,6 +115,177 @@
 .sr-row .sr-title,
 .sr-row .sr-artist { display: block; min-width: 0; }
 
+/* ---------- Playlist rows: title/sub must stack, not collide ---------- */
+/* .sr-pl-meta held two inline spans, so a long title ran straight into
+   its description ("…HindiSaavn Editor"). Column flex stacks them. */
+.sr-pl-row .sr-pl-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.sr-pl-row .sr-pl-title,
+.sr-pl-row .sr-pl-sub {
+  display: block;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- v3.3.1 search fix: dropdown, row grid, progress, skeleton -- */
+
+/* Suggest popover: must float above the results below it. styles.css
+   already positions it absolute with z-index 50; restated here (this
+   file loads later) with a max-height so a 7-row dropdown scrolls
+   instead of pushing content. */
+.suggest-pop {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  max-height: 340px;
+  overflow-y: auto;
+}
+/* Rich suggestion rows: thumb + stacked title/artist + type label. */
+.suggest-pop .sug-item.sug-rich {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.suggest-pop .sug-thumb {
+  width: 32px; height: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: var(--surface);
+}
+.suggest-pop .sug-thumb.round { border-radius: 50%; }
+.suggest-pop .sug-ic {
+  width: 32px; height: 32px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  flex: none;
+  background: var(--surface);
+  color: var(--muted);
+}
+.suggest-pop .sug-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.suggest-pop .sug-title {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 600;
+}
+.suggest-pop .sug-sub {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
+}
+.suggest-pop .sug-type {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* Song rows as a grid with explicit columns: the year cell is omitted
+   entirely when the API has no year (srRowHTML), so a flex row would
+   shift the heart/duration left on year-less rows. Fixed grid columns
+   keep every row aligned either way. */
+.sr-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 150px) 48px 32px 44px;
+  gap: 12px;
+}
+.sr-row .sr-cover { grid-column: 1; }
+.sr-row .sr-meta { grid-column: 2; flex: none; }
+.sr-row .sr-album { grid-column: 3; flex: none; }
+.sr-row .sr-year { grid-column: 4; flex: none; }
+.sr-row .sr-heart { grid-column: 5; justify-self: center; }
+.sr-row .sr-dur { grid-column: 6; justify-self: end; }
+
+/* Non-blocking search progress note (replaces the old blocking splash). */
+.search-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.search-progress .sp-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  animation: sp-pulse 1s ease-in-out infinite;
+}
+@keyframes sp-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.search-progress .sp-cancel {
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.search-progress .sp-cancel:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Inline skeleton rows while the first search is in flight. */
+.sr-skel-list { display: flex; flex-direction: column; }
+.sr-row.sr-skel { cursor: default; pointer-events: none; }
+.sr-row.sr-skel .sk-cover {
+  grid-column: 1;
+  width: 48px; height: 48px;
+  border-radius: 10px;
+  background: var(--surface);
+  animation: sk-shimmer 1.2s ease-in-out infinite;
+}
+.sr-row.sr-skel .sk-meta {
+  grid-column: 2;
+  display: flex; flex-direction: column; gap: 8px;
+  min-width: 0;
+}
+.sr-row.sr-skel .sk-line {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  animation: sk-shimmer 1.2s ease-in-out infinite;
+}
+.sr-row.sr-skel .sk-line.short { width: 55%; }
+.sr-row.sr-skel .sk-album {
+  grid-column: 3;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  animation: sk-shimmer 1.2s ease-in-out infinite;
+}
+.sr-row.sr-skel .sk-dur {
+  grid-column: 6;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  animation: sk-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes sk-shimmer {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 /* ---------- Mobile (<=900px, matches fidelity.css breakpoint) ---------- */
 @media (max-width: 900px) {
   .search-head { gap: 12px; min-width: 0; }
@@ -130,4 +301,11 @@
   .scope-tabs::-webkit-scrollbar { display: none; }
   #gooeySearch,
   #gooeySearch .gooey-search-tabs-wrapper { max-width: 100%; min-width: 0; }
+  /* v3.3.1: album + year are display:none on mobile (v322-mobile.css),
+     so the grid drops those tracks and re-seats heart/duration. */
+  .sr-row { grid-template-columns: 48px minmax(0, 1fr) 32px 44px; }
+  .sr-row .sr-heart { grid-column: 3; }
+  .sr-row .sr-dur { grid-column: 4; }
+  .sr-row.sr-skel .sk-album { display: none; }
+  .sr-row.sr-skel .sk-dur { grid-column: 4; }
 }

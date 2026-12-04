@@ -224,11 +224,16 @@
   /* ---------------- play pill label + cover scale ---------------- */
   function lwSyncPlayPill() {
     var npPlay = lwEl('npPlay'); if (!npPlay) return;
+    // Label (visible pill text on mobile + title/aria-label everywhere)
+    // follows play state on every updatePlayButtons call.
+    var label = state.isPlaying ? 'Pause' : 'Play';
+    npPlay.title = label;
+    npPlay.setAttribute('aria-label', label);
     var np = lwEl('nowPlaying');
     if (!lwMobile()) return;
     var lab = $('.lw-play-label', npPlay);
     if (!lab) { lab = document.createElement('span'); lab.className = 'lw-play-label'; npPlay.appendChild(lab); }
-    lab.textContent = state.isPlaying ? 'Pause' : 'Play';
+    lab.textContent = label;
     if (np) np.classList.toggle('lw-playing', !!state.isPlaying);
   }
 
