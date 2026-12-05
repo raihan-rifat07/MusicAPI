@@ -1,11 +1,32 @@
+<!-- ==================== HEADER ==================== -->
+
 <p align="center">
-  <img src="docs/screenshots/Home.png" alt="MusicAPI Home — greeting, mood chips, music shelves" width="100%" />
+  <img src="static/logo.svg" alt="MusicAPI Logo" width="110">
 </p>
+
+<h1 align="center">MusicAPI</h1>
 
 <p align="center">
   <strong>The music experience, reimagined.</strong>
-  <br />
+</p>
+
+<p align="center">
   A YesPlayMusic-style web player with a LastWave-style mobile shell — discover, stream, organize, and experience music through a beautifully crafted interface.
+  <br>
+  Flask backend, JioSaavn music, LRCLib lyrics, vanilla JavaScript — no account, no API key.
+</p>
+
+<p align="center">
+  <a href="https://github.com/raihan-rifat07/MusicAPI">
+    <img src="https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github" alt="GitHub">
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/stars/raihan-rifat07/MusicAPI?style=for-the-badge&logo=github&label=Stars" alt="Stars">
+  <img src="https://img.shields.io/github/forks/raihan-rifat07/MusicAPI?style=for-the-badge&logo=github&label=Forks" alt="Forks">
+  <img src="https://img.shields.io/github/issues/raihan-rifat07/MusicAPI?style=for-the-badge&label=Issues" alt="Issues">
+  <img src="https://img.shields.io/github/last-commit/raihan-rifat07/MusicAPI?style=for-the-badge&label=Last Commit" alt="Last Commit">
 </p>
 
 <p align="center">
@@ -19,20 +40,21 @@
 </p>
 
 <p align="center">
-  <a href="#api-reference"><strong>API Docs</strong></a> &nbsp;·&nbsp;
-  <a href="#installation"><strong>Self-host</strong></a> &nbsp;·&nbsp;
-  <a href="#interface-showcase"><strong>Screenshots</strong></a> &nbsp;·&nbsp;
-  <a href="#architecture"><strong>Architecture</strong></a>
+  <a href="#overview">Overview</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#api-reference">API Reference</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#deployment">Deployment</a>
 </p>
-
-> **Live demo:** no verified live URL right now — the Render service URL could not be confirmed (the expected `musicapi.onrender.com` host returns 404). Self-host with the steps below, or deploy with the included `render.yaml`.
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
-- [Interface Showcase](#interface-showcase)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Technology Stack](#technology-stack)
@@ -76,9 +98,11 @@ Rather than focusing only on basic playback, MusicAPI aims to deliver a complete
 
 ---
 
-## Interface Showcase
+## Screenshots
 
 Real screenshots of the running application (v3.2.2).
+
+Live demo: no verified live URL right now — the expected `musicapi.onrender.com` host returns 404. Self-host with the steps below, or deploy with the included `render.yaml`.
 
 ### Desktop
 
@@ -130,7 +154,7 @@ Real screenshots of the running application (v3.2.2).
 
 | Feature | Details |
 |---|---|
-| Dynamic background | Gradient from the playing cover's dominant color + animated WebGL field (`static/js/np-bg.js`), animating only while Now Playing is open |
+| Dynamic background | Gradient from the playing cover's dominant color + animated WebGL field (`static/js/now-playing-bg.js`), animating only while Now Playing is open |
 | Top pill tabs | Lyrics (default), Up Next, Similar, Comments |
 | Lyrics | Borderless synchronized lyrics, auto-scroll, depth-of-field blur, highlighted current line, instrumental markers, tap-to-seek |
 | Artwork | 3D tilt interaction with sheen and depth |
@@ -240,23 +264,48 @@ MusicAPI/
 ├── app.py               # Flask app: routes + lyrics + download handlers
 ├── jiosaavn.py          # JioSaavn client (DES-ECB link decryption, payload builders)
 ├── music_api.py         # Search, discover, recommendations, payload parsing
+├── stats_logger.py      # Request stats logging
 ├── requirements.txt
 ├── render.yaml
 ├── Dockerfile
-├── vercel.json
 ├── templates/
 │   └── index.html
 ├── static/
 │   ├── css/
+│   │   ├── styles.css
+│   │   ├── fidelity.css
+│   │   ├── gooey-search-tabs.css
+│   │   ├── toast.css
+│   │   ├── artist.css
+│   │   ├── comments.css
+│   │   ├── coverflow.css
+│   │   ├── details.css
+│   │   ├── mobile.css
+│   │   ├── now-playing.css
+│   │   ├── search.css
+│   │   ├── settings.css
+│   │   ├── spacing.css
+│   │   ├── mobile-audio.css
+│   │   ├── mobile-lastwave.css
+│   │   ├── mobile-lyrics.css
+│   │   ├── mobile-offline.css
+│   │   └── mobile-player.css
 │   ├── js/
-│   ├── fonts/
-│   ├── images/
-│   ├── assets/
+│   │   ├── app.js
+│   │   ├── comments.js
+│   │   ├── gooey-search-tabs.js
+│   │   ├── toast.js
+│   │   ├── now-playing-bg.js
+│   │   ├── mobile-audio.js
+│   │   ├── mobile-library.js
+│   │   ├── mobile-lyrics.js
+│   │   ├── mobile-offline.js
+│   │   ├── mobile-player.js
+│   │   └── mobile-theme.js
 │   └── logo.svg
 ├── docs/
-│   ├── banner.png
 │   └── screenshots/
-├── test/
+├── tests/
 │   └── test_api.py
 └── README.md
 ```
@@ -585,7 +634,7 @@ Recommendations depend on the availability of seed-track information and matchin
 
 - Search is now a single bar: the standalone top search input was removed, and the gooey search bar is the only search input (typing, Enter, suggest, and scope tabs all live in it).
 - Library rebuilt to match the YesPlayMusic 3.0 Library screenshot: record shelf for albums, compact 56px rows grouped by month for Recently Added, circular artist bubbles, plus the existing 3D Cover Flow. Fixed the giant full-width covers in library rows and the stray floating count badge.
-- Animated Now Playing background restored: the WebGL field (`static/js/np-bg.js`) is back, layered over the cover-color gradient and animating only while Now Playing is open.
+- Animated Now Playing background restored: the WebGL field (`static/js/now-playing-bg.js`) is back, layered over the cover-color gradient and animating only while Now Playing is open.
 - Now Playing top pill tabs (Lyrics / Up Next / Similar) centered at the top of the screen.
 - Mobile rebuilt: iOS-style floating glass header and an AnimatedBottomBar-style floating bottom navigation pill (gliding liquid hill, droplet animation, lifting active icon); the icon rail is desktop-only and the player bar clears the mobile nav.
 - Album and playlist pages use the two-column layout (artwork + info left, track list right) with cover-color page backgrounds.
@@ -595,7 +644,7 @@ Recommendations depend on the availability of seed-track information and matchin
 - Rebuilt the web UI in the style of YesPlayMusic 3.0 (fresh code, no upstream code copied): 72px icon rail, floating segmented player bar, cover-color Now Playing, six accent colors (Lilac default), Archivo typography, squircle corners.
 - Wired sileo toasts: every toast routes through `window.sileo` with a unique id, title + expanding description, bottom-center above the player bar, theme synced with the app.
 - Wired gooey search tabs into the search view: All / Songs / Albums / Artists / Playlists scopes, collapsed by default so the tabs stay clickable, theme matched to the new tokens.
-- Dropped by design: the 68-bar seekbar (replaced by a plain fill scrubber with lyric line on hover) and the WebGL fluid-mesh Now Playing background (replaced by a cover-color gradient); `static/js/np-bg.js` removed.
+- Dropped by design: the 68-bar seekbar (replaced by a plain fill scrubber with lyric line on hover) and the WebGL fluid-mesh Now Playing background (replaced by a cover-color gradient); `static/js/now-playing-bg.js` removed.
 - Kept from v3.1.x: MSM search splash, download buttons, 10-band EQ, five visualizers, JioSaavn backend, localStorage playlists/favorites/history/Replay.
 
 ### v3.1.1 — Recommendation Reliability

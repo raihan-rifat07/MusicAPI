@@ -1111,7 +1111,7 @@ tr:hover .tt-more { opacity: 1; }
    dark pill); the theme itself is synced from applyTheme() in app.js so the
    toast always follows the app's current light/dark setting. Bottom-center
    sits above the floating segmented player bar (64px + 16px offset).
-   NOTE: sileo-toast.css loads after styles.css, so the `body` prefix is
+   NOTE: toast.css loads after styles.css, so the `body` prefix is
    required — equal-specificity rules would lose to the lib's `bottom: 0`. */
 body [data-sileo-viewport][data-position="bottom-center"] { bottom: 92px; }
 @media (max-width: 640px) {

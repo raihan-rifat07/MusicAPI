@@ -1,0 +1,247 @@
+/* MusicAPI v3.2.2 — Now Playing Comments (YPM comments view).
+ * Loaded by the integration step alongside comments.js. All selectors are
+ * scoped under .cm-wrap so nothing leaks into the lyrics/queue/similar tabs.
+ * Tokens come from the app theme: --surface/--raised/--ink/--muted/--faint/
+ * --accent/--accent-soft. Works in both dark and light themes. */
+
+.cm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 2px 24px;
+  text-align: left;
+}
+
+/* ---- toolbar: Top / Latest | count | Write Comment ---- */
+.cm-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+}
+.cm-tab {
+  background: none;
+  border: none;
+  padding: 4px 0 6px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -11px;
+}
+.cm-tab:hover { color: var(--ink); }
+.cm-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.cm-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cm-write-btn {
+  background: var(--raised);
+  color: var(--ink);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.cm-write-btn:hover { opacity: 0.85; }
+.cm-write-btn:active { transform: scale(0.97); }
+
+/* ---- composer ---- */
+.cm-composer {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0 6px;
+}
+.cm-composer[hidden] { display: none; }
+.cm-composer-main { flex: 1; min-width: 0; }
+.cm-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.cm-input:focus { border-color: var(--accent); }
+.cm-input::placeholder { color: var(--faint); }
+.cm-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cm-cancel {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 999px;
+}
+.cm-cancel:hover { color: var(--ink); }
+.cm-post {
+  background: var(--ink);
+  color: var(--ground);
+  border: none;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cm-post:hover { opacity: 0.88; }
+
+/* ---- comment rows ---- */
+.cm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+}
+.cm-thread { display: flex; flex-direction: column; }
+.cm-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+}
+.cm-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cm-body { flex: 1; min-width: 0; }
+.cm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.cm-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cm-time {
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+.cm-text {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+.cm-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 7px;
+}
+.cm-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cm-like:hover { color: var(--ink); }
+.cm-like.liked { color: var(--accent); }
+.cm-heart { font-size: 15px; line-height: 1; }
+.cm-like-count:empty { display: none; }
+.cm-reply-input { min-height: 36px; }
+.cm-reply-btn,
+.cm-del {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cm-reply-btn:hover,
+.cm-del:hover { color: var(--ink); }
+
+/* ---- replies: one level, indented with a left border ---- */
+.cm-replies {
+  margin-left: 18px;
+  padding-left: 16px;
+  border-left: 2px solid rgba(128, 128, 128, 0.22);
+}
+.cm-replies .cm-row,
+.cm-row.cm-reply { padding: 10px 0; }
+.cm-replies .cm-avatar { width: 30px; height: 30px; font-size: 13px; }
+.cm-reply-box {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0 2px;
+}
+.cm-reply-box[hidden] { display: none; }
+
+/* ---- empty state ---- */
+.cm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 28px 0 8px;
+}
+.cm-empty-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cm-empty-sub {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.cm-empty-cta { margin-top: 10px; }
+
+/* ---- narrow Now Playing column: keep the toolbar on one line ---- */
+@media (max-width: 900px) {
+  .cm-toolbar { gap: 12px; flex-wrap: wrap; }
+  .cm-count { margin-left: 0; }
+  .cm-write-btn { margin-left: auto; }
+}

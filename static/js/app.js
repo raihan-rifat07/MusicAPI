@@ -278,7 +278,7 @@ function ensureAudioGraph() {
   } catch (e) { console.warn('WebAudio unavailable', e); return false; }
 }
 
-/* LastWave audio bridge (v3.3.0): read-only exposure for lw-audio.js.
+/* LastWave audio bridge (v3.3.0): read-only exposure for mobile-audio.js.
    Crossfade needs the queue; loudness leveling needs the analyser node. */
 window.LWBridge = {
   get state() { return state; },
@@ -1372,7 +1372,7 @@ function renderSearch(v) {
 }
 /* 48px-cover song row for search results: title+artist, album, year, heart,
    duration. The year cell is omitted entirely when the API provides no
-   year (no '—' placeholder) — the grid columns in v322-search.css keep
+   year (no '—' placeholder) — the grid columns in search.css keep
    rows aligned with or without it. */
 function srRowHTML(t) {
   const nt = normTrack(t);
@@ -1818,7 +1818,7 @@ function cfGo(i, instant = false) {
   cfIndex = Math.max(0, Math.min(cards.length - 1, i));
   cards.forEach((el, j) => {
     const off = j - cfIndex;
-    // Cards share one centered absolute origin (see v322-coverflow.css:
+    // Cards share one centered absolute origin (see coverflow.css:
     // left:50% + margin-left:-160px), so translateX fans them out from the
     // middle. Step 170px leaves a readable sliver of each neighbour beside
     // the 320px center cover. The angle is CONSTANT (±45°) for every side
@@ -2283,7 +2283,7 @@ function openNowPlaying() {
   extractPalette(imgUrl(state.playing), (p) => setCoverColor(p.dominant));
   armNpChromeHide();
   startViz();
-  // animated WebGL field behind the content (np-bg.js); stops on close
+  // animated WebGL field behind the content (now-playing-bg.js); stops on close
   if (typeof npBgStart === 'function') npBgStart();
 }
 function closeNowPlaying() {
