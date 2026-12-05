@@ -9,7 +9,13 @@ discography. Preview audio is the 30s ``p.scdn.co/mp3-preview/`` URL
 
 Fallback path: the public embed page (``open.spotify.com/embed/<kind>/<id>``)
 ``__NEXT_DATA__`` JSON, fetched with plain ``requests`` — same data, zero
-extra deps. Used only when the library call raises.
+extra deps. Used only when the library call raises. The embed track entity
+carries ``artists`` as a list (not ``subtitle``) — ``_norm_track`` handles
+both. NOTE (2026-12-05 diagnosis): a 404 on ``/api/songs/sp:2ODvWsOgouMbaA5xf0RkJe``
+was NOT an upstream breakage — that id is the Starboy *album*, and a track
+lookup for an album id correctly reports "entity unavailable"; the raw
+KeyError 'state' from the shell page that followed is now a clear error
+with one retry.
 
 Hard limits (do NOT work around them):
 - No full-track Spotify stream exists (DRM). ``play_url`` stays "" for
@@ -34,7 +40,7 @@ import requests
 
 from music_api import _clean_image_url, _dedupe_songs, _rank_songs, detect_mood
 
-UA = {"User-Agent": "MusicAPI/3.4.0 (Spotify source; spotifyscraper/embed)"}
+UA = {"User-Agent": "MusicAPI/3.5.0 (Spotify source; spotifyscraper/embed)"}
 EMBED = "https://open.spotify.com/embed/{kind}/{sid}"
 _SP_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 
@@ -141,7 +147,16 @@ def _norm_track(t, album_name=""):
     if isinstance(t, dict):  # embed trackList item / embed entity
         sid = str(t.get("uri", "")).rsplit(":", 1)[-1] or str(t.get("id", ""))
         name = t.get("title") or t.get("name") or ""
+        # Embed entities carry artists as a list [{name, uri}, ...]; trackList
+        # items carry a "subtitle" string instead. Prefer the list (it also
+        # yields the artist id); fall back to the subtitle.
         artist = (t.get("subtitle") or "").replace("\u00a0", ", ")
+        arts = t.get("artists") or []
+        if arts:
+            artist = ", ".join(str(a.get("name", "")) for a in arts if isinstance(a, dict) and a.get("name"))
+            first_uri = str(arts[0].get("uri", "")) if isinstance(arts[0], dict) else ""
+            if first_uri:
+                artist_id = f"sp:{first_uri.rsplit(':', 1)[-1]}"
         preview = (t.get("audioPreview") or {}).get("url", "") or ""
         duration_ms = t.get("duration") or 0
         image = _largest_image((t.get("visualIdentity") or {}).get("image") or [])
@@ -194,17 +209,35 @@ def _norm_track(t, album_name=""):
 # --- embed fallback (plain requests, __NEXT_DATA__ only) -------------------
 
 def _embed_data(kind, sid):
-    r = requests.get(EMBED.format(kind=kind, sid=sid), headers=UA, timeout=15)
-    r.raise_for_status()
-    m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
-                  r.text, re.S)
-    if not m:
-        raise ValueError("embed page has no __NEXT_DATA__")
-    data = json.loads(m.group(1))
-    # NOTE: settings.session.accessToken in this blob is deliberately never
-    # read, logged, or stored (anonymous token, quota-limited, 429 on the
-    # official API — see API-SPEC.md §2).
-    return data["props"]["pageProps"]["state"]["data"]
+    """Embed page __NEXT_DATA__ -> state.data.
+
+    Spotify sometimes answers a bare shell page (no __NEXT_DATA__, or a
+    blob whose pageProps has no "state" — that is also what an unavailable
+    entity's page looks like, and it used to surface as a raw KeyError
+    'state'). Retry once after a short pause, then raise a clear error.
+    """
+    last_err = None
+    for attempt in range(2):
+        try:
+            r = requests.get(EMBED.format(kind=kind, sid=sid), headers=UA, timeout=15)
+            r.raise_for_status()
+            m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
+                          r.text, re.S)
+            if not m:
+                raise ValueError("embed page has no __NEXT_DATA__ (shell page?)")
+            data = json.loads(m.group(1))
+            # NOTE: settings.session.accessToken in this blob is deliberately
+            # never read, logged, or stored (anonymous token, quota-limited,
+            # 429 on the official API — see API-SPEC.md §2).
+            state = (data.get("props") or {}).get("pageProps", {}).get("state")
+            if not isinstance(state, dict) or "data" not in state:
+                raise ValueError("embed page has no usable state (shell page or entity unavailable)")
+            return state["data"]
+        except Exception as e:
+            last_err = e
+            print(f"Spotify embed fetch failed ({kind}/{sid}, attempt {attempt + 1}): {e}")
+            time.sleep(1)
+    raise ValueError(f"embed fetch failed for {kind}/{sid}: {last_err}")
 
 
 def _embed_tracks(kind, sid):

@@ -360,10 +360,13 @@
 /* Flat solid cover dominant color bg — no gradient visible */
 #nowPlaying, .now-playing { background: var(--cover-color); }
 #nowPlaying .np-bg, .now-playing .np-bg { background: var(--cover-color); }
-/* Animated np-bg canvas: deliberate deviation, UNDER the flat color at low opacity */
+/* Animated np-bg canvas: HolyArrs-measured wave opacity 0.65 (hero symbol
+   alpha cap, holyarrs.com/hero-effects.js) — was 0.22, a deliberate
+   deviation that kept the field under the flat cover colour. The wave is
+   now clearly visible over the flat colour; revert to 0.22 to restore. */
 #nowPlaying #npBgCanvas, .now-playing #npBgCanvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  opacity: 0.22; pointer-events: none; z-index: 1;
+  opacity: 0.65; pointer-events: none; z-index: 1;
 }
 /* Top-center pill tabs (Now Playing / Queue / Similar — NO Comments tab).
    Real markup: .np-top-tabs#npTopTabs > button.np-tab (sibling of .np-body). */

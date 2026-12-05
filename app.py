@@ -1,17 +1,22 @@
 """MusicAPI — Apple Music-style web player. Flask + direct JioSaavn backend
 + Spotify as a second source (see spotify.py — public embed/scraper data,
-30s previews; full audio only via spotDL/YouTube, labelled).
+30s previews; full audio only via spotDL/YouTube, labelled)
++ Gaana as a third source (see gaana.py — public Gaana pages, decrypted
+HLS audio; no key, no account).
 
 Same Apple Music-style shell (48px title bar, 256px acrylic sidebar,
 floating liquid-glass player dock, full-screen Now Playing with fluid
 mesh + live lyrics), served as a Flask web app.
 
 Music comes from JioSaavn directly (see jiosaavn.py / music_api.py —
-the merged MusicAPI v2.0.0 backend, no third-party API) and from Spotify
-(see spotify.py). Lyrics from LRCLib (plain + synced LRC). No API key,
-no account.
+the merged MusicAPI v2.0.0 backend, no third-party API), from Spotify
+(see spotify.py) and from Gaana (see gaana.py). Lyrics from LiriQo
+first, LRCLib fallback (see lyrics.py). Video mode resolves a YouTube
+video's DIRECT streams with yt-dlp and plays them in our own custom
+player (see video.py) — no YouTube embed, no YouTube Music source.
+No API key, no account.
 """
-from flask import Flask, render_template, jsonify, request, Response
+from flask import Flask, render_template, jsonify, request, Response, redirect
 import os
 import requests
 import re
@@ -19,6 +24,7 @@ import re
 import music_api
 import jiosaavn
 import spotify as spotify_api
+import gaana as gaana_api
 
 # Cross-source song ranking (used only for source=both): exact (base-)title
 # match first, then playCount — but a fully-playable track (JioSaavn 320k)
@@ -58,6 +64,20 @@ def _is_spotify_id(sid):
     return str(sid or "").startswith("sp:")
 
 
+def _is_gaana_id(sid):
+    return str(sid or "").startswith("ga:")
+
+
+def _safe_search(fn, query, limit=None):
+    """One source's search, never raising — a failing source must not
+    fail the merged request (each source is best-effort in both-mode)."""
+    try:
+        return fn(query) if limit is None else fn(query, limit=limit)
+    except Exception as e:
+        print(f"Search source failed ({fn.__module__}.{fn.__name__}): {e}")
+        return None
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -65,8 +85,9 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.4.0",
-                    "spotify": spotify_api.available()})
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.5.0",
+                    "spotify": spotify_api.available(),
+                    "gaana": gaana_api.available()})
 
 
 @app.route("/api/discover")
@@ -92,25 +113,32 @@ def search_all():
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "both"):
-        return jsonify({"error": "source must be jiosaavn, spotify or both"}), 400
+    if source not in ("jiosaavn", "spotify", "gaana", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana or both"}), 400
     try:
         if source == "spotify":
             return jsonify(spotify_api.search_all(query))
+        if source == "gaana":
+            return jsonify(gaana_api.search_all(query))
         js = music_api.search_all(query)
         if source == "jiosaavn":
             return jsonify(js)
-        # both: merge per-section, each side best-effort (one side failing
-        # must not fail the request). Spotify songs first — its ranking
-        # already puts the exact-title match on top.
-        sp = spotify_api.search_all(query)
+        # both: merge all three sources, each best-effort (one side
+        # failing must not fail the request). The three upstream calls
+        # run in parallel — Gaana page fetches are the slowest.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_sp = ex.submit(_safe_search, spotify_api.search_all, query)
+            f_ga = ex.submit(_safe_search, gaana_api.search_all, query)
+            sp = f_sp.result() or {}
+            ga = f_ga.result() or {}
         merged = {
-            "songs": _merge_songs((sp.get("songs") or []) + (js.get("songs") or []), query),
-            "albums": (sp.get("albums") or []) + (js.get("albums") or []),
-            "playlists": (sp.get("playlists") or []) + (js.get("playlists") or []),
-            "artists": (sp.get("artists") or []) + (js.get("artists") or []),
-            "topQuery": (sp.get("topQuery") or []) + (js.get("topQuery") or []),
-            "sectionsOrder": js.get("sectionsOrder") or sp.get("sectionsOrder") or [],
+            "songs": _merge_songs((sp.get("songs") or []) + (ga.get("songs") or []) + (js.get("songs") or []), query),
+            "albums": (sp.get("albums") or []) + (ga.get("albums") or []) + (js.get("albums") or []),
+            "playlists": (sp.get("playlists") or []) + (ga.get("playlists") or []) + (js.get("playlists") or []),
+            "artists": (sp.get("artists") or []) + (ga.get("artists") or []) + (js.get("artists") or []),
+            "topQuery": (sp.get("topQuery") or []) + (ga.get("topQuery") or []) + (js.get("topQuery") or []),
+            "sectionsOrder": js.get("sectionsOrder") or sp.get("sectionsOrder") or ga.get("sectionsOrder") or [],
         }
         return jsonify(merged)
     except Exception as e:
@@ -123,16 +151,24 @@ def search_songs():
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "both"):
-        return jsonify({"error": "source must be jiosaavn, spotify or both"}), 400
+    if source not in ("jiosaavn", "spotify", "gaana", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana or both"}), 400
     try:
         limit = min(int(request.args.get("limit", 10)), 20)
         if source == "spotify":
             return jsonify(spotify_api.search_tracks(query, limit=limit))
+        if source == "gaana":
+            return jsonify(gaana_api.search_tracks(query, limit=limit))
         js = music_api.search_tracks(query, limit=limit)
         if source == "jiosaavn":
             return jsonify(js)
-        return jsonify(_merge_songs((spotify_api.search_tracks(query, limit=limit) or []) + (js or []), query))
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_sp = ex.submit(_safe_search, spotify_api.search_tracks, query, limit)
+            f_ga = ex.submit(_safe_search, gaana_api.search_tracks, query, limit)
+            sp = f_sp.result() or []
+            ga = f_ga.result() or []
+        return jsonify(_merge_songs((sp or []) + (ga or []) + (js or []), query))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -154,9 +190,11 @@ def suggest():
     try:
         if source == "spotify":
             return jsonify(spotify_api.suggest_items(query, limit=7))
+        if source == "gaana":
+            return jsonify(gaana_api.suggest_items(query, limit=7))
         items = music_api.suggest_items(query, limit=7)
         if source == "both":
-            items = (spotify_api.suggest_items(query, limit=4) or []) + (items or [])
+            items = (spotify_api.suggest_items(query, limit=3) or []) + (gaana_api.suggest_items(query, limit=2) or []) + (items or [])
         return jsonify(items[:7])
     except Exception:
         return jsonify([])
@@ -167,6 +205,11 @@ def song_details(song_id):
     try:
         if _is_spotify_id(song_id):
             data = spotify_api.get_track_details(song_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Song not found"}), 404
+        if _is_gaana_id(song_id):
+            data = gaana_api.get_track_details(song_id)
             if data:
                 return jsonify(data)
             return jsonify({"error": "Song not found"}), 404
@@ -183,6 +226,8 @@ def album_tracks(album_id):
     try:
         if _is_spotify_id(album_id):
             return jsonify(spotify_api.get_album_tracks(album_id))
+        if _is_gaana_id(album_id):
+            return jsonify(gaana_api.get_album_tracks(album_id))
         return jsonify(music_api.get_album_tracks(album_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -193,6 +238,8 @@ def playlist_tracks(playlist_id):
     try:
         if _is_spotify_id(playlist_id):
             return jsonify(spotify_api.get_playlist_tracks(playlist_id))
+        if _is_gaana_id(playlist_id):
+            return jsonify(gaana_api.get_playlist_tracks(playlist_id))
         return jsonify(music_api.get_playlist_tracks(playlist_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -203,6 +250,11 @@ def artist_details(artist_id):
     try:
         if _is_spotify_id(artist_id):
             data = spotify_api.get_artist_details(artist_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Artist not found"}), 404
+        if _is_gaana_id(artist_id):
+            data = gaana_api.get_artist_details(artist_id)
             if data:
                 return jsonify(data)
             return jsonify({"error": "Artist not found"}), 404
@@ -219,9 +271,124 @@ def recommendations(track_id):
     try:
         if _is_spotify_id(track_id):
             return jsonify(spotify_api.get_recommendations(track_id))
+        if _is_gaana_id(track_id):
+            return jsonify(gaana_api.get_recommendations(track_id))
         return jsonify(music_api.get_recommendations(track_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# --- Gaana-only routes -------------------------------------------------------
+
+@app.route("/api/gaana/search")
+def gaana_search():
+    query = request.args.get("query", "")
+    if not query:
+        return jsonify({"error": "Query parameter is required"}), 400
+    try:
+        return jsonify(gaana_api.search_all(query))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/track/<track_id>")
+def gaana_track(track_id):
+    try:
+        data = gaana_api.get_track_details(track_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Track not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/albums/<album_id>")
+def gaana_album(album_id):
+    try:
+        return jsonify(gaana_api.get_album_tracks(album_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/playlists/<playlist_id>")
+def gaana_playlist(playlist_id):
+    try:
+        return jsonify(gaana_api.get_playlist_tracks(playlist_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/artists/<artist_id>")
+def gaana_artist(artist_id):
+    try:
+        data = gaana_api.get_artist_details(artist_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Artist not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/recommendations/<track_id>")
+def gaana_recommendations(track_id):
+    try:
+        return jsonify(gaana_api.get_recommendations(track_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/gaana/stream/<track_id>")
+def gaana_stream(track_id):
+    """Upstream-style stream info: HLS link when decryptable, else available=false.
+
+    Never fabricates a URL — link is None when Gaana withholds the stream."""
+    try:
+        data = gaana_api.get_stream_info(track_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Track not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# --- Custom video player routes -------------------------------------------
+# Video playback only — NOT a YouTube Music source. yt-dlp resolves a
+# YouTube video's direct video-only + audio-only stream URLs (see
+# video.py); the custom player plays them in sync. No embed, no
+# YouTube Music search/metadata in the source switcher.
+
+@app.route("/api/video/resolve")
+def video_resolve():
+    title = request.args.get("title", "")
+    artist = request.args.get("artist", "")
+    if not title:
+        return jsonify({"error": "title parameter is required"}), 400
+    import video as video_api
+    data = video_api.resolve_video(title, artist)
+    if not data:
+        return jsonify({"error": "No playable video found"}), 404
+    return jsonify(data)
+
+
+@app.route("/api/video/stream")
+def video_stream():
+    """Fresh 302 redirect to a direct stream URL for a known video id.
+
+    ?id=<youtube id>&kind=video|audio&quality=<height, video only>.
+    Used on Retry — the signed URLs expire, so the redirect always
+    resolves fresh instead of reusing a stale URL."""
+    vid = request.args.get("id", "")
+    kind = request.args.get("kind", "video")
+    quality = request.args.get("quality", type=int)
+    import video as video_api
+    data = video_api.resolve_video_by_id(vid) if vid else None
+    if not data:
+        return jsonify({"error": "Video not found"}), 404
+    if kind == "audio":
+        return redirect(data["audio"]["url"], code=302)
+    fmt = next((v for v in data["video"]
+                if quality and v["height"] == quality), None)
+    return redirect(fmt["url"] if fmt else data["best_video_url"], code=302)
 
 
 # --- Spotify-only routes -----------------------------------------------------
@@ -312,7 +479,16 @@ def spotify_full_audio(track_id):
 
 @app.route("/api/lyrics")
 def lyrics():
-    """Plain + synced (LRC) lyrics from LRCLib, same as MusicAPI."""
+    """Plain + synced lyrics — LiriQo first, LRCLib fallback.
+
+    LiriQo (lyrics.py) searches 10 providers with word/line/plain timing
+    and returns provider attribution; when it misses or fails, the old
+    LRCLib lookup runs unchanged. Response keeps the old shape
+    {success, synced: [{t, text, words?}], plain} and adds
+    {provider, syncLevel, source: "liriqo" | "lrclib"}.
+    Optional params: duration (seconds), isrc, v (YouTube video id),
+    url (Spotify track URL) — all forwarded to LiriQo when present.
+    """
     artist = request.args.get("artist", "")
     title = request.args.get("title", "")
     if not artist or not title:
@@ -325,7 +501,22 @@ def lyrics():
     clean_title = re.sub(r"\[.*?\]", "", clean_title)
     clean_title = re.sub(r"\(.*?\)", "", clean_title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip() or title
-    headers = {"User-Agent": "MusicAPI/3.4.0"}
+    duration = request.args.get("duration", type=int)
+    isrc = request.args.get("isrc") or None
+    youtube_id = request.args.get("v") or None
+    spotify_url = request.args.get("url") or None
+    try:
+        import lyrics as lyrics_api
+        hit = lyrics_api.get_lyrics(clean_title, clean_artist,
+                                    duration=duration, isrc=isrc,
+                                    youtube_id=youtube_id,
+                                    spotify_url=spotify_url)
+        if hit:
+            return jsonify(hit)
+    except Exception as e:
+        print(f"LiriQo error: {e}")
+    # Fallback: LRCLib, as before.
+    headers = {"User-Agent": "MusicAPI/3.5.0"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},
@@ -342,9 +533,13 @@ def lyrics():
                             t = int(m.group(1)) * 60 + float(m.group(2))
                             lines.append({"t": round(t, 2), "text": m.group(3).strip()})
                     if lines:
-                        return jsonify({"success": True, "synced": lines, "plain": plain})
+                        return jsonify({"success": True, "synced": lines, "plain": plain,
+                                        "provider": "LRCLib", "syncLevel": "line",
+                                        "source": "lrclib"})
                 if plain:
-                    return jsonify({"success": True, "synced": [], "plain": plain})
+                    return jsonify({"success": True, "synced": [], "plain": plain,
+                                    "provider": "LRCLib", "syncLevel": "plain",
+                                    "source": "lrclib"})
     except Exception as e:
         print(f"LRCLib error: {e}")
     return jsonify({"success": False, "error": "Lyrics not found"}), 404
@@ -352,10 +547,12 @@ def lyrics():
 
 @app.route("/api/download/<track_id>")
 def download_track(track_id):
-    # Spotify tracks have no downloadable stream (DRM) — download is
-    # JioSaavn-only; Spotify plays via 30s preview / YouTube full audio.
+    # Spotify tracks have no downloadable stream (DRM) and Gaana tracks
+    # are HLS playlists, not files — download is JioSaavn-only.
     if _is_spotify_id(track_id):
         return jsonify({"error": "Download not available for Spotify tracks"}), 404
+    if _is_gaana_id(track_id):
+        return jsonify({"error": "Download not available for Gaana tracks (HLS stream only)"}), 404
     try:
         track_data = music_api.get_song_details(track_id)
         if not track_data:

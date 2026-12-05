@@ -51,6 +51,10 @@ const IC = {
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  /* ±10s skip + retry — same glyphs as BeegAPI's player (user's own repo). */
+  back10: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none">10</text>',
+  fwd10: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none">10</text>',
+  retry: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
   minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
@@ -180,9 +184,13 @@ const state = {
   playlists: store.get('playlists', []), // {id, name, songs: [track]}
   historyList: store.get('history', []), // {track, at}
   settings: Object.assign({ theme: 'dark', accent: 'lilac', quality: '320kbps', volume: 80, autoplay: true }, store.get('settings', {})),
-  // Music source: 'jiosaavn' | 'spotify' | 'both' (default both — Spotify
+  // Music source: 'jiosaavn' | 'spotify' | 'gaana' | 'both' (default both —
+  // JioSaavn + Spotify + Gaana). Persisted in localStorage as 'source'.
   // fixes searches like Starboy that JioSaavn misses).
   source: store.get('source', 'both'),
+  // Now Playing mode: 'audio' (default) | 'video' (custom video player).
+  // Persisted in localStorage as 'avMode'.
+  avMode: (() => { const m = store.get('avMode', 'audio'); return m === 'video' ? 'video' : 'audio'; })(),
   eq: Object.assign({ on: false, preset: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, store.get('eq', {})),
   viz: (() => { const v = store.get('viz', 'classic'); return ['classic', 'bars', 'particles', 'starfield', 'scope'].includes(v) ? v : 'classic'; })(),
   npOpen: false,
@@ -326,6 +334,314 @@ function pickUrl(track) {
   if (pu && !/open\.spotify\.com|jiosaavn\.com\/song/.test(pu)) return pu;
   return track.preview_url || (urls.length ? urls[urls.length - 1].url : '');
 }
+/* ---------------- HLS playback (Gaana) ----------------
+   Gaana streams are HLS (.m3u8). Safari plays them natively; Chromium /
+   Firefox need hls.js (vendored: /static/js/vendor/hls.min.js, v1.7.4).
+   One shared Hls instance, destroyed when the source changes. Never
+   invents a URL — only attaches what pickUrl returned. */
+let hls = null;
+function loadAudioUrl(url) {
+  if (hls) { try { hls.destroy(); } catch { } hls = null; }
+  const isHls = /\.m3u8(\?|$)/i.test(url || '');
+  if (isHls && window.Hls && window.Hls.isSupported()) {
+    hls = new window.Hls({ maxBufferLength: 30 });
+    hls.loadSource(url);
+    hls.attachMedia(audio);
+    hls.on(window.Hls.Events.ERROR, (_e, data) => {
+      if (data && data.fatal) console.warn('hls fatal', data.type, data.details);
+    });
+  } else if (isHls && audio.canPlayType('application/vnd.apple.mpegurl')) {
+    audio.src = url; // Safari native HLS
+  } else if (isHls) {
+    toast('HLS not supported in this browser — try Safari', 'error');
+    audio.removeAttribute('src');
+    try { audio.load(); } catch { }
+  } else {
+    audio.src = url;
+  }
+}
+
+/* ---------------- Custom video player: Audio / Video toggle ----------------
+   Video mode plays a YouTube video's DIRECT streams in our own <video>
+   (no embed, no YouTube branding). YouTube serves no combined
+   video+audio format for these videos (verified live), so the player
+   plays TWO streams in sync: video-only mp4 in #mvVideo + audio-only
+   m4a in the hidden #mvAudio (see video.py). Controls follow the
+   BeegAPI player pattern (user's own repo): centre play button,
+   hover controls auto-hiding after ~2.6s, bottom progress bar with
+   drag-seek, centred timecode, ±10s skip, volume, fullscreen, error
+   overlay + Retry, and an honest "Switch to audio" fallback. */
+let mvBound = false;
+let mvData = null;      // last /api/video/resolve payload for this track
+let mvTrackId = null;   // track.id the resolve belongs to
+let mvQuality = null;   // chosen height, null = server default (720p)
+let mvRetried = false;  // one fresh-URL retry per load, BeegAPI-style
+let mvCtrlTimer = null;
+let mvWasPlaying = false; // audio was playing when entering video mode
+const mvV = () => $('#mvVideo');
+const mvA = () => $('#mvAudio');
+const mvWrap = () => $('#mvWrap');
+
+function mvFmt(s) {
+  if (!Number.isFinite(s) || s < 0) return '0:00';
+  return fmtTime(Math.floor(s));
+}
+function mvShowControls() {
+  const w = mvWrap(); if (!w) return;
+  w.classList.add('show-ctrl');
+  clearTimeout(mvCtrlTimer);
+  mvCtrlTimer = setTimeout(() => w.classList.remove('show-ctrl'), 2600);
+}
+function mvSyncCentre() {
+  const v = mvV(), c = $('#mvCentre'), w = mvWrap();
+  if (!v || !c) return;
+  c.innerHTML = v.paused ? ic('play', 40) : ic('pause', 40);
+  c.classList.toggle('faint', !v.paused);
+  if (w) w.classList.toggle('is-paused', v.paused);
+  const pp = $('#mvPlayPause');
+  if (pp) { pp.innerHTML = v.paused ? ic('play', 20) : ic('pause', 20); pp.setAttribute('aria-label', v.paused ? 'Play' : 'Pause'); }
+}
+function mvUpdateTime() {
+  const v = mvV(); if (!v) return;
+  const t = $('#mvTime'); if (t) t.textContent = mvFmt(v.currentTime) + ' / ' + mvFmt(v.duration);
+  const f = $('#mvProgressFill'), k = $('#mvProgressKnob');
+  if (v.duration && f && k) {
+    const p = (v.currentTime / v.duration) * 100;
+    f.style.width = p + '%'; k.style.left = p + '%';
+  }
+}
+function mvShowError(msg) {
+  const e = $('#mvError'); if (e) e.hidden = false;
+  const s = $('#mvErrSub'); if (s) s.textContent = msg;
+  const c = $('#mvCentre'); if (c) c.style.display = 'none';
+  const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none';
+  mvSyncCentre();
+}
+function mvHideError() {
+  const e = $('#mvError'); if (e) e.hidden = true;
+  const c = $('#mvCentre'); if (c) c.style.display = '';
+}
+function mvSetTitle() {
+  const t = $('#mvTitle');
+  if (t) t.textContent = mvData ? ('Video · ' + (mvData.title || '')) : '';
+}
+function mvFillQuality() {
+  const sel = $('#mvQuality'); if (!sel || !mvData) return;
+  sel.innerHTML = mvData.video.map((f) => `<option value="${f.height}"${f.height === (mvQuality || mvData.default_quality) ? ' selected' : ''}>${f.height}p</option>`).join('');
+}
+function mvAttach(quality, resumeAt = 0, wasPaused = false) {
+  const v = mvV(), a = mvA();
+  if (!v || !a || !mvData) return;
+  const fmt = (quality ? mvData.video.find((f) => f.height === quality) : null)
+    || mvData.video.find((f) => f.height === mvData.default_quality)
+    || mvData.video[0];
+  mvQuality = fmt.height;
+  mvHideError();
+  const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex';
+  v.muted = true; // video-only stream carries no audio track anyway
+  v.src = fmt.url;
+  a.src = mvData.audio.url;
+  a.volume = parseFloat($('#mvVol')?.value ?? 0.8);
+  a.muted = false;
+  mvRetried = false;
+  const playBoth = () => {
+    const p1 = a.play().catch(() => null);
+    const p2 = v.play().catch(() => null);
+    Promise.all([p1, p2]).then(() => {
+      if (resumeAt > 0.5) { try { v.currentTime = resumeAt; a.currentTime = resumeAt; } catch { } }
+      if (wasPaused) { v.pause(); a.pause(); }
+      mvSyncCentre();
+    });
+  };
+  if (resumeAt > 0.5) {
+    // Seek after metadata loads so the seek lands on the new stream.
+    const onMeta = () => {
+      try { v.currentTime = resumeAt; a.currentTime = resumeAt; } catch { }
+      if (!wasPaused) playBoth(); else { v.pause(); a.pause(); }
+      mvSyncCentre();
+    };
+    v.addEventListener('loadedmetadata', onMeta, { once: true });
+  } else {
+    playBoth();
+  }
+  mvFillQuality();
+  mvSetTitle();
+}
+async function loadVideoForTrack(track) {
+  const v = mvV(); if (!v || !track) return;
+  mvTrackId = track.id;
+  mvData = null;
+  mvHideError();
+  const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex';
+  const titleEl = $('#mvTitle'); if (titleEl) titleEl.textContent = 'Finding video…';
+  try {
+    const artist = artistNames(track)[0] || track.artist || '';
+    const d = await api('/api/video/resolve?title=' + encodeURIComponent(track.name) + '&artist=' + encodeURIComponent(artist));
+    if (mvTrackId !== track.id) return; // superseded by a newer track
+    if (!d || !d.video || !d.audio) throw new Error('no video');
+    mvData = d;
+    mvQuality = null;
+    mvAttach(null);
+  } catch (e) {
+    if (mvTrackId !== track.id) return;
+    if (sp) sp.style.display = 'none';
+    mvShowError('No playable video was found for this song. The audio version still works.');
+  }
+}
+function mvTogglePlay() {
+  const v = mvV(), a = mvA(); if (!v || !a) return;
+  if (v.paused) { a.play().catch(() => { }); v.play().catch(() => { }); }
+  else { v.pause(); a.pause(); }
+  mvSyncCentre(); mvShowControls();
+}
+function mvSeekTo(clientX) {
+  const v = mvV(), a = mvA(), p = $('#mvProgress');
+  if (!v || !p || !v.duration) return;
+  const r = p.getBoundingClientRect();
+  const t = Math.max(0, Math.min(v.duration, ((clientX - r.left) / r.width) * v.duration));
+  try { v.currentTime = t; a.currentTime = t; } catch { }
+  mvUpdateTime();
+}
+function mvSkip(sec) {
+  const v = mvV(), a = mvA(); if (!v) return;
+  const t = Math.max(0, Math.min(v.duration || 0, (v.currentTime || 0) + sec));
+  try { v.currentTime = t; a.currentTime = t; } catch { }
+  mvUpdateTime(); mvShowControls();
+}
+function bindVideoPlayer() {
+  if (mvBound) return; mvBound = true;
+  const v = mvV(), a = mvA(), w = mvWrap();
+  if (!v || !a || !w) return;
+  $('#mvPlayPause').innerHTML = ic('play', 20);
+  $('#mvMute').innerHTML = ic('volume', 20);
+  $('#mvBack10').innerHTML = ic('back10', 20);
+  $('#mvFwd10').innerHTML = ic('fwd10', 20);
+  $('#mvFs').innerHTML = ic('expand', 20);
+  $('#mvVol').value = (state.settings.volume ?? 80) / 100;
+  // Play state + spinner + drift sync (video clock is the master).
+  v.addEventListener('play', () => { state.isPlaying = true; mvSyncCentre(); mvShowControls(); updatePlayButtons(); });
+  v.addEventListener('pause', () => { state.isPlaying = false; mvSyncCentre(); updatePlayButtons(); });
+  v.addEventListener('playing', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none'; });
+  v.addEventListener('canplay', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none'; });
+  v.addEventListener('waiting', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex'; });
+  v.addEventListener('timeupdate', () => {
+    mvUpdateTime();
+    // Keep the separate audio stream glued to the video clock.
+    if (a && !a.paused && Math.abs((v.currentTime || 0) - (a.currentTime || 0)) > 0.35) {
+      try { a.currentTime = v.currentTime; } catch { }
+    }
+  });
+  v.addEventListener('loadedmetadata', mvUpdateTime);
+  v.addEventListener('ended', () => {
+    a.pause();
+    if (state.repeat === 'one') { try { v.currentTime = 0; a.currentTime = 0; } catch { } v.play().catch(() => { }); a.play().catch(() => { }); }
+    else nextTrack(true);
+  });
+  a.addEventListener('waiting', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex'; });
+  // Fatal error: once with a FRESH url via /api/video/stream, then overlay.
+  const onErr = () => {
+    const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none';
+    if (!mvRetried && mvData) {
+      mvRetried = true;
+      const q = mvQuality || mvData.default_quality;
+      v.src = '/api/video/stream?id=' + encodeURIComponent(mvData.video_id) + '&quality=' + q;
+      a.src = '/api/video/stream?id=' + encodeURIComponent(mvData.video_id) + '&kind=audio';
+      v.play().catch(() => { }); a.play().catch(() => { });
+      return;
+    }
+    mvShowError('This video could not be played. Check your connection and try again.');
+  };
+  v.addEventListener('error', onErr);
+  a.addEventListener('error', onErr);
+  // Controls auto-hide + tap behaviour (BeegAPI pattern).
+  w.addEventListener('mousemove', mvShowControls);
+  w.addEventListener('touchstart', mvShowControls, { passive: true });
+  mvShowControls();
+  let lastTapAt = 0, lastTapX = 0;
+  v.addEventListener('click', (e) => {
+    const now = Date.now();
+    const touchUI = window.matchMedia('(hover:none)').matches;
+    if (touchUI && now - lastTapAt < 300) {
+      const r = v.getBoundingClientRect();
+      const x = (e.clientX || 0) - r.left;
+      if (Math.abs(x - lastTapX) < 80) {
+        mvSkip(x < r.width / 2 ? -10 : 10);
+        lastTapAt = 0;
+        return;
+      }
+    }
+    lastTapAt = now;
+    lastTapX = (e.clientX || 0) - v.getBoundingClientRect().left;
+    mvTogglePlay();
+  });
+  const prog = $('#mvProgress');
+  if (prog) prog.addEventListener('pointerdown', (e) => {
+    mvSeekTo(e.clientX);
+    try { prog.setPointerCapture(e.pointerId); } catch { }
+    mvShowControls();
+    const mv = (ev) => mvSeekTo(ev.clientX);
+    const up = () => { prog.removeEventListener('pointermove', mv); prog.removeEventListener('pointerup', up); prog.removeEventListener('pointercancel', up); };
+    prog.addEventListener('pointermove', mv);
+    prog.addEventListener('pointerup', up);
+    prog.addEventListener('pointercancel', up);
+  });
+  $('#mvPlayPause').addEventListener('click', (e) => { e.stopPropagation(); mvTogglePlay(); });
+  $('#mvMute').addEventListener('click', (e) => {
+    e.stopPropagation();
+    a.muted = !a.muted;
+    $('#mvMute').innerHTML = a.muted ? ic('volumeX', 20) : ic('volume', 20);
+    $('#mvVol').value = a.muted ? 0 : (a.volume || 0.8);
+  });
+  $('#mvVol').addEventListener('input', (e) => {
+    a.volume = parseFloat(e.target.value);
+    a.muted = a.volume === 0;
+    $('#mvMute').innerHTML = a.muted ? ic('volumeX', 20) : ic('volume', 20);
+  });
+  $('#mvBack10').addEventListener('click', (e) => { e.stopPropagation(); mvSkip(-10); });
+  $('#mvFwd10').addEventListener('click', (e) => { e.stopPropagation(); mvSkip(10); });
+  $('#mvQuality').addEventListener('change', (e) => {
+    if (!mvData) return;
+    const t = v.currentTime || 0, wasPaused = v.paused;
+    mvAttach(parseInt(e.target.value, 10), t, wasPaused);
+  });
+  $('#mvFs').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (w.requestFullscreen) w.requestFullscreen();
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iOS Safari
+  });
+  $('#mvRetry').addEventListener('click', () => {
+    mvHideError();
+    if (state.playing) loadVideoForTrack(state.playing);
+  });
+  $('#mvToAudio').addEventListener('click', () => setAvMode('audio'));
+}
+function setAvMode(mode) {
+  if (mode !== 'audio' && mode !== 'video') return;
+  if (state.avMode === mode) return;
+  state.avMode = mode;
+  try { store.set('avMode', mode); } catch { }
+  const np = $('#nowPlaying');
+  if (np) np.classList.toggle('av-video', mode === 'video');
+  $$('#avToggle .av-btn').forEach((b) => b.classList.toggle('active', b.dataset.av === mode));
+  const w = mvWrap();
+  if (w) w.hidden = mode !== 'video';
+  if (mode === 'video') {
+    mvWasPlaying = !audio.paused;
+    audio.pause();
+    bindVideoPlayer();
+    mvSyncCentre();
+    if (state.playing) loadVideoForTrack(state.playing);
+    else toast('Play a song first, then switch to Video', 'warning');
+  } else {
+    const v = mvV(), a = mvA();
+    if (v) v.pause();
+    if (a) a.pause();
+    if (state.playing && mvWasPlaying) audio.play().catch(() => { });
+    mvWasPlaying = false;
+  }
+}
+
 async function playTrack(track, contextList = null, index = -1) {
   track = normTrack(track);
   if (!track.play_url && !track.local) {
@@ -347,7 +663,7 @@ async function playTrack(track, contextList = null, index = -1) {
   state.similar = null;
   ensureAudioGraph();
   if (actx && actx.state === 'suspended') actx.resume();
-  audio.src = url;
+  loadAudioUrl(url); // HLS (Gaana) goes through hls.js, everything else direct
   audio.play().catch((e) => {
     // only autoplay blocks get a toast; network failures are reported
     // by the audio 'error' handler instead
@@ -357,6 +673,7 @@ async function playTrack(track, contextList = null, index = -1) {
   recordHistory(track);
   loadLyrics(track);
   updatePlayerUI();
+  if (state.avMode === 'video') loadVideoForTrack(track);
   if (state.npOpen) renderNowPlaying();
   if (state.sidecar) renderSidecar();
 }
@@ -367,6 +684,7 @@ function recordHistory(track) {
   saveHistory();
 }
 function togglePlay() {
+  if (state.avMode === 'video' && state.playing) { mvTogglePlay(); return; }
   if (!state.playing) {
     const first = state.queue.context[0] || state.historyList[0]?.track;
     if (first) playTrack(first, state.queue.context.length ? state.queue.context : null, 0);
@@ -392,7 +710,12 @@ function nextTrack(auto = false) {
   if (q.context.length) { q.index = 0; playTrack(q.context[0]); }
 }
 function prevTrack() {
-  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  const cur = state.avMode === 'video' ? (mvV()?.currentTime || 0) : audio.currentTime;
+  if (cur > 3) {
+    if (state.avMode === 'video') { try { mvV().currentTime = 0; mvA().currentTime = 0; } catch { } }
+    else audio.currentTime = 0;
+    return;
+  }
   const q = state.queue;
   if (q.index > 0) { q.index--; playTrack(q.context[q.index]); }
   else if (q.context.length) { q.index = q.context.length - 1; playTrack(q.context[q.index]); }
@@ -408,7 +731,11 @@ async function loadLyrics(track) {
   state.lyricsLoading = true;
   try {
     const artist = artistNames(track)[0] || track.artist;
-    const d = await api('/api/lyrics?artist=' + encodeURIComponent(artist) + '&title=' + encodeURIComponent(track.name));
+    const p = new URLSearchParams({ artist, title: track.name });
+    if (track.duration > 0) p.set('duration', Math.round(track.duration));
+    // LiriQo also resolves by Spotify URL when the track is a Spotify one.
+    if (track.id && String(track.id).startsWith('sp:')) p.set('url', 'https://open.spotify.com/track/' + String(track.id).slice(3));
+    const d = await api('/api/lyrics?' + p.toString());
     state.lyrics = d.success ? d : null;
   } catch { state.lyrics = null; }
   state.lyricsLoading = false;
@@ -448,7 +775,7 @@ async function fetchFullAudio(trackId) {
         t.play_url = d.play_url;
         t.audio_source = 'youtube';
         state.playing = t;
-        audio.src = d.play_url;
+        loadAudioUrl(d.play_url);
         audio.currentTime = Math.min(pos, 5);
         audio.play().catch(() => { });
       } else {
@@ -554,7 +881,9 @@ function updatePlayerUI() {
     // and a nested link would swallow the center click
     sub.textContent = t.artist + (t.album ? ' • ' + t.album : '')
       + (t.audio_source === 'spotify-preview' ? ' • Preview 30s'
-        : t.audio_source === 'youtube' ? ' • YouTube audio' : '');
+        : t.audio_source === 'youtube' ? ' • YouTube audio'
+        : t.audio_source === 'gaana-hls' ? ' • Gaana HLS'
+        : t.audio_source === 'gaana' ? ' • Gaana' : '');
     const heart = $('#mpHeart');
     heart.innerHTML = ic('heart', 16);
     heart.classList.toggle('liked', state.favorites.has(t.id));
@@ -599,6 +928,10 @@ function syncNpMeta() {
     q.onclick = fetchFullAudio;
   } else if (t.audio_source === 'youtube') {
     q.textContent = 'Full audio • YouTube';
+    q.style.cursor = '';
+    q.onclick = null;
+  } else if (t.audio_source === 'gaana-hls') {
+    q.textContent = 'Gaana HLS • 128kbps';
     q.style.cursor = '';
     q.onclick = null;
   } else { q.style.cursor = ''; q.onclick = null; }
@@ -1033,7 +1366,7 @@ function renderHome(v) {
     html += shelfHTML('Recently Played', recent.map((t) => cardHTML(t, 'song')).join(''));
   }
   // Spotify Top Charts (only when the source includes Spotify).
-  if (state.source !== 'jiosaavn') {
+  if (state.source === 'spotify' || state.source === 'both') {
     loadSpotifyCharts();
     const ch = state.spotifyCharts || [];
     if (ch.length) {
@@ -1358,23 +1691,23 @@ async function updateSuggest(q) {
    the 5 search scopes, with real result counts, wired to setSearchFilter.
    Styled by .scope-tabs in fidelity.css (its border-bottom is the divider
    under the tabs, so renderSearch no longer emits .search-tabs-divider). */
-/* Source switcher (Spotify dual-source): JioSaavn / Spotify / Both.
+/* Source switcher (3 sources): JioSaavn / Spotify / Gaana / Both.
    Reuses the existing .chip style — no new design. Switching re-runs the
    current search (if any) under the new source. */
 function sourceTabsHTML() {
   const src = state.source || 'both';
-  const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', both: 'Both' };
-  return `<div class="mood-chips source-tabs" role="tablist" aria-label="Music source">${['jiosaavn', 'spotify', 'both'].map((s) => `<button class="chip${src === s ? ' active' : ''}" data-source="${s}" onclick="setSource('${s}')">${label[s]}</button>`).join('')}</div>`;
+  const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', gaana: 'Gaana', both: 'Both' };
+  return `<div class="mood-chips source-tabs" role="tablist" aria-label="Music source">${['jiosaavn', 'spotify', 'gaana', 'both'].map((s) => `<button class="chip${src === s ? ' active' : ''}" data-source="${s}" onclick="setSource('${s}')">${label[s]}</button>`).join('')}</div>`;
 }
 function setSource(s) {
-  if (!['jiosaavn', 'spotify', 'both'].includes(s)) return;
+  if (!['jiosaavn', 'spotify', 'gaana', 'both'].includes(s)) return;
   state.source = s;
   try { store.set('source', s); } catch { }
   if (state.search.q) doSearch(state.search.q, true);
   else renderView();
 }
 function sourceLabel() {
-  return state.source === 'spotify' ? 'Spotify' : state.source === 'jiosaavn' ? 'JioSaavn' : 'JioSaavn + Spotify';
+  return state.source === 'spotify' ? 'Spotify' : state.source === 'jiosaavn' ? 'JioSaavn' : state.source === 'gaana' ? 'Gaana' : 'JioSaavn + Spotify + Gaana';
 }
 function scopeTabsHTML() {
   const r = state.search.results;
@@ -2338,6 +2671,15 @@ function updateQueueUI() {
   if (state.sidecar === 'queue') renderSidecar();
   if (state.npOpen && state.npTab === 'queue') renderNpPanel();
 }
+/* Lyrics source attribution (LiriQo first, LRCLib fallback) — shown
+   above the lines in both the sidecar and the Now Playing lyrics tab. */
+function lyricsSrcHTML() {
+  const d = state.lyrics;
+  if (!d || !d.provider) return '';
+  const via = d.source === 'liriqo' ? 'LiriQo' : d.source === 'lrclib' ? 'LRCLib' : '';
+  const lvl = d.syncLevel ? ' · ' + esc(d.syncLevel) + '-synced' : '';
+  return `<div class="lyrics-src">Lyrics · ${esc(d.provider)}${lvl}${via ? ' · via ' + via : ''}</div>`;
+}
 function renderSidecar() {
   const sc = $('#sidecar');
   // drives the desktop shrink: .page / .miniplayer / .page-fade give the
@@ -2353,10 +2695,10 @@ function renderSidecar() {
       body.innerHTML = `<div class="loading">${ic('quote', 20)}<span>Loading lyrics…</span></div>`;
     } else if (state.lyrics && state.lyrics.synced && state.lyrics.synced.length) {
       const lines = withDots(state.lyrics.synced);
-      body.innerHTML = `<div class="sc-lyrics">${lines.map((l) => `<div class="lyric-line${l.dot ? ' lyr-dot' : ''}" data-t="${l.t}">${esc(l.text)}</div>`).join('')}</div>`;
+      body.innerHTML = lyricsSrcHTML() + `<div class="sc-lyrics">${lines.map((l) => `<div class="lyric-line${l.dot ? ' lyr-dot' : ''}" data-t="${l.t}">${esc(l.text)}</div>`).join('')}</div>`;
       lastLyricIdx = -1; syncLyrics();
     } else if (state.lyrics && state.lyrics.plain) {
-      body.innerHTML = `<div class="sc-lyrics">${String(state.lyrics.plain).split('\n').filter((x) => x.trim()).map((l) => `<div class="lyric-line">${esc(l)}</div>`).join('')}</div>`;
+      body.innerHTML = lyricsSrcHTML() + `<div class="sc-lyrics">${String(state.lyrics.plain).split('\n').filter((x) => x.trim()).map((l) => `<div class="lyric-line">${esc(l)}</div>`).join('')}</div>`;
     } else {
       body.innerHTML = emptyHTML('quote', 'No lyrics', state.playing ? 'No synced lyrics found for this song.' : 'Play a song to see its lyrics.');
     }
@@ -2386,6 +2728,9 @@ function openNowPlaying() {
   $('#npChrome').style.opacity = '';
   syncNpMeta();
   renderNpPanel();
+  // Video mode persisted across reloads: (re)load the video for the
+  // current track when NP opens and nothing is loaded for it yet.
+  if (state.avMode === 'video' && mvTrackId !== state.playing.id) loadVideoForTrack(state.playing);
   // Start at the top: the first lyric lines (and the header above them)
   // must be visible on open, not the mid-song active line.
   resetNpLyricsScroll();
@@ -2395,9 +2740,13 @@ function openNowPlaying() {
   startViz();
   // animated WebGL field behind the content (now-playing-bg.js); stops on close
   if (typeof npBgStart === 'function') npBgStart();
+  // HolyArrs pixel-dither layer (np-dither.js): symbols light up under the
+  // cursor over the wave; stops on close
+  if (typeof npDitherStart === 'function') npDitherStart();
 }
 function closeNowPlaying() {
   state.npOpen = false;
+  if (state.avMode === 'video') setAvMode('audio'); // video lives in NP; closing returns to audio
   const np = $('#nowPlaying');
   np.classList.remove('open');
   document.body.classList.remove('np-open');
@@ -2405,6 +2754,7 @@ function closeNowPlaying() {
   clearTimeout(npChromeTimer);
   cancelAnimationFrame(vizRaf);
   if (typeof npBgStop === 'function') npBgStop();
+  if (typeof npDitherStop === 'function') npDitherStop();
 }
 function renderNowPlaying() {
   if (!state.npOpen) return;
@@ -2455,7 +2805,7 @@ function renderNpLyrics() {
   }
   if (state.lyrics && state.lyrics.synced && state.lyrics.synced.length) {
     const lines = withDots(state.lyrics.synced);
-    panel.innerHTML = `<div class="np-lyrics">${lines.map((l) => `<div class="lyric-line${l.dot ? ' lyr-dot' : ''}" data-t="${l.t}">${esc(l.text)}</div>`).join('')}</div>`;
+    panel.innerHTML = lyricsSrcHTML() + `<div class="np-lyrics">${lines.map((l) => `<div class="lyric-line${l.dot ? ' lyr-dot' : ''}" data-t="${l.t}">${esc(l.text)}</div>`).join('')}</div>`;
     // Fresh render (open / track change / lyrics just loaded): stamp it so
     // the syncLyrics() below doesn't jump to the mid-song active line, and
     // make sure the container starts at the very top.
@@ -2464,7 +2814,7 @@ function renderNpLyrics() {
     lastLyricIdx = -1;
     syncLyrics();
   } else if (state.lyrics && state.lyrics.plain) {
-    panel.innerHTML = `<div class="np-lyrics">${String(state.lyrics.plain).split('\n').filter((x) => x.trim()).map((l) => `<div class="lyric-line">${esc(l)}</div>`).join('')}</div>`;
+    panel.innerHTML = lyricsSrcHTML() + `<div class="np-lyrics">${String(state.lyrics.plain).split('\n').filter((x) => x.trim()).map((l) => `<div class="lyric-line">${esc(l)}</div>`).join('')}</div>`;
   } else {
     panel.innerHTML = emptyHTML('quote', 'No lyrics', state.playing ? 'No synced lyrics found for this song.' : 'Play a song to see its lyrics.');
   }
@@ -2974,6 +3324,12 @@ function wireChrome() {
   $('#mpShuffle').innerHTML = ic('shuffle', 16);
   $('#mpRepeat').innerHTML = ic('repeat', 16);
   $('#mpPrev').innerHTML = ic('prev', 16);
+  // Audio / Video toggle (Now Playing) + video player wiring.
+  $$('#avToggle .av-btn').forEach((b) => b.addEventListener('click', () => setAvMode(b.dataset.av)));
+  $$('#avToggle .av-btn').forEach((b) => b.classList.toggle('active', b.dataset.av === state.avMode));
+  if (state.avMode === 'video') $('#nowPlaying').classList.add('av-video');
+  $('#mvWrap').hidden = state.avMode !== 'video';
+  bindVideoPlayer();
   $('#mpPlay').innerHTML = ic('play', 15);
   $('#mpNext').innerHTML = ic('next', 16);
   $('#mpMute').innerHTML = ic('volume', 16);

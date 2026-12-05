@@ -77,6 +77,39 @@ class SpotifyApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json()["name"], "Starboy")
 
+    def test_spotify_track_route_two_more(self):
+        for sid, name in (("2LBqCSwhJGcFQeTHMVGwy3", "Die For You"),
+                          ("4EDijkJdHBZZ0GwJ12iTAj", "Stargirl Interlude")):
+            r = self.c.get(f"/api/songs/sp:{sid}")
+            self.assertEqual(r.status_code, 200, sid)
+            d = r.get_json()
+            self.assertEqual(d["name"], name)
+            self.assertIn("The Weeknd", d["artist"])
+            self.assertTrue(d.get("preview_url", "").startswith("https://p.scdn.co/mp3-preview/"))
+
+    def test_album_id_as_track_is_404(self):
+        # 2026-12-05 diagnosis: 2ODvWsOgouMbaA5xf0RkJe is the Starboy ALBUM
+        # id — a track lookup for it correctly reports "entity unavailable"
+        # (and the embed shell page must not leak a raw KeyError 'state').
+        r = self.c.get("/api/songs/sp:2ODvWsOgouMbaA5xf0RkJe")
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.get_json().get("error"), "Song not found")
+
+    def test_embed_fallback_norm_track_artists_list(self):
+        # Embed track entities carry artists as a list, not "subtitle" —
+        # the fallback must still return full artist info (offline dict).
+        import spotify as sp
+        t = sp._norm_track({
+            "uri": "spotify:track:7MXVkk9YMctZqd1Srtv4MB", "title": "Starboy",
+            "artists": [{"name": "The Weeknd", "uri": "spotify:artist:1Xyo4u8uXC1ZmMpatF05PJ"},
+                        {"name": "Daft Punk", "uri": "spotify:artist:4tZwfgrHOc3mvqYlEYSvVi"}],
+            "audioPreview": {"url": "https://p.scdn.co/mp3-preview/x"},
+            "duration": 230453, "releaseDate": {"isoString": "2016-11-25T00:00:00Z"},
+            "visualIdentity": {"image": [{"url": "https://i.scdn.co/image/x", "maxWidth": 640}]}})
+        self.assertEqual(t["artist"], "The Weeknd, Daft Punk")
+        self.assertEqual(t["artistId"], "sp:1Xyo4u8uXC1ZmMpatF05PJ")
+        self.assertEqual(t["preview_url"], "https://p.scdn.co/mp3-preview/x")
+
     def test_spotify_download_rejected(self):
         r = self.c.get("/api/download/sp:7MXVkk9YMctZqd1Srtv4MB")
         self.assertEqual(r.status_code, 404)

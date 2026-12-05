@@ -143,6 +143,7 @@
 <div class="now-playing" id="nowPlaying" aria-label="Now Playing">
   <div class="np-bg" id="npBg"></div>
   <canvas id="npBgCanvas" aria-hidden="true"></canvas>
+  <canvas id="npDither" aria-hidden="true"></canvas>
   <canvas class="np-viz" id="npViz" style="display:none"></canvas>
   <div class="np-chrome" id="npChrome">
     <div class="np-viz-picker" id="vizPicker"></div>
@@ -156,6 +157,12 @@
     <button class="np-tab" data-nptab="comments">Comments</button>
     <button class="np-tab" data-nptab="queue">Queue</button>
     <button class="np-tab" data-nptab="similar">Similar</button>
+    <!-- Audio / Video toggle lives here (not in .np-chrome) so it stays
+         reachable on mobile, where the chrome is hidden when NP is open. -->
+    <div class="av-toggle" id="avToggle" role="tablist" aria-label="Audio or video">
+      <button class="av-btn active" data-av="audio" type="button">Audio</button>
+      <button class="av-btn" data-av="video" type="button">Video</button>
+    </div>
   </div>
   <div class="np-body">
     <div class="np-left-col">
@@ -168,6 +175,35 @@
       <div class="np-panel" id="npPanel"></div>
     </div>
     <div class="np-right-col">
+      <!-- Custom video player (BeegAPI-style controls, own <video> — no
+           YouTube embed). Shown in Video mode; Audio mode shows #npArt. -->
+      <div class="mv-wrap" id="mvWrap" hidden>
+        <video id="mvVideo" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+        <audio id="mvAudio" preload="auto"></audio>
+        <div class="mv-spinner" id="mvSpinner"><div class="spinner"></div></div>
+        <div class="mv-centre" id="mvCentre"></div>
+        <div class="mv-error" id="mvError" hidden>
+          <div class="mv-err-title">Video unavailable</div>
+          <div class="mv-err-sub" id="mvErrSub">This video could not be played.</div>
+          <div class="mv-err-actions">
+            <button class="mv-err-btn" type="button" id="mvRetry">Retry</button>
+            <button class="mv-err-btn ghost" type="button" id="mvToAudio">Switch to audio</button>
+          </div>
+        </div>
+        <div class="mv-title" id="mvTitle"></div>
+        <div class="mv-time" id="mvTime">0:00 / 0:00</div>
+        <div class="mv-progress" id="mvProgress"><div class="mv-progress-fill" id="mvProgressFill"></div><div class="mv-progress-knob" id="mvProgressKnob"></div></div>
+        <div class="mv-ctrl tl">
+          <button class="mv-pctrl" type="button" id="mvPlayPause" aria-label="Pause"></button>
+          <span class="mv-vol-wrap"><button class="mv-pctrl" type="button" id="mvMute" aria-label="Volume"></button><input class="mv-vol-slider" id="mvVol" type="range" min="0" max="1" step="0.05" value="0.8" aria-label="Volume level"></span>
+          <select class="mv-quality" id="mvQuality" aria-label="Video quality"></select>
+        </div>
+        <div class="mv-ctrl tr">
+          <button class="mv-pctrl" type="button" id="mvBack10" aria-label="Back 10 seconds"></button>
+          <button class="mv-pctrl" type="button" id="mvFwd10" aria-label="Forward 10 seconds"></button>
+          <button class="mv-pctrl" type="button" id="mvFs" aria-label="Fullscreen"></button>
+        </div>
+      </div>
       <div class="np-art np-cover" id="npArt" data-bg-lens><div class="sheen" id="npSheen"></div></div>
       <div class="np-meta">
         <div style="min-width:0">
@@ -223,8 +259,10 @@
 <input type="file" id="localFileInput" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav,.aac" multiple hidden>
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
 <script src="/static/js/toast.js"></script>
+<script src="/static/js/vendor/hls.min.js"></script>
 <script src="/static/js/gooey-search-tabs.js"></script>
 <script src="/static/js/now-playing-bg.js"></script>
+<script src="/static/js/np-dither.js"></script>
 <script src="/static/js/app.js"></script>
 <script src="/static/js/comments.js"></script>
 <script src="/static/js/mobile-theme.js"></script>

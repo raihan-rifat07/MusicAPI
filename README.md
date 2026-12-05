@@ -392,11 +392,20 @@ MusicAPI is designed to run without requiring user-provided API credentials.
 | Service | Purpose |
 |---|---|
 | JioSaavn | Music metadata and audio streams |
-| LRCLib | Plain and synchronized lyrics |
+| Spotify | Music metadata, 30s previews (full audio via YouTube matching) |
+| Gaana | Music metadata and HLS audio streams (port of shnwazdev/GaanaAPI, MIT, original by Sumanjay) |
+| LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) — https://github.com/AlFarrizi-Studio/LiriQo |
+| LRCLib | Plain and synchronized lyrics (fallback when LiriQo misses) |
+| HolyArrs | Now Playing pixel-dither animation (pointer-lit film/music/play symbols + click rings) — values measured from the live hero effect at holyarrs.com/hero-effects.js and HolyArrs/app/frontend/src/lib/accounts/pixel-trail.ts; fresh implementation in `static/js/np-dither.js`, no code copied (HolyArrs is AGPL-3.0; MusicAPI is MIT) |
 
 ### Environment Variables
 
 No environment variables are required by the documented default configuration.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LIRIQO_CLIENT_ID` | `musicapi-render-1` | Stable client id sent as the `X-Client-ID` header on every LiriQo lyrics request (LiriQo ToS §4, mandatory from 7 Jan 2027). Set it to your own fixed id if you self-host and want a distinct identity — keep it stable, never rotate it per request. Every request also sends `User-Agent: MusicAPI/<version>`. |
+| `SPOTIFY_FULL_AUDIO` | `1` | `0` disables the spotDL full-audio resolver for Spotify previews. |
 
 For production deployment, configure the host and port according to the hosting provider.
 
@@ -420,7 +429,9 @@ All endpoints are exposed through the Flask backend. Responses are JSON. Errors 
 | GET | `/api/playlists/<id>` | Playlist details + tracks |
 | GET | `/api/artists/<id>` | Artist details, bio, top tracks, albums |
 | GET | `/api/recommendations/<id>` | Similar tracks for a seed track (Infinite Radio) |
-| GET | `/api/lyrics?artist=&title=` | Plain + synchronized (LRC) lyrics |
+| GET | `/api/lyrics?artist=&title=` | Plain + synchronized lyrics — LiriQo first (provider + word timing), LRCLib fallback |
+| GET | `/api/video/resolve?title=&artist=` | Custom video player: YouTube video's direct video-only + audio-only stream URLs (yt-dlp, no embed) |
+| GET | `/api/video/stream?id=&kind=&quality=` | Fresh 302 redirect to a direct stream URL for a known video id |
 | GET | `/api/download/<id>?quality=` | MP3 download response for a track |
 
 ### Examples

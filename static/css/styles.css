@@ -416,6 +416,8 @@ html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"]
 .sc-art { width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; margin-bottom: 14px; box-shadow: var(--shadow-card); background: var(--raised); }
 .sc-art img { width: 100%; height: 100%; object-fit: cover; }
 .sc-lyrics { font-size: 17px; font-weight: 700; line-height: 1.5; }
+/* Lyrics source attribution (Liriqo / LRCLib) — small muted line above the lines. */
+.lyrics-src { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; margin: 2px 0 14px; }
 .sc-lyrics .lyr-line, .sc-lyrics .lyric-line {
   padding: 7px 0; color: rgba(247, 247, 248, 0.28); cursor: pointer;
   transition: color 250ms, filter 250ms, transform 250ms; letter-spacing: -0.01em;
@@ -577,6 +579,51 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-bottom-row button svg { width: 18px; height: 18px; display: block; }
 .np-bottom-row input[type=range] { width: 130px; accent-color: #fff; height: 4px; cursor: pointer; }
 .np-right-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+/* ---------- Custom video player (BeegAPI-style controls) ---------- */
+/* Own <video> + hidden <audio> (YouTube serves no combined stream, so
+   video-only mp4 + audio-only m4a play in sync). No YouTube embed. */
+.av-toggle { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.av-toggle .av-btn { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.65); white-space: nowrap; }
+.av-toggle .av-btn.active { background: rgba(255, 255, 255, 0.92); color: #000; }
+/* Toggle sits in the NP tabs row (reachable on mobile too). On mobile the
+   row scrolls horizontally, so the toggle sticks to its right edge. */
+#npTopTabs .av-toggle { margin-left: 4px; flex: none; align-self: center; position: sticky; right: 0; }
+.mv-wrap { position: relative; width: 100%; max-width: 900px; margin: auto; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65); }
+.mv-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.mv-wrap audio { display: none; }
+.mv-spinner { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
+.mv-spinner .spinner { width: 56px; height: 56px; border-width: 3px; }
+.mv-centre { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 72px; height: 72px; border-radius: 50%; background: rgba(0, 0, 0, 0.24); -webkit-backdrop-filter: saturate(1.8) blur(12px); backdrop-filter: saturate(1.8) blur(12px); color: #fff; pointer-events: none; z-index: 4; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s ease; }
+.mv-centre svg { width: 40px; height: 40px; }
+.mv-centre.faint { opacity: 0.45; }
+.mv-wrap:not(.show-ctrl) .mv-centre.faint { opacity: 0; }
+.mv-ctrl { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 5; opacity: 0; transition: opacity 0.2s ease; }
+.mv-wrap.show-ctrl .mv-ctrl, .mv-wrap:focus-within .mv-ctrl { opacity: 1; }
+.mv-ctrl.tl { top: 12px; left: 12px; }
+.mv-ctrl.tr { top: 12px; right: 12px; }
+.mv-pctrl { width: 40px; height: 40px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(0, 0, 0, 0.24); -webkit-backdrop-filter: saturate(1.8) blur(12px); backdrop-filter: saturate(1.8) blur(12px); }
+.mv-pctrl svg { width: 20px; height: 20px; display: block; }
+.mv-pctrl:hover { background: rgba(0, 0, 0, 0.45); }
+.mv-vol-wrap { display: flex; align-items: center; gap: 4px; }
+.mv-vol-slider { width: 80px; accent-color: #fff; height: 4px; cursor: pointer; }
+.mv-quality { background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 6px 8px; cursor: pointer; }
+.mv-quality option { color: #000; }
+.mv-time { position: absolute; left: 50%; bottom: 50px; transform: translateX(-50%); color: #fff; font-size: 18px; font-weight: 500; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); z-index: 5; pointer-events: none; white-space: nowrap; transition: opacity 0.2s ease; }
+.mv-wrap:not(.show-ctrl):not(.is-paused) .mv-time { opacity: 0; }
+.mv-title { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255, 255, 255, 0.8); font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); z-index: 5; pointer-events: none; transition: opacity 0.2s ease; }
+.mv-wrap:not(.show-ctrl) .mv-title { opacity: 0; }
+.mv-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.25); z-index: 6; cursor: pointer; touch-action: none; }
+.mv-progress-fill { height: 100%; background: #fff; width: 0%; }
+.mv-progress-knob { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.mv-error { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: saturate(1.8) blur(12px); backdrop-filter: saturate(1.8) blur(12px); z-index: 7; text-align: center; padding: 16px; }
+.mv-err-title { color: #fff; font-size: 17px; font-weight: 700; }
+.mv-err-sub { color: rgba(255, 255, 255, 0.75); font-size: 13px; max-width: 420px; }
+.mv-err-actions { display: flex; gap: 10px; margin-top: 6px; }
+.mv-err-btn { padding: 9px 18px; border-radius: 999px; background: #fff; color: #000; font-size: 14px; font-weight: 700; }
+.mv-err-btn.ghost { background: rgba(255, 255, 255, 0.16); color: #fff; }
+/* Video mode: cover art + audio transport hide; video takes the column. */
+#nowPlaying.av-video #npArt, #nowPlaying.av-video .np-meta { display: none; }
+#nowPlaying.av-video #npBottomBar { display: none; }
 .np-tabs, #npTabs {
   display: flex; gap: 4px; padding: 3px; border-radius: 999px; align-self: flex-start;
   background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1056,6 +1103,16 @@ tr:hover .tt-more { opacity: 1; }
   .np-body { flex-direction: column; gap: 20px; padding: 70px 20px 30px; overflow-y: auto; align-items: center; }
   .np-left-col { width: 100%; max-width: 380px; }
   .np-right-col { width: 100%; }
+  /* Video mode on mobile: video column first, lyrics hidden, big timecode.
+     (Specificity beats mobile.css's #nowPlaying.open .np-right-col.) */
+  #nowPlaying.open.av-video .np-right-col { order: -1; }
+  #nowPlaying.open.av-video .np-left-col { display: none; }
+  #nowPlaying.av-video .np-body { padding-top: 64px; justify-content: flex-start; }
+  .mv-centre { width: 60px; height: 60px; }
+  .mv-centre svg { width: 32px; height: 32px; }
+  .mv-time { font-size: 22px; bottom: 44px; }
+  .mv-progress-knob { width: 24px; height: 24px; }
+  .mv-vol-slider { width: 56px; }
   .np-lyrics { padding: 0 8px 10vh; }
   .np-panel { overflow: visible; }
   .sidecar { width: min(var(--sc-w), 92vw); }
@@ -1223,8 +1280,13 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
 }
 
 /* --- 3. Now Playing animated background canvas ---
-   Above the .np-bg cover-color gradient (z-index 0), below lyrics/content (z-index 2+). */
-#npBgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.85; pointer-events: none; }
+   Above the .np-bg cover-color gradient (z-index 0), below lyrics/content (z-index 2+).
+   Wave opacity 0.65: HolyArrs hero symbol alpha cap, measured from
+   holyarrs.com/hero-effects.js (was 0.85). */
+#npBgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.65; pointer-events: none; }
+/* HolyArrs pixel-dither layer (np-dither.js): same z-index as the wave,
+   later in the DOM so it paints above it; content stays above both. */
+#npDither { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 
 /* --- 4. Mobile (<=900px): iOS floating header + AnimatedBottomBar nav --- */
 #mobileHeader, #mobileNav { display: none; }
