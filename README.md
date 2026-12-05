@@ -13,7 +13,7 @@
 <p align="center">
   A YesPlayMusic-style web player with a LastWave-style mobile shell — discover, stream, organize, and experience music through a beautifully crafted interface.
   <br>
-  Flask backend, JioSaavn music, LRCLib lyrics, vanilla JavaScript — no account, no API key.
+  Flask backend, JioSaavn + Spotify + Gaana music, LiriQo synced lyrics, custom video player, vanilla JavaScript — no account, no API key.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.3.0-8B7CFF?style=for-the-badge" alt="Version 3.3.0" />
+  <img src="https://img.shields.io/badge/Version-3.5.0-8B7CFF?style=for-the-badge" alt="Version 3.5.0" />
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-2.x-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="Vanilla JavaScript" />
@@ -82,7 +82,7 @@ On mobile (≤900px) the rail is replaced by an iOS-style floating glass header 
 
 It combines a feature-rich music player, a comprehensive discovery interface, synchronized lyrics, dynamic visualizations, and a locally managed music library into a single web application.
 
-The application uses a Flask-powered backend to communicate with JioSaavn and retrieve music metadata, artwork, streaming information, and recommendations. Lyrics are retrieved through LRCLib.
+The application uses a Flask-powered backend to talk to three music sources — JioSaavn, Spotify, and Gaana — and retrieve music metadata, artwork, streaming information, and recommendations. Search can run against one source or all three at once (`?source=jiosaavn|spotify|gaana|both`). Lyrics come from LiriQo first, with LRCLib as fallback. A custom video player (no YouTube embed) plays YouTube videos by title+artist lookup with its own controls.
 
 Rather than focusing only on basic playback, MusicAPI aims to deliver a complete listening environment with a desktop-inspired interface and browser-native audio capabilities.
 
@@ -144,7 +144,7 @@ Live demo: no verified live URL right now — the expected `musicapi.onrender.co
 
 | Feature | Details |
 |---|---|
-| Streaming | JioSaavn AAC streams, selectable quality, up to 320kbps |
+| Streaming | JioSaavn AAC streams up to 320kbps (selectable quality), Spotify 30s previews (optional full audio via YouTube matching), Gaana HLS streams at 128kbps |
 | Controls | Play/pause, prev/next, seek, volume, mute, shuffle, repeat all, repeat one |
 | Segmented player bar | Floating segments (Now Playing, progress with lyric line on hover, shuffle, transport, repeat, volume, queue) |
 | Three-tier queue | Yours → Context → Autoplay / Infinite Radio, so sessions continue past manual picks |
@@ -174,7 +174,7 @@ Live demo: no verified live URL right now — the expected `musicapi.onrender.co
 |---|---|
 | Library sections | Recently Added (compact rows grouped by month), Artists (circular bubbles), Albums (record shelf — covers like spines, slight alternating tilt), Songs, Favorites, Local Media, Radio, Playlists, History |
 | Album browsing | 3D Cover Flow with perspective, rotation, prev/next, grid view |
-| Playlists | Create, delete, import (JioSaavn playlist links and IDs), add tracks, drag to reorder (v3.3.0) |
+| Playlists | Create, delete, import (playlist links and IDs), add tracks, drag to reorder (v3.3.0) |
 | Favorites | Metadata stored alongside IDs and re-indexed at startup, so favorites survive cold reloads (fixed v3.2.4) |
 | 2026 Replay | Listening statistics and Replay-oriented summaries |
 | Quick Picks (v3.3.0) | Picks from local listening history; listening-stats section (plays, time listened, top tracks & artists) |
@@ -202,7 +202,14 @@ flowchart TD
     Routes --> JioSaavn["jiosaavn.py\nJioSaavn client"]
     JioSaavn --> DES["DES-ECB decryption\n(key 38346591)\ndownload-link + image-link builders"]
     JioSaavn --> Upstream["JioSaavn\n(metadata + AAC streams)"]
-    Routes --> LRCLib["LRCLib\nlyrics search"]
+    Routes --> Spotify["spotify.py\nSpotify client\n(spotifyscraper + embed fallback)"]
+    Spotify --> SpotifyUp["Spotify\n(metadata + 30s previews)"]
+    Routes --> Gaana["gaana.py\nGaana client\n(preloaded-state + AES decrypt)"]
+    Gaana --> GaanaUp["Gaana\n(metadata + HLS streams)"]
+    Routes --> Lyrics["lyrics.py\nLiriQo first,\nLRCLib fallback"]
+    Routes --> Video["video.py\nyt-dlp direct streams\n(no embed)"]
+    Video --> YT["YouTube\n(direct video+audio streams)"]
+    Routes --> LRCLib["LRCLib\nlyrics search (fallback)"]
     Flask --> Static["Static UI\ntemplates/index.html +\nstatic/js + static/css"]
     Static --> LocalStore["Browser localStorage\nfavorites / playlists / history /\ncomments / preferences"]
     Static --> IndexedDB["IndexedDB\n(v3.3.0 offline track cache)"]
@@ -236,6 +243,13 @@ flowchart TD
 
 `jiosaavn.py` talks to JioSaavn's internal web API (`web6dot0` context) with plain HTTP requests — no API key, no login. Encrypted media URLs are decrypted in-process with a hand-rolled DES-ECB implementation (key `38346591`) in `create_download_links`, and image URLs are rebuilt at multiple resolutions by `create_image_links`. `music_api.py` parses the raw payloads into the app's song/album/playlist/artist shapes, detects mood from track and album names for recommendations, and falls back to the seed artist when a track has no mood keywords.
 
+### How the Spotify, Gaana, lyrics and video backends work
+
+- **Spotify** (`spotify.py`, no API key, no login): search/metadata via `spotifyscraper`, with the public Spotify embed page (`__NEXT_DATA__`) as fallback. Tracks play as 30s previews (`p.scdn.co/mp3-preview/`); there is no full-track Spotify stream (DRM), so optional full audio is YouTube-matched via spotDL and labelled as such (`SPOTIFY_FULL_AUDIO=0` disables it).
+- **Gaana** (`gaana.py`, no API key, no login): a port of shnwazdev/GaanaAPI (MIT, original by Sumanjay). Gaana pages are read from the `<script id="preloaded-state">` element and stream links are AES-decrypted to HLS (`.m3u8`, 128kbps, signed, ~4h expiry), played with vendored hls.js. Gaana's `preview_url` is a generic clip shared by every track, so it is never exposed as a per-track preview.
+- **Lyrics** (`lyrics.py`): LiriQo first — its hosted API (`api.liriqo-alfarrizi.my.id/v1`) across 10 providers, with word/line/plain timing — then LRCLib as fallback when LiriQo misses or fails. Every LiriQo request sends `User-Agent: MusicAPI/<version>` and a stable `X-Client-ID` (`LIRIQO_CLIENT_ID`, default `musicapi-render-1`).
+- **Video** (`video.py`): the custom player is video playback only — not a YouTube Music source. yt-dlp resolves a YouTube video by title+artist and returns direct stream URLs; YouTube serves no combined video+audio format for these videos, so the player syncs a video-only mp4 with an audio-only m4a (itag 140) in its own `<video>` element with Beeg-style custom controls. No YouTube embed, no YouTube branding.
+
 ---
 
 ## Technology Stack
@@ -247,8 +261,12 @@ flowchart TD
 | JavaScript (vanilla) | Frontend application logic |
 | HTML5 | Application structure |
 | CSS3 | Styling and visual effects |
-| JioSaavn | Music metadata and streaming source |
-| LRCLib | Lyrics retrieval |
+| JioSaavn | Music metadata and streaming source (AAC up to 320kbps) |
+| Spotify | Music metadata and 30s previews; optional full audio via YouTube matching |
+| Gaana | Music metadata and HLS audio streams (128kbps) |
+| LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) |
+| LRCLib | Lyrics retrieval (fallback when LiriQo misses) |
+| yt-dlp | Direct video/audio stream URLs for the custom video player |
 | Web Audio API | Audio processing and visualization |
 | Canvas / WebGL | Visual effects and rendering |
 | localStorage / IndexedDB | Browser-side persistence |
@@ -263,6 +281,10 @@ flowchart TD
 MusicAPI/
 ├── app.py               # Flask app: routes + lyrics + download handlers
 ├── jiosaavn.py          # JioSaavn client (DES-ECB link decryption, payload builders)
+├── spotify.py           # Spotify client (spotifyscraper + embed fallback, 30s previews)
+├── gaana.py             # Gaana client (preloaded-state + AES-decrypted HLS streams)
+├── lyrics.py            # LiriQo lyrics first, LRCLib fallback
+├── video.py             # yt-dlp direct video/audio streams for the custom video player
 ├── music_api.py         # Search, discover, recommendations, payload parsing
 ├── stats_logger.py      # Request stats logging
 ├── requirements.txt
@@ -419,7 +441,7 @@ All endpoints are exposed through the Flask backend. Responses are JSON. Errors 
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/health` | Application health check — `{"ok": true, "app": "MusicAPI", "version": "3.3.0"}` |
+| GET | `/api/health` | Application health check — `{"ok": true, "app": "MusicAPI", "version": "3.5.0"}` |
 | GET | `/api/discover` | Discovery content: trending, new releases, albums, playlists, top artists |
 | GET | `/api/search?query=` | Unified search — songs, albums, artists, playlists, top results |
 | GET | `/api/search/songs?query=&limit=` | Song search |
@@ -491,7 +513,7 @@ curl "http://127.0.0.1:5000/api/health"
 ```
 
 ```json
-{ "ok": true, "app": "MusicAPI", "version": "3.3.0" }
+{ "ok": true, "app": "MusicAPI", "version": "3.5.0" }
 ```
 
 ### Status Codes
@@ -501,7 +523,7 @@ curl "http://127.0.0.1:5000/api/health"
 | `200` | Success |
 | `400` | Missing required parameters (e.g. `/api/lyrics` without `artist`/`title`) |
 | `404` | Lyrics not found, or unknown resource |
-| `500` | Upstream (JioSaavn / LRCLib) or backend failure |
+| `500` | Upstream (JioSaavn / Spotify / Gaana / LiriQo / LRCLib) or backend failure |
 
 ---
 
@@ -614,6 +636,17 @@ Recommendations depend on the availability of seed-track information and matchin
 
 ## Version History
 
+### v3.5.0 — Gaana, LiriQo Lyrics, Custom Video Player & HolyArrs Dither
+
+- Third music source: **Gaana** (`gaana.py`, port of shnwazdev/GaanaAPI, MIT) — search, song/album/playlist/artist, and real AES-decrypted HLS streams at 128kbps. The source switcher is now JioSaavn / Spotify / Gaana / Both, and "Both" merges all three sources.
+- **Spotify** (`spotify.py`): search/metadata via spotifyscraper with the public embed page as fallback; tracks play as 30s previews, with optional full audio via YouTube matching. Fixed the embed fallback (artists-list parsing, shell-page detection + one retry) — an earlier "track detail 404" turned out to be a wrong probe (an album id used as a track id).
+- **Lyrics** (`lyrics.py`): LiriQo is now the first lyrics source (10 providers, word/line/plain timing, provider attribution), with LRCLib as fallback. Every LiriQo request sends `User-Agent: MusicAPI/<version>` and a stable `X-Client-ID` (`LIRIQO_CLIENT_ID`, default `musicapi-render-1`).
+- **Custom video player** (`video.py`): Audio/Video toggle in Now Playing; the player uses yt-dlp direct stream URLs in its own `<video>` element with Beeg-style custom controls — no YouTube embed, no YouTube branding. YouTube serves no combined video+audio format here, so a video-only mp4 and an audio-only m4a are played in sync.
+- **HolyArrs header animation** (`static/js/np-dither.js`): a pixel-dither layer in Now Playing, built fresh from values measured from the live HolyArrs hero effect (pointer-lit film/music/play symbols + click rings); the existing wave background stays underneath, its opacity raised from 0.22 to 0.65.
+- Floating sidebar: verified it was already floating (12px gap, 20px radius) — no change needed.
+- No YouTube Music source was added: there is no ytmusicapi integration, no `/api/ytmusic/*` route, and no YouTube Music switcher option.
+- Tests: 49/49 OK (live).
+
 ### v3.3.0 — LastWave-Style Mobile UI & Audio Features
 
 - Mobile UI rebuilt in the style of LastWave-Native (fresh code, no upstream code copied — LastWave is a GPL-3.0 Kotlin app, this stays MIT): obsidian dark surfaces, opt-in Liquid Glass dock / header / mini-player, cover-derived dynamic accent, 6 preset palettes (Crimson, Violet, Ocean, Sage, Amber, Rose) + Mono + Custom, AMOLED pure-black mode, and the LastWave Signature lime/teal theme. The desktop UI is unchanged.
@@ -622,7 +655,7 @@ Recommendations depend on the availability of seed-track information and matchin
 - Lyrics: share the current lines as a quote card (canvas PNG or Web Share) and download a real .lrc sidecar (the button stays hidden when lyrics are unsynced — no fake timestamps).
 - Library: Quick Picks from local listening history, drag to reorder playlist tracks, and a listening-stats section (plays, time listened, top tracks & artists).
 - Offline: cache tracks in IndexedDB and play them offline, with an offline banner and per-playlist caching (500 MB cap, oldest-first eviction). No service worker yet, so the app shell itself is not available offline.
-- Honest limits: streams stay at 320kbps AAC — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence. Those need native hardware or another service's account.
+- Honest limits: JioSaavn streams stay at 320kbps AAC and Gaana at 128kbps HLS — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence. Those need native hardware or another service's account.
 
 ### v3.2.4 — Favorites Survive Cold Reload
 
@@ -711,9 +744,9 @@ The browser edition focuses on web-native functionality. The following desktop-o
 - Twelve additional desktop lyric visualizers.
 - 2026 Replay Stories modal.
 - Song comments: Now Playing has a Comments tab backed by localStorage — comments you write are stored only in this browser; a song with no comments shows an empty state, never fake comments.
-- Spotify/YouTube URL playback: MusicAPI plays JioSaavn tracks and local files only; pasting a Spotify or YouTube link is not supported.
+- Spotify/YouTube URL playback: Spotify tracks play as 30s previews (optional full audio via YouTube matching); the custom video player plays YouTube videos by title+artist lookup. There is no YouTube Music source — pasting a YouTube Music link is not supported. JioSaavn and Gaana tracks and local files play as before.
 - Voice-chat features: this is a file/streaming player, not a voice-chat bot — pause/resume/seek-in-voice-chat and voice-chat admin controls do not apply.
-- Streams stay at 320kbps AAC — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence.
+- Streams stay at 320kbps AAC for JioSaavn and 128kbps HLS for Gaana — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence.
 
 ---
 
@@ -733,7 +766,7 @@ Clearing browser site data may remove locally stored playlists, favorites, histo
 
 ## Disclaimer
 
-MusicAPI is an independent, unofficial music-player project. It is not affiliated with or endorsed by Apple or JioSaavn.
+MusicAPI is an independent, unofficial music-player project. It is not affiliated with or endorsed by Apple, JioSaavn, Spotify, or Gaana.
 
 Music metadata, audio streams, lyrics, recommendations, and download availability depend on external services and may change without notice.
 
