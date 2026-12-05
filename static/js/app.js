@@ -180,6 +180,9 @@ const state = {
   playlists: store.get('playlists', []), // {id, name, songs: [track]}
   historyList: store.get('history', []), // {track, at}
   settings: Object.assign({ theme: 'dark', accent: 'lilac', quality: '320kbps', volume: 80, autoplay: true }, store.get('settings', {})),
+  // Music source: 'jiosaavn' | 'spotify' | 'both' (default both — Spotify
+  // fixes searches like Starboy that JioSaavn misses).
+  source: store.get('source', 'both'),
   eq: Object.assign({ on: false, preset: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, store.get('eq', {})),
   viz: (() => { const v = store.get('viz', 'classic'); return ['classic', 'bars', 'particles', 'starfield', 'scope'].includes(v) ? v : 'classic'; })(),
   npOpen: false,
@@ -236,7 +239,14 @@ function normTrack(t) {
     duration: t.duration || 0,
     year: t.year || '',
     releaseDate: t.releaseDate || '',
-    play_url: t.play_url || t.url || '',
+    play_url: t.play_url || '',
+    // NOTE: do NOT fall back to t.url here — for both sources t.url is a
+    // web-page URL (open.spotify.com/track/… / jiosaavn.com/song/…), not
+    // audio. Falling back to it made the <audio> element load an HTML
+    // page and stall. Spotify tracks play via preview_url (pickUrl).
+    preview_url: t.preview_url || '',
+    source: t.source || '',
+    audio_source: t.audio_source || '',
     downloadUrls: t.downloadUrls || [],
     local: !!t.local,
     localUrl: t.localUrl || '',
@@ -308,7 +318,13 @@ function pickUrl(track) {
   const urls = (track.downloadUrls || []).slice().sort((a, b) => parseInt(a.quality) - parseInt(b.quality));
   const hit = urls.find((u) => String(u.quality).includes(String(parseInt(q))));
   if (hit) return hit.url;
-  return track.play_url || (urls.length ? urls[urls.length - 1].url : '');
+  // Spotify tracks have no full stream (DRM): play_url is "" and the
+  // 30s preview_url is the playable URL. Full (YouTube) audio, when
+  // resolved, lands in play_url — so it still wins here. A web-page URL
+  // (open.spotify.com/track/… etc.) is never audio — skip it.
+  const pu = track.play_url || '';
+  if (pu && !/open\.spotify\.com|jiosaavn\.com\/song/.test(pu)) return pu;
+  return track.preview_url || (urls.length ? urls[urls.length - 1].url : '');
 }
 async function playTrack(track, contextList = null, index = -1) {
   track = normTrack(track);
@@ -411,6 +427,45 @@ async function loadSimilar(track) {
   if (state.npOpen && state.npTab === 'similar') renderNpPanel();
 }
 
+/* ---------------- Spotify full audio (YouTube via spotDL) ----------------
+   Spotify tracks play the 30s preview by default. This resolves the full
+   track (YouTube-matched audio — NOT Spotify audio) on demand and swaps
+   the player source, keeping the current position. Failure just keeps
+   the preview playing; nothing fake is ever substituted. */
+let fullAudioLoading = false;
+async function fetchFullAudio(trackId) {
+  const id = trackId || state.playing?.id;
+  if (!id || !String(id).startsWith('sp:') || fullAudioLoading) return;
+  fullAudioLoading = true;
+  toast('Resolving full audio via YouTube…', 'info');
+  try {
+    const d = await api('/api/spotify/full-audio/' + encodeURIComponent(id));
+    if (d && d.play_url) {
+      if (state.playing && state.playing.id === id) {
+        // Swap the live player source, keeping position.
+        const pos = audio.currentTime || 0;
+        const t = normTrack(state.playing);
+        t.play_url = d.play_url;
+        t.audio_source = 'youtube';
+        state.playing = t;
+        audio.src = d.play_url;
+        audio.currentTime = Math.min(pos, 5);
+        audio.play().catch(() => { });
+      } else {
+        // Not playing yet — resolve first, then play the full track.
+        let t = trackById(id);
+        if (!t) { try { t = normTrack(await api('/api/songs/' + encodeURIComponent(id))); } catch { t = null; } }
+        if (t) { t = normTrack(t); t.play_url = d.play_url; t.audio_source = 'youtube'; playTrack(t); }
+      }
+      toast('Full audio (YouTube)', 'success');
+    } else {
+      toast('Full audio unavailable — playing 30s preview', 'warning');
+    }
+  } catch { toast('Full audio unavailable — playing 30s preview', 'warning'); }
+  fullAudioLoading = false;
+  updatePlayerUI();
+}
+
 /* audio events */
 audio.addEventListener('play', () => { state.isPlaying = true; updatePlayButtons(); });
 audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayButtons(); });
@@ -497,7 +552,9 @@ function updatePlayerUI() {
     const sub = $('#mpSub');
     // plain text, not a link: the whole #mpNow segment opens Now Playing,
     // and a nested link would swallow the center click
-    sub.textContent = t.artist + (t.album ? ' • ' + t.album : '');
+    sub.textContent = t.artist + (t.album ? ' • ' + t.album : '')
+      + (t.audio_source === 'spotify-preview' ? ' • Preview 30s'
+        : t.audio_source === 'youtube' ? ' • YouTube audio' : '');
     const heart = $('#mpHeart');
     heart.innerHTML = ic('heart', 16);
     heart.classList.toggle('liked', state.favorites.has(t.id));
@@ -535,6 +592,16 @@ function syncNpMeta() {
   sub.appendChild(a);
   sub.appendChild(document.createTextNode(t.album ? ' • ' + t.album : ''));
   const q = $('#npQuality'); q.style.display = ''; q.textContent = qualityLabel();
+  // Spotify preview tracks: the quality pill becomes the full-audio action.
+  if (t.audio_source === 'spotify-preview') {
+    q.textContent = 'Preview • 30s — tap for full audio';
+    q.style.cursor = 'pointer';
+    q.onclick = fetchFullAudio;
+  } else if (t.audio_source === 'youtube') {
+    q.textContent = 'Full audio • YouTube';
+    q.style.cursor = '';
+    q.onclick = null;
+  } else { q.style.cursor = ''; q.onclick = null; }
   const heart = $('#npHeart');
   heart.innerHTML = ic('heart', 18);
   heart.classList.toggle('liked', state.favorites.has(t.id));
@@ -888,13 +955,26 @@ async function loadHome() {
   if (state.home || state.homeLoading) return;
   state.homeLoading = true;
   try {
-    const d = await api('/api/discover');
+    const d = await api('/api/discover?source=' + encodeURIComponent(state.source || 'both'));
     state.home = d;
     state.discoverCache = d;
     indexTracks([...(d.trending_songs || []), ...(d.new_releases || [])]);
     if (state.route.type === 'home' || (state.route.type === 'library' && state.libraryTab === 'Albums')) renderView();
   } catch (e) { console.warn('discover failed', e); }
   state.homeLoading = false;
+}
+/* Spotify Top Charts rail (verified charts only) — fetched once, then the
+   Home shelf renders from state.spotifyCharts. */
+async function loadSpotifyCharts() {
+  if (state.spotifyCharts || state.spotifyChartsLoading) return;
+  state.spotifyChartsLoading = true;
+  try {
+    const d = await api('/api/spotify/charts');
+    state.spotifyCharts = Array.isArray(d) ? d : [];
+    state.spotifyCharts.forEach((c) => cachePlMeta(c));
+    if (state.route.type === 'home') renderView();
+  } catch (e) { console.warn('spotify charts failed', e); }
+  state.spotifyChartsLoading = false;
 }
 function greeting() {
   const h = new Date().getHours();
@@ -951,6 +1031,15 @@ function renderHome(v) {
   if (recent.length) {
     indexTracks(recent);
     html += shelfHTML('Recently Played', recent.map((t) => cardHTML(t, 'song')).join(''));
+  }
+  // Spotify Top Charts (only when the source includes Spotify).
+  if (state.source !== 'jiosaavn') {
+    loadSpotifyCharts();
+    const ch = state.spotifyCharts || [];
+    if (ch.length) {
+      ch.forEach((c) => cachePlMeta(c));
+      html += shelfHTML('Spotify Top Charts', ch.map((t) => cardHTML(t, 'playlist')).join(''));
+    }
   }
   if (d) {
     const seenHome = new Set();
@@ -1187,7 +1276,7 @@ async function doSearch(q, keepFilter = false) {
   if (state.route.type === 'search') renderView();
   try {
     // Abortable fetch (api() has no signal param) — same JSON decoding.
-    const r = await fetch('/api/search?query=' + encodeURIComponent(q), { signal: searchAbort.signal });
+    const r = await fetch('/api/search?query=' + encodeURIComponent(q) + '&source=' + encodeURIComponent(state.source || 'both'), { signal: searchAbort.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const res = decodeDeep(await r.json());
     if (sid !== msmSearchId) return;
@@ -1232,7 +1321,7 @@ async function updateSuggest(q) {
   if (q.length < 2) { hideSuggest(); return; }
   suggestTimer = setTimeout(async () => {
     try {
-      const d = await api('/api/suggest?query=' + encodeURIComponent(q));
+      const d = await api('/api/suggest?query=' + encodeURIComponent(q) + '&source=' + encodeURIComponent(state.source || 'both'));
       // Stale guard: the user may have typed on — only render for the
       // query that is still in the input.
       const gi = $('#gooeySearch .gooey-search-tabs-input');
@@ -1269,6 +1358,24 @@ async function updateSuggest(q) {
    the 5 search scopes, with real result counts, wired to setSearchFilter.
    Styled by .scope-tabs in fidelity.css (its border-bottom is the divider
    under the tabs, so renderSearch no longer emits .search-tabs-divider). */
+/* Source switcher (Spotify dual-source): JioSaavn / Spotify / Both.
+   Reuses the existing .chip style — no new design. Switching re-runs the
+   current search (if any) under the new source. */
+function sourceTabsHTML() {
+  const src = state.source || 'both';
+  const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', both: 'Both' };
+  return `<div class="mood-chips source-tabs" role="tablist" aria-label="Music source">${['jiosaavn', 'spotify', 'both'].map((s) => `<button class="chip${src === s ? ' active' : ''}" data-source="${s}" onclick="setSource('${s}')">${label[s]}</button>`).join('')}</div>`;
+}
+function setSource(s) {
+  if (!['jiosaavn', 'spotify', 'both'].includes(s)) return;
+  state.source = s;
+  try { store.set('source', s); } catch { }
+  if (state.search.q) doSearch(state.search.q, true);
+  else renderView();
+}
+function sourceLabel() {
+  return state.source === 'spotify' ? 'Spotify' : state.source === 'jiosaavn' ? 'JioSaavn' : 'JioSaavn + Spotify';
+}
 function scopeTabsHTML() {
   const r = state.search.results;
   const n = (a) => (a || []).length;
@@ -1298,11 +1405,12 @@ function renderSearch(v) {
     <div class="suggest-pop" id="suggestPop"></div>
     <div class="gooey-search-host" id="gooeySearch"></div>
   </div>
+  ${sourceTabsHTML()}
   ${scopeTabsHTML()}`;
   // v3.3.1: non-blocking progress — a slim note above the results with a
   // Cancel button (no overlay; the page stays usable while searching).
   if (s.loading) {
-    html += `<div class="search-progress" role="status"><span class="sp-dot" aria-hidden="true"></span><span>Searching JioSaavn for “${esc(s.q)}”…</span><button class="sp-cancel" type="button" onclick="msmCancelSearch()">Cancel</button></div>`;
+    html += `<div class="search-progress" role="status"><span class="sp-dot" aria-hidden="true"></span><span>Searching ${esc(sourceLabel())} for “${esc(s.q)}”…</span><button class="sp-cancel" type="button" onclick="msmCancelSearch()">Cancel</button></div>`;
   }
   const res = s.results;
   if (!res) {
@@ -1311,7 +1419,7 @@ function renderSearch(v) {
     if (s.loading) {
       html += `<div class="sr-skel-list" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(() => `<div class="sr-row sr-skel"><span class="sk-cover"></span><span class="sk-meta"><span class="sk-line"></span><span class="sk-line short"></span></span><span class="sk-album"></span><span class="sk-dur"></span></div>`).join('')}</div>`;
     } else {
-      html += emptyHTML('search', 'Search MusicAPI', 'Type a song, album or artist above — results come live from JioSaavn.');
+      html += emptyHTML('search', 'Search MusicAPI', 'Type a song, album or artist above — results come live from JioSaavn and Spotify.');
     }
   } else {
     const songs = res.songs || [];
@@ -1967,6 +2075,7 @@ async function renderArtist(v, id) {
     const d = await api('/api/artists/' + encodeURIComponent(id));
     const topSongs = (d.top_songs || d.topSongs || []).map(normTrack);
     const topAlbums = (d.top_albums || d.topAlbums || []).map(normTrack);
+    const related = (d.related_artists || []).map((a) => ({ id: a.id, name: a.name, artist: 'Artist', image: a.image }));
     indexTracks(topSongs); indexTracks(topAlbums);
     artistTopSongs = topSongs;
     state.queue.context = topSongs;
@@ -2014,6 +2123,7 @@ async function renderArtist(v, id) {
         <div class="artist-tabs"><button class="artist-tab active">Albums <span class="count">${topAlbums.length}</span></button></div>
         <div class="card-grid">${topAlbums.map((t) => cardHTML(t, 'album')).join('')}</div>
       </section>` : ''}
+      ${related.length ? shelfHTML('Related Artists', related.map((t) => cardHTML(t, 'artist')).join('')) : ''}
     </div>`;
     renderArtistTopTracks();
     if (latest) {
@@ -2487,6 +2597,7 @@ function ctxTrack(e, id) {
     ${t && t.artist ? `<button onclick="openArtistByName('${esc(t.artist.replace(/'/g, "\\'"))}');closeCtx()">${ic('users', 14)} Go to artist</button>` : ''}
     ${t && t.albumId ? `<button onclick="openRelease('${esc(t.albumId)}');closeCtx()">${ic('disc', 14)} Go to album</button>` : ''}
     <button onclick="downloadTrack('${esc(id)}');closeCtx()">${ic('download', 14)} Download</button>
+    ${String(id).startsWith('sp:') ? `<button onclick="fetchFullAudio('${esc(id)}');closeCtx()">${ic('music', 14)} Full audio (YouTube)</button>` : ''}
     <button onclick="copyTrackLink('${esc(id)}');closeCtx()">${ic('copy', 14)} Copy link</button>
   </div>`;
   const menu = root.firstElementChild;
@@ -2540,6 +2651,9 @@ function copyTrackLink(id) {
 
 /* ---------------- download ---------------- */
 function downloadTrack(id) {
+  // Spotify tracks have no downloadable stream (DRM) — server 404s too;
+  // stop here so the browser never saves the error JSON as an .mp3.
+  if (String(id).startsWith('sp:')) { toast('Download is not available for Spotify tracks', 'warning'); return; }
   const t = trackById(id) || state.playing;
   if (!t) return;
   if (t.local) {

@@ -2,3 +2,4 @@ Flask>=2.2.0
 Werkzeug>=2.2.0
 requests==2.31.0
 gunicorn>=21.2.0
+spotifyscraper>=3.9.2  # Spotify source (public web data, no key); httpx only

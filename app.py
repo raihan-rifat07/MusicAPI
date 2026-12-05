@@ -1,19 +1,50 @@
-"""MusicAPI — Apple Music-style web player. Flask + direct JioSaavn backend.
+"""MusicAPI — Apple Music-style web player. Flask + direct JioSaavn backend
++ Spotify as a second source (see spotify.py — public embed/scraper data,
+30s previews; full audio only via spotDL/YouTube, labelled).
 
 Same Apple Music-style shell (48px title bar, 256px acrylic sidebar,
 floating liquid-glass player dock, full-screen Now Playing with fluid
 mesh + live lyrics), served as a Flask web app.
 
 Music comes from JioSaavn directly (see jiosaavn.py / music_api.py —
-the merged MusicAPI v2.0.0 backend, no third-party API). Lyrics from
-LRCLib (plain + synced LRC). No API key, no account.
+the merged MusicAPI v2.0.0 backend, no third-party API) and from Spotify
+(see spotify.py). Lyrics from LRCLib (plain + synced LRC). No API key,
+no account.
 """
 from flask import Flask, render_template, jsonify, request, Response
+import os
 import requests
 import re
 
 import music_api
 import jiosaavn
+import spotify as spotify_api
+
+# Cross-source song ranking (used only for source=both): exact (base-)title
+# match first, then playCount — but a fully-playable track (JioSaavn 320k)
+# counts 10x its playCount bucket, so a famous original only outranks it
+# when it is an order of magnitude more played. This keeps the old
+# JioSaavn-first behaviour for "tum hi ho" / "tu mil jaaye" (exact match +
+# full audio) while letting the real "Starboy" (4.9B Spotify plays vs 57k
+# for the best JioSaavn cover) win. See tests/test_spotify.py.
+from music_api import _base_title, _norm_text, _pc_bucket
+
+
+def _merge_songs(songs, query):
+    q = _norm_text(query)
+
+    def key(t):
+        name = _norm_text(t.get("name"))
+        base = _base_title(t.get("name"))
+        tier = 0 if base == q else (1 if base.startswith(q) else 2)
+        pc = int(t.get("playCount") or 0)
+        weight = 10 if t.get("play_url") else 1
+        # Same tie-break as music_api._rank_songs: inside a playCount
+        # bucket, the bare exact title ("Tum Hi Ho") beats the
+        # parenthetical variant ("Tum Hi Ho (From ...)").
+        return (tier, -_pc_bucket(pc) * weight, 0 if name == q else 1, -pc)
+
+    return sorted(songs or [], key=key)
 
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -23,6 +54,10 @@ from stats_logger import init_stats_logging
 init_stats_logging(app, "music")
 
 
+def _is_spotify_id(sid):
+    return str(sid or "").startswith("sp:")
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -30,14 +65,23 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.3.1"})
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.4.0",
+                    "spotify": spotify_api.available()})
 
 
 @app.route("/api/discover")
 def discover():
     try:
         language = request.args.get("language", "")
-        return jsonify(music_api.get_discover_data(language))
+        data = music_api.get_discover_data(language)
+        # Spotify Top Charts rail (verified charts only) — additive, and
+        # only when the source includes Spotify. JioSaavn data untouched.
+        if request.args.get("source", "both") in ("spotify", "both"):
+            try:
+                data["spotify_charts"] = spotify_api.get_charts()
+            except Exception:
+                data["spotify_charts"] = []
+        return jsonify(data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -47,8 +91,28 @@ def search_all():
     query = request.args.get("query", "")
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
+    source = request.args.get("source", "both")
+    if source not in ("jiosaavn", "spotify", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify or both"}), 400
     try:
-        return jsonify(music_api.search_all(query))
+        if source == "spotify":
+            return jsonify(spotify_api.search_all(query))
+        js = music_api.search_all(query)
+        if source == "jiosaavn":
+            return jsonify(js)
+        # both: merge per-section, each side best-effort (one side failing
+        # must not fail the request). Spotify songs first — its ranking
+        # already puts the exact-title match on top.
+        sp = spotify_api.search_all(query)
+        merged = {
+            "songs": _merge_songs((sp.get("songs") or []) + (js.get("songs") or []), query),
+            "albums": (sp.get("albums") or []) + (js.get("albums") or []),
+            "playlists": (sp.get("playlists") or []) + (js.get("playlists") or []),
+            "artists": (sp.get("artists") or []) + (js.get("artists") or []),
+            "topQuery": (sp.get("topQuery") or []) + (js.get("topQuery") or []),
+            "sectionsOrder": js.get("sectionsOrder") or sp.get("sectionsOrder") or [],
+        }
+        return jsonify(merged)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -58,9 +122,17 @@ def search_songs():
     query = request.args.get("query", "")
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
+    source = request.args.get("source", "both")
+    if source not in ("jiosaavn", "spotify", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify or both"}), 400
     try:
         limit = min(int(request.args.get("limit", 10)), 20)
-        return jsonify(music_api.search_tracks(query, limit=limit))
+        if source == "spotify":
+            return jsonify(spotify_api.search_tracks(query, limit=limit))
+        js = music_api.search_tracks(query, limit=limit)
+        if source == "jiosaavn":
+            return jsonify(js)
+        return jsonify(_merge_songs((spotify_api.search_tracks(query, limit=limit) or []) + (js or []), query))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -78,8 +150,14 @@ def suggest():
     query = request.args.get("query", "")
     if not query:
         return jsonify([])
+    source = request.args.get("source", "both")
     try:
-        return jsonify(music_api.suggest_items(query, limit=7))
+        if source == "spotify":
+            return jsonify(spotify_api.suggest_items(query, limit=7))
+        items = music_api.suggest_items(query, limit=7)
+        if source == "both":
+            items = (spotify_api.suggest_items(query, limit=4) or []) + (items or [])
+        return jsonify(items[:7])
     except Exception:
         return jsonify([])
 
@@ -87,6 +165,11 @@ def suggest():
 @app.route("/api/songs/<song_id>")
 def song_details(song_id):
     try:
+        if _is_spotify_id(song_id):
+            data = spotify_api.get_track_details(song_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Song not found"}), 404
         data = music_api.get_song_details(song_id)
         if data:
             return jsonify(data)
@@ -98,6 +181,8 @@ def song_details(song_id):
 @app.route("/api/albums/<album_id>")
 def album_tracks(album_id):
     try:
+        if _is_spotify_id(album_id):
+            return jsonify(spotify_api.get_album_tracks(album_id))
         return jsonify(music_api.get_album_tracks(album_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -106,6 +191,8 @@ def album_tracks(album_id):
 @app.route("/api/playlists/<playlist_id>")
 def playlist_tracks(playlist_id):
     try:
+        if _is_spotify_id(playlist_id):
+            return jsonify(spotify_api.get_playlist_tracks(playlist_id))
         return jsonify(music_api.get_playlist_tracks(playlist_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -114,6 +201,11 @@ def playlist_tracks(playlist_id):
 @app.route("/api/artists/<artist_id>")
 def artist_details(artist_id):
     try:
+        if _is_spotify_id(artist_id):
+            data = spotify_api.get_artist_details(artist_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Artist not found"}), 404
         data = music_api.get_artist_details(artist_id)
         if data:
             return jsonify(data)
@@ -125,7 +217,95 @@ def artist_details(artist_id):
 @app.route("/api/recommendations/<track_id>")
 def recommendations(track_id):
     try:
+        if _is_spotify_id(track_id):
+            return jsonify(spotify_api.get_recommendations(track_id))
         return jsonify(music_api.get_recommendations(track_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# --- Spotify-only routes -----------------------------------------------------
+
+@app.route("/api/spotify/search")
+def spotify_search():
+    query = request.args.get("query", "")
+    if not query:
+        return jsonify({"error": "Query parameter is required"}), 400
+    try:
+        return jsonify(spotify_api.search_all(query))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/track/<track_id>")
+def spotify_track(track_id):
+    try:
+        data = spotify_api.get_track_details(track_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Track not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/albums/<album_id>")
+def spotify_album(album_id):
+    try:
+        return jsonify(spotify_api.get_album_tracks(album_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/playlists/<playlist_id>")
+def spotify_playlist(playlist_id):
+    try:
+        return jsonify(spotify_api.get_playlist_tracks(playlist_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/artists/<artist_id>")
+def spotify_artist(artist_id):
+    try:
+        data = spotify_api.get_artist_details(artist_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Artist not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/charts")
+def spotify_charts():
+    return jsonify(spotify_api.get_charts())
+
+
+@app.route("/api/spotify/recommendations/<track_id>")
+def spotify_recommendations(track_id):
+    try:
+        return jsonify(spotify_api.get_recommendations(track_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/spotify/full-audio/<track_id>")
+def spotify_full_audio(track_id):
+    """Full audio via spotDL (YouTube-matched, NOT Spotify audio).
+
+    200 {"audio_source": "youtube", "play_url": ...} on success;
+    404 when spotDL cannot resolve it (player falls back to the 30s
+    Spotify preview); 501 when spotDL is not installed/disabled.
+    Never returns a fabricated URL.
+    """
+    if os.environ.get("SPOTIFY_FULL_AUDIO", "1") == "0":
+        return jsonify({"error": "Full audio disabled", "preview_only": True}), 501
+    try:
+        res = spotify_api.get_full_audio_url(track_id)
+        if res:
+            return jsonify(res)
+        track = spotify_api.get_track_details(track_id)
+        return jsonify({"error": "Full audio unavailable",
+                        "preview_url": (track or {}).get("preview_url", "")}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -145,7 +325,7 @@ def lyrics():
     clean_title = re.sub(r"\[.*?\]", "", clean_title)
     clean_title = re.sub(r"\(.*?\)", "", clean_title)
     clean_title = re.sub(r"\s+", " ", clean_title).strip() or title
-    headers = {"User-Agent": "MusicAPI/3.3.1"}
+    headers = {"User-Agent": "MusicAPI/3.4.0"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},
@@ -172,6 +352,10 @@ def lyrics():
 
 @app.route("/api/download/<track_id>")
 def download_track(track_id):
+    # Spotify tracks have no downloadable stream (DRM) — download is
+    # JioSaavn-only; Spotify plays via 30s preview / YouTube full audio.
+    if _is_spotify_id(track_id):
+        return jsonify({"error": "Download not available for Spotify tracks"}), 404
     try:
         track_data = music_api.get_song_details(track_id)
         if not track_data:
