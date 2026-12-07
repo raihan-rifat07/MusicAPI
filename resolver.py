@@ -1,51 +1,15 @@
-"""AniyaMusic-style link resolver for MusicAPI — Apple Music + SoundCloud
-+ Spotify link-resolve. MusifyBot calls ``GET /api/resolve?url=`` with a
-track/album/playlist/artist link from any of the three and gets back a
-unified MusicAPI-shaped response (source, type, title, artist, tracks,
-playable audio URL + what kind it is).
+"""Link resolver: Apple Music + SoundCloud + Spotify URLs -> unified
+MusicAPI response (``GET /api/resolve?url=``).
 
-How each source really works (all live-verified 2026-12-07 from this VM):
-
-Spotify — already a MusicAPI source (see spotify.py). Link-resolve just
-parses the URL and reuses get_track_details / get_album_tracks /
-get_playlist_tracks / get_artist_details. Playable = 30s p.scdn.co preview
-(``audio_kind="preview"``); full audio stays the existing spotDL path
-(``/api/spotify/full-audio/<id>``, YouTube-matched, labelled).
-
-Apple Music — the official MusicKit API needs a paid developer token, so
-this uses the FREE iTunes Search API (no key, no account):
-``itunes.apple.com/search`` + ``/lookup``. Track/album/artist resolve;
-every track carries a 30s ``audio-ssl.itunes.apple.com`` preview
-(``audio_kind="preview"``). FULL Apple Music audio is NOT possible here
-— it needs a MusicKit developer token + a user subscription, and no
-endpoint returns it without one. Nothing is faked: ``play_url`` stays "".
-Apple Music playlists are NOT in the iTunes API at all (no playlist
-endpoint) — resolving one returns 501, honestly, instead of a guess.
-Artwork is upgraded 100x100 -> 600x600 (same mzstatic URL pattern).
-
-SoundCloud — public api-v2 (``api-v2.soundcloud.com``), the same API the
-SoundCloud website itself uses. It needs a ``client_id`` — that id is
-NOT a secret: SoundCloud serves it to every anonymous visitor inside
-``window.__sc_hydration`` (hydratable ``apiClient``) on any public page.
-This module re-discovers it live from a public SoundCloud page on first
-use (cached 30 min, refreshed on 401/403) and NEVER hardcodes it; an
-operator may also set their own app id via ``SOUNDCLOUD_CLIENT_ID``.
-Track metadata + search + sets (playlists) + user tracks all resolve.
-Full audio = encrypted-HLS transcoding: the track payload lists
-transcoding URLs, one GET (with client_id) returns the signed m3u8.
-``play_url`` for a SoundCloud track is our own
-``/api/soundcloud/stream/<id>`` (302 to a fresh m3u8, like video.py) —
-never a stale signed URL, never a fabricated one.
-LIMIT (honest): the ``/media/.../stream/...`` endpoint HANGS / 403s from
-this VM (curl 60s timeout, requests 403 then read-timeout; api-v2
-resolve/search/tracks work fine from the same VM, so it is the media
-host, not the API). Stream resolution is therefore implemented with a
-short timeout + retry and reported via ``stream_available`` on the
-single-track resolve; it needs a live re-check on Render / a real
-connection before anyone promises SoundCloud playback works.
-
-No yt-dlp, no YouTube anywhere in this module — the YouTube Music ban
-(2026-12-05, user-cancelled) is respected; video.py is untouched.
+- Spotify: reuses spotify.py; 30s preview only.
+- Apple Music: free iTunes Search API (no key); 30s preview only —
+  full audio needs a paid MusicKit token + subscription. Playlists
+  unsupported (no iTunes playlist endpoint) -> 501.
+- SoundCloud: public api-v2; client_id discovered live from a public
+  page (never hardcoded; ``SOUNDCLOUD_CLIENT_ID`` override). Full audio
+  via ``/api/soundcloud/stream/<id>`` (302 to a fresh signed HLS);
+  stream is unverified from this VM — re-check on a live connection.
+- No yt-dlp / YouTube in this module.
 """
 import json
 import os
