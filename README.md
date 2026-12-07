@@ -795,8 +795,8 @@ Issues and pull requests are welcome. Keep changes focused: one feature or fix p
 ---
 
 ## License
-
-See the repository's `LICENSE` file for the applicable license terms.
+Copyright (C) 2026 Raihan A. (raihan-rifat07).
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See LICENSE for the full text.
 
 Third-party dependencies and included assets may be subject to their own license conditions.
 
