@@ -2,7 +2,10 @@
 + Spotify as a second source (see spotify.py — public embed/scraper data,
 30s previews; full audio only via spotDL/YouTube, labelled)
 + Gaana as a third source (see gaana.py — public Gaana pages, decrypted
-HLS audio; no key, no account).
+HLS audio; no key, no account)
++ AniyaMusic-style link resolver (see resolver.py — Apple Music via the
+free iTunes Search API, SoundCloud via public api-v2, Spotify links via
+spotify.py; GET /api/resolve?url= for MusifyBot).
 
 Same Apple Music-style shell (48px title bar, 256px acrylic sidebar,
 floating liquid-glass player dock, full-screen Now Playing with fluid
@@ -10,7 +13,8 @@ mesh + live lyrics), served as a Flask web app.
 
 Music comes from JioSaavn directly (see jiosaavn.py / music_api.py —
 the merged MusicAPI v2.0.0 backend, no third-party API), from Spotify
-(see spotify.py) and from Gaana (see gaana.py). Lyrics from LiriQo
+(see spotify.py), from Gaana (see gaana.py), and via the link resolver
+(see resolver.py — Apple Music + SoundCloud links). Lyrics from LiriQo
 first, LRCLib fallback (see lyrics.py). Video mode resolves a YouTube
 video's DIRECT streams with yt-dlp and plays them in our own custom
 player (see video.py) — no YouTube embed, no YouTube Music source.
@@ -25,6 +29,7 @@ import music_api
 import jiosaavn
 import spotify as spotify_api
 import gaana as gaana_api
+import resolver as resolver_api
 
 # Cross-source song ranking (used only for source=both): exact (base-)title
 # match first, then playCount — but a fully-playable track (JioSaavn 320k)
@@ -68,6 +73,14 @@ def _is_gaana_id(sid):
     return str(sid or "").startswith("ga:")
 
 
+def _is_apple_id(sid):
+    return str(sid or "").startswith("am:")
+
+
+def _is_soundcloud_id(sid):
+    return str(sid or "").startswith("sc:")
+
+
 def _safe_search(fn, query, limit=None):
     """One source's search, never raising — a failing source must not
     fail the merged request (each source is best-effort in both-mode)."""
@@ -87,7 +100,9 @@ def index():
 def health():
     return jsonify({"ok": True, "app": "MusicAPI", "version": "3.5.0",
                     "spotify": spotify_api.available(),
-                    "gaana": gaana_api.available()})
+                    "gaana": gaana_api.available(),
+                    "apple": resolver_api.available(),
+                    "soundcloud": resolver_api.available()})
 
 
 @app.route("/api/discover")
@@ -113,13 +128,23 @@ def search_all():
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "gaana", "both"):
-        return jsonify({"error": "source must be jiosaavn, spotify, gaana or both"}), 400
+    if source not in ("jiosaavn", "spotify", "gaana", "apple", "soundcloud", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
     try:
         if source == "spotify":
             return jsonify(spotify_api.search_all(query))
         if source == "gaana":
             return jsonify(gaana_api.search_all(query))
+        if source == "apple":
+            tracks = resolver_api.apple_search_tracks(query, limit=10)
+            return jsonify({"songs": tracks, "albums": [], "playlists": [],
+                            "artists": [], "topQuery": [dict(tracks[0], type="song")] if tracks else [],
+                            "sectionsOrder": ["topQuery", "songs"] if tracks else []})
+        if source == "soundcloud":
+            tracks = resolver_api.sc_search_tracks(query, limit=10)
+            return jsonify({"songs": tracks, "albums": [], "playlists": [],
+                            "artists": [], "topQuery": [dict(tracks[0], type="song")] if tracks else [],
+                            "sectionsOrder": ["topQuery", "songs"] if tracks else []})
         js = music_api.search_all(query)
         if source == "jiosaavn":
             return jsonify(js)
@@ -151,14 +176,18 @@ def search_songs():
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "gaana", "both"):
-        return jsonify({"error": "source must be jiosaavn, spotify, gaana or both"}), 400
+    if source not in ("jiosaavn", "spotify", "gaana", "apple", "soundcloud", "both"):
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
     try:
         limit = min(int(request.args.get("limit", 10)), 20)
         if source == "spotify":
             return jsonify(spotify_api.search_tracks(query, limit=limit))
         if source == "gaana":
             return jsonify(gaana_api.search_tracks(query, limit=limit))
+        if source == "apple":
+            return jsonify(resolver_api.apple_search_tracks(query, limit=limit))
+        if source == "soundcloud":
+            return jsonify(resolver_api.sc_search_tracks(query, limit=limit))
         js = music_api.search_tracks(query, limit=limit)
         if source == "jiosaavn":
             return jsonify(js)
@@ -213,6 +242,16 @@ def song_details(song_id):
             if data:
                 return jsonify(data)
             return jsonify({"error": "Song not found"}), 404
+        if _is_apple_id(song_id):
+            data = resolver_api.apple_get_track(song_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Song not found"}), 404
+        if _is_soundcloud_id(song_id):
+            data = resolver_api.sc_get_track(song_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Song not found"}), 404
         data = music_api.get_song_details(song_id)
         if data:
             return jsonify(data)
@@ -228,6 +267,8 @@ def album_tracks(album_id):
             return jsonify(spotify_api.get_album_tracks(album_id))
         if _is_gaana_id(album_id):
             return jsonify(gaana_api.get_album_tracks(album_id))
+        if _is_apple_id(album_id):
+            return jsonify(resolver_api.apple_get_album_tracks(album_id))
         return jsonify(music_api.get_album_tracks(album_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -240,6 +281,12 @@ def playlist_tracks(playlist_id):
             return jsonify(spotify_api.get_playlist_tracks(playlist_id))
         if _is_gaana_id(playlist_id):
             return jsonify(gaana_api.get_playlist_tracks(playlist_id))
+        if _is_apple_id(playlist_id):
+            # Apple Music playlists are not in the free iTunes API.
+            return jsonify({"error": "Apple Music playlists need the official "
+                            "MusicKit API (paid Apple developer token)"}), 501
+        if _is_soundcloud_id(playlist_id):
+            return jsonify(resolver_api.sc_get_playlist_tracks(playlist_id))
         return jsonify(music_api.get_playlist_tracks(playlist_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -255,6 +302,16 @@ def artist_details(artist_id):
             return jsonify({"error": "Artist not found"}), 404
         if _is_gaana_id(artist_id):
             data = gaana_api.get_artist_details(artist_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Artist not found"}), 404
+        if _is_apple_id(artist_id):
+            data = resolver_api.apple_get_artist(artist_id)
+            if data:
+                return jsonify(data)
+            return jsonify({"error": "Artist not found"}), 404
+        if _is_soundcloud_id(artist_id):
+            data = resolver_api.sc_get_artist(artist_id)
             if data:
                 return jsonify(data)
             return jsonify({"error": "Artist not found"}), 404
@@ -473,6 +530,137 @@ def spotify_full_audio(track_id):
         track = spotify_api.get_track_details(track_id)
         return jsonify({"error": "Full audio unavailable",
                         "preview_url": (track or {}).get("preview_url", "")}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# --- AniyaMusic-style link resolver (Apple Music + SoundCloud + Spotify) --
+# See resolver.py. MusifyBot calls GET /api/resolve?url=<link>. Apple =
+# free iTunes Search API (30s previews only, no full audio exists without
+# a MusicKit token); SoundCloud = public api-v2 (full audio via encrypted
+# HLS, client_id discovered live from a public page, never hardcoded).
+# No yt-dlp / YouTube anywhere here (YouTube Music ban, 2026-12-05).
+
+@app.route("/api/resolve")
+def resolve_link():
+    """Resolve one Apple Music / SoundCloud / Spotify link.
+
+    200 unified JSON {source, type, title, artist, image, url, tracks,
+    audio_kind, play_url, preview_url, audio_source, note}; 400 for a
+    missing/invalid URL; 404 when the entity is unavailable; 501 for an
+    Apple Music playlist (no free endpoint exists for it).
+    """
+    url = request.args.get("url", "")
+    if not url:
+        return jsonify({"error": "url parameter is required"}), 400
+    try:
+        return jsonify(resolver_api.resolve_url(url))
+    except resolver_api.UnsupportedKindError as e:
+        return jsonify({"error": str(e)}), 501
+    except resolver_api.NotFoundError as e:
+        return jsonify({"error": str(e)}), 404
+    except resolver_api.UpstreamError as e:
+        return jsonify({"error": str(e)}), 502
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/search")
+def apple_search():
+    query = request.args.get("query", "")
+    if not query:
+        return jsonify({"error": "Query parameter is required"}), 400
+    try:
+        return jsonify(resolver_api.apple_search_tracks(query, limit=10))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/track/<track_id>")
+def apple_track(track_id):
+    try:
+        data = resolver_api.apple_get_track(track_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Track not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/album/<album_id>")
+def apple_album(album_id):
+    try:
+        return jsonify(resolver_api.apple_get_album_tracks(album_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/artist/<artist_id>")
+def apple_artist(artist_id):
+    try:
+        data = resolver_api.apple_get_artist(artist_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Artist not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/soundcloud/search")
+def soundcloud_search():
+    query = request.args.get("query", "")
+    if not query:
+        return jsonify({"error": "Query parameter is required"}), 400
+    try:
+        return jsonify(resolver_api.sc_search_tracks(query, limit=10))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/soundcloud/track/<track_id>")
+def soundcloud_track(track_id):
+    try:
+        data = resolver_api.sc_get_track(track_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Track not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/soundcloud/playlist/<playlist_id>")
+def soundcloud_playlist(playlist_id):
+    try:
+        return jsonify(resolver_api.sc_get_playlist_tracks(playlist_id))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/soundcloud/artist/<artist_id>")
+def soundcloud_artist(artist_id):
+    try:
+        data = resolver_api.sc_get_artist(artist_id)
+        if data:
+            return jsonify(data)
+        return jsonify({"error": "Artist not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/soundcloud/stream/<track_id>")
+def soundcloud_stream(track_id):
+    """Fresh 302 to the signed HLS (.m3u8) URL for a SoundCloud track.
+
+    Resolved fresh on every play (signed URLs expire); 404 when the
+    track is not streamable or the media endpoint cannot be reached.
+    Same pattern as /api/video/stream."""
+    try:
+        url = resolver_api.sc_get_stream_url(track_id)
+        if url:
+            return redirect(url, code=302)
+        return jsonify({"error": "SoundCloud stream unavailable"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

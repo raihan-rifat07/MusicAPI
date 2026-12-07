@@ -249,6 +249,7 @@ flowchart TD
 - **Gaana** (`gaana.py`, no API key, no login): a port of shnwazdev/GaanaAPI (MIT, original by Sumanjay). Gaana pages are read from the `<script id="preloaded-state">` element and stream links are AES-decrypted to HLS (`.m3u8`, 128kbps, signed, ~4h expiry), played with vendored hls.js. Gaana's `preview_url` is a generic clip shared by every track, so it is never exposed as a per-track preview.
 - **Lyrics** (`lyrics.py`): LiriQo first — its hosted API (`api.liriqo-alfarrizi.my.id/v1`) across 10 providers, with word/line/plain timing — then LRCLib as fallback when LiriQo misses or fails. Every LiriQo request sends `User-Agent: MusicAPI/<version>` and a stable `X-Client-ID` (`LIRIQO_CLIENT_ID`, default `musicapi-render-1`).
 - **Video** (`video.py`): the custom player is video playback only — not a YouTube Music source. yt-dlp resolves a YouTube video by title+artist and returns direct stream URLs; YouTube serves no combined video+audio format for these videos, so the player syncs a video-only mp4 with an audio-only m4a (itag 140) in its own `<video>` element with Beeg-style custom controls. No YouTube embed, no YouTube branding.
+- **Link resolver** (`resolver.py`, `GET /api/resolve?url=` — AniyaMusic-style, for MusifyBot): resolves one Apple Music / SoundCloud / Spotify track, album, playlist or artist link into a unified MusicAPI response (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`). Apple Music uses the free iTunes Search API (no key): 30s previews only — full Apple audio needs a MusicKit developer token + subscription, and Apple playlists are not in the iTunes API at all (resolving one returns 501). SoundCloud uses the public api-v2 (the website's own API): full audio via encrypted-HLS transcodings, `play_url` is our `/api/soundcloud/stream/<id>` which 302s to a fresh signed m3u8; the `client_id` is re-discovered live from a public SoundCloud page's `__sc_hydration` (the id SoundCloud serves to every anonymous visitor — never hardcoded, never logged; `SOUNDCLOUD_CLIENT_ID` overrides it with your own app id). Spotify links reuse `spotify.py` (30s preview; full audio via the existing spotDL endpoint). The resolver adds no yt-dlp / YouTube anywhere.
 
 ---
 
@@ -416,6 +417,8 @@ MusicAPI is designed to run without requiring user-provided API credentials.
 | JioSaavn | Music metadata and audio streams |
 | Spotify | Music metadata, 30s previews (full audio via YouTube matching) |
 | Gaana | Music metadata and HLS audio streams (port of shnwazdev/GaanaAPI, MIT, original by Sumanjay) |
+| Apple Music (iTunes Search API) | Link-resolve + search; track/album/artist metadata, 30s previews only — no full audio without a MusicKit token; playlists unsupported |
+| SoundCloud (public api-v2) | Link-resolve + search; track/set/user metadata, full audio via encrypted-HLS transcodings (client_id discovered live from a public page) |
 | LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) — https://github.com/AlFarrizi-Studio/LiriQo |
 | LRCLib | Plain and synchronized lyrics (fallback when LiriQo misses) |
 | HolyArrs | Now Playing pixel-dither animation (pointer-lit film/music/play symbols + click rings) — values measured from the live hero effect at holyarrs.com/hero-effects.js and HolyArrs/app/frontend/src/lib/accounts/pixel-trail.ts; fresh implementation in `static/js/np-dither.js`, no code copied (HolyArrs is AGPL-3.0; MusicAPI is MIT) |
@@ -428,6 +431,7 @@ No environment variables are required by the documented default configuration.
 |---|---|---|
 | `LIRIQO_CLIENT_ID` | `musicapi-render-1` | Stable client id sent as the `X-Client-ID` header on every LiriQo lyrics request (LiriQo ToS §4, mandatory from 7 Jan 2027). Set it to your own fixed id if you self-host and want a distinct identity — keep it stable, never rotate it per request. Every request also sends `User-Agent: MusicAPI/<version>`. |
 | `SPOTIFY_FULL_AUDIO` | `1` | `0` disables the spotDL full-audio resolver for Spotify previews. |
+| `SOUNDCLOUD_CLIENT_ID` | *(discovered live)* | Optional SoundCloud app client id. Default: the resolver re-discovers the public web client_id from a SoundCloud page on first use (cached 30 min, refreshed on 401/403). Set this only if you have your own SoundCloud app credentials. |
 
 For production deployment, configure the host and port according to the hosting provider.
 
@@ -455,6 +459,16 @@ All endpoints are exposed through the Flask backend. Responses are JSON. Errors 
 | GET | `/api/video/resolve?title=&artist=` | Custom video player: YouTube video's direct video-only + audio-only stream URLs (yt-dlp, no embed) |
 | GET | `/api/video/stream?id=&kind=&quality=` | Fresh 302 redirect to a direct stream URL for a known video id |
 | GET | `/api/download/<id>?quality=` | MP3 download response for a track |
+| GET | `/api/resolve?url=` | AniyaMusic-style link resolver: one Apple Music / SoundCloud / Spotify track, album, playlist or artist link → unified JSON (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`); 400 bad URL, 404 not found, 501 Apple playlist, 502 upstream unreachable |
+| GET | `/api/apple/search?query=` | Apple Music search (iTunes Search API, preview-only tracks) |
+| GET | `/api/apple/track/<id>` | Apple Music track details (`am:<trackId>`) |
+| GET | `/api/apple/album/<id>` | Apple Music album tracks (`am:<collectionId>`) |
+| GET | `/api/apple/artist/<id>` | Apple Music artist + top tracks (`am:<artistId>`) |
+| GET | `/api/soundcloud/search?query=` | SoundCloud search (public api-v2) |
+| GET | `/api/soundcloud/track/<id>` | SoundCloud track details (`sc:<id>`) |
+| GET | `/api/soundcloud/playlist/<id>` | SoundCloud set (playlist) tracks (`sc:<id>`) |
+| GET | `/api/soundcloud/artist/<id>` | SoundCloud user + top tracks (`sc:<id>`) |
+| GET | `/api/soundcloud/stream/<id>` | Fresh 302 to the signed HLS (.m3u8) URL for a SoundCloud track; 404 when unavailable |
 
 ### Examples
 
