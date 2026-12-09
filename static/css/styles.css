@@ -10,10 +10,10 @@
   --raised: #242428;
   --hover: #303036;
   --floating: #18181B;
-  --frost-bg: rgba(255, 255, 255, 0.06);
-  --frost-bg-strong: rgba(255, 255, 255, 0.11);
-  --frost-blur: blur(24px) saturate(1.6);
-  --frost-border: rgba(255, 255, 255, 0.08);
+  --frost-bg: rgba(255, 255, 255, 0.10);
+  --frost-bg-strong: rgba(255, 255, 255, 0.20);
+  --frost-blur: blur(12px);
+  --frost-border: rgba(255, 255, 255, 0.14);
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.14);
   --ink: #F7F7F8;
@@ -31,7 +31,7 @@
   --shadow-dock: 0 24px 60px rgba(0, 0, 0, 0.70), 0 6px 20px rgba(0, 0, 0, 0.45);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --rail-w: 72px;
-  --rail-gap: 0px;
+  --rail-gap: 12px;
   --rail-w-expanded: 208px; 
   --sc-w: 360px; 
   color-scheme: dark;
@@ -83,10 +83,10 @@ html.light, html[data-theme="light"], body[data-theme="light"] {
   --raised: #E4E4E7;
   --hover: #D9D9DE;
   --floating: #FFFFFF;
-  --frost-bg: rgba(11, 11, 13, 0.06);
-  --frost-bg-strong: rgba(11, 11, 13, 0.11);
-  --frost-blur: blur(24px) saturate(1.6);
-  --frost-border: rgba(11, 11, 13, 0.08);
+  --frost-bg: rgba(11, 11, 13, 0.10);
+  --frost-bg-strong: rgba(11, 11, 13, 0.20);
+  --frost-blur: blur(12px);
+  --frost-border: rgba(11, 11, 13, 0.14);
   --line: rgba(11, 11, 13, 0.08);
   --line-strong: rgba(11, 11, 13, 0.14);
   --ink: #0B0B0D;
@@ -156,13 +156,13 @@ a { color: inherit; text-decoration: none; }
 
 
 .rail, #rail {
-  position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 50;
+  position: fixed; left: 12px; top: 12px; bottom: 12px; width: var(--rail-w); z-index: 50;
   display: flex; flex-direction: column; align-items: center;
   padding: 0 0 24px; user-select: none;
-  height: auto; max-height: 100dvh;
-  border-radius: 0;
+  height: auto; max-height: calc(100dvh - 24px);
+  border-radius: 20px;
   background: var(--frost-bg); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
-  border: none; border-right: 1px solid var(--frost-border);
+  border: 1px solid var(--frost-border);
   overflow: hidden;
   transition: width 250ms var(--ease-spring), padding 250ms var(--ease-spring);
 }
@@ -361,12 +361,13 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 
 
 .toast-wrap, #toasts {
-  position: fixed; bottom: 92px; left: calc(50% + 36px); transform: translateX(-50%); z-index: 120;
+  position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 120;
   display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
 }
 .toast {
   padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
-  background: var(--tip); color: #fff; box-shadow: var(--shadow-dock);
+  background: var(--frost-bg-strong); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
+  border: 1px solid var(--frost-border); color: var(--ink); box-shadow: var(--shadow-dock);
   animation: toast-in 220ms var(--ease-spring); white-space: nowrap; max-width: 90vw;
   overflow: hidden; text-overflow: ellipsis;
 }
@@ -377,7 +378,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
   position: absolute; top: 0; right: 0; bottom: 0; width: var(--sc-w); z-index: 35;
   transform: translateX(105%); transition: transform 300ms var(--ease-spring);
   border-left: 1px solid var(--frost-border);
-  background: var(--frost-bg-strong); backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  background: var(--frost-bg-strong); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
   display: flex; flex-direction: column;
 }
 html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"] .sidecar { background: rgba(250, 250, 252, 0.6); }
@@ -493,6 +494,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-icon-btn:hover { background: rgba(255, 255, 255, 0.20); }
 .np-icon-btn.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .np-icon-btn svg { width: 18px; height: 18px; display: block; }
+#npQuality { display: none !important; }
 .np-viz-picker, #vizPicker {
   display: flex; gap: 4px; padding: 3px; border-radius: 999px;
   background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14);

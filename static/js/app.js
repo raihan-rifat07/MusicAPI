@@ -890,22 +890,7 @@ function syncNpMeta() {
   sub.appendChild(a);
   sub.appendChild(document.createTextNode(t.album ? ' • ' + t.album : ''));
   const q = $('#npQuality');
-  if (t.audio_source === 'spotify-preview' || t.audio_source === 'apple-preview') {
-    q.style.display = '';
-    q.textContent = 'Preview • 30s — tap for full audio';
-    q.style.cursor = 'pointer';
-    q.onclick = fetchFullAudio;
-  } else if (t.audio_source === 'youtube') {
-    q.style.display = '';
-    q.textContent = 'Full audio • YouTube';
-    q.style.cursor = '';
-    q.onclick = null;
-  } else if (t.audio_source === 'gaana-hls') {
-    q.style.display = '';
-    q.textContent = 'Gaana HLS • 128kbps';
-    q.style.cursor = '';
-    q.onclick = null;
-  } else { q.style.display = 'none'; q.style.cursor = ''; q.onclick = null; }
+  q.style.display = 'none'; q.style.cursor = ''; q.onclick = null;
   const heart = $('#npHeart');
   heart.innerHTML = ic('heart', 18);
   heart.classList.toggle('liked', state.favorites.has(t.id));
@@ -1596,7 +1581,8 @@ function msmShowSplash(q) {
   const s = $('#msmSplash');
   if (!s) return;
   $('#msmQuery').textContent = q;
-  msmDeckCovers = [];
+  const trending = ((state.home && state.home.trending_songs) || []).map(normTrack);
+  msmDeckCovers = trending.slice(0, 3).map((t) => imgUrl(t)).filter(Boolean);
   msmBuildDeck();
   msmShownAt = Date.now();
   msmPoseIdx = 0;
@@ -1618,7 +1604,7 @@ function msmHideSplash() {
   const s = $('#msmSplash');
   if (!s || s.hidden) return;
   const elapsed = Date.now() - msmShownAt;
-  const wait = Math.max(650, 2800 - elapsed);
+  const wait = Math.max(650, 1200 - elapsed);
   setTimeout(() => {
     clearInterval(msmDeckTimer); clearInterval(msmFactTimer); clearInterval(msmStatusTimer);
     s.classList.remove('show');
@@ -1649,6 +1635,7 @@ async function doSearch(q, keepFilter = false) {
   state.search.viewAll = null;
   state.search.loading = true;
   const sid = ++msmSearchId;
+  msmShowSplash(q);
   if (searchAbort) { try { searchAbort.abort(); } catch {  } }
   searchAbort = new AbortController();
   
@@ -1674,6 +1661,7 @@ async function doSearch(q, keepFilter = false) {
     state.search.results = { songs: [], albums: [], artists: [], playlists: [] };
   } finally {
     state.search.loading = false;
+    if (sid === msmSearchId) msmHideSplash();
     if (state.route.type === 'search') renderView();
   }
 }

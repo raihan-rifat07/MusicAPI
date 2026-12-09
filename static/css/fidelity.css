@@ -19,7 +19,7 @@
 
 
 @media (min-width: 901px) {
-  #rail .rail-logo, .rail-logo { margin-top: 92px; }
+  #rail .rail-logo, .rail-logo { margin-top: 80px; }
   #rail .rail-nav, .rail-nav { gap: 8px; }
   #rail .rail-nav .rail-btn:first-child, .rail-nav .rail-btn:first-child { margin-top: 36px; }
   #rail .rail-bottom .rail-avatar, .rail-avatar { margin-bottom: 24px; }
@@ -87,10 +87,12 @@
 .home-hero .hero-title, .hero-card .hero-title {
   font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1;
   font-stretch: 125%; font-variation-settings: 'wdth' 125;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 .hero-radio .hero-title { color: #fff; }
 .hero-card .hero-sub, .hero-daily .hero-sub, .hero-radio .hero-sub {
   font-size: 14px; color: var(--muted); margin-top: 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 .hero-radio .hero-sub { color: rgba(255, 255, 255, 0.7); }
 .hero-radio-top { display: flex; align-items: center; gap: 8px; }
@@ -107,14 +109,25 @@
 
 .hero-card .btn-white, .hero-play, .hero-pause {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; border-radius: 20px;
-  padding: 0 20px; background: #fff; color: #0B0B0D; border: none; cursor: pointer;
+  padding: 0 20px; background: var(--frost-bg); color: var(--ink);
+  border: 1px solid var(--frost-border);
+  backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
+  cursor: pointer;
   font: 700 14px 'Archivo', sans-serif; margin-top: 16px;
+}
+.hero-radio .hero-play, .hero-radio .hero-pause {
+  background: rgba(255, 255, 255, 0.10); color: #fff; border-color: rgba(255, 255, 255, 0.14);
 }
 .hero-card .btn-white svg, .hero-play svg, .hero-pause svg { width: 15px; height: 15px; }
 .hero-card .btn-circle, .hero-next {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--raised);
-  color: var(--ink); border: none; cursor: pointer; display: inline-flex;
+  width: 40px; height: 40px; border-radius: 50%; background: var(--frost-bg);
+  color: var(--ink); border: 1px solid var(--frost-border);
+  backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
+  cursor: pointer; display: inline-flex;
   align-items: center; justify-content: center; margin: 16px 0 0 8px; vertical-align: top;
+}
+.hero-radio .hero-next {
+  background: rgba(255, 255, 255, 0.10); color: #fff; border-color: rgba(255, 255, 255, 0.14);
 }
 
 .hero-fan { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); width: 210px; height: 130px; pointer-events: none; }
@@ -437,16 +450,18 @@
 #nowPlaying .np-bottom-bar .np-heart.liked svg, .now-playing .np-bottom-bar .np-heart.liked svg { fill: #FF5C7A; }
 
 #nowPlaying .np-transport, .now-playing .np-transport {
-  background: #fff; border-radius: 24px; width: 174px; height: 72px; padding: 0; gap: 0;
+  background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-radius: 24px; width: 174px; height: 72px; padding: 0; gap: 0;
   justify-content: center; margin-top: 0; flex: none; overflow: hidden;
 }
-#nowPlaying .np-transport button, .now-playing .np-transport button { color: #0B0B0D; width: 58px; height: 72px; border-radius: 24px; }
+#nowPlaying .np-transport button, .now-playing .np-transport button { color: #fff; width: 58px; height: 72px; border-radius: 24px; }
 #nowPlaying .np-transport button svg, .now-playing .np-transport button svg { width: 28px; height: 28px; }
 #nowPlaying .np-transport .np-play, .now-playing .np-transport .np-play {
-  background: transparent; color: #0B0B0D; width: 58px; height: 72px; border-radius: 24px; box-shadow: none;
+  background: transparent; color: #fff; width: 58px; height: 72px; border-radius: 24px; box-shadow: none;
 }
 #nowPlaying .np-transport .np-play svg, .now-playing .np-transport .np-play svg { width: 36px; height: 36px; }
-#nowPlaying .np-transport button:hover, .now-playing .np-transport button:hover { color: #0B0B0D; background: rgba(0, 0, 0, 0.12); transform: none; }
+#nowPlaying .np-transport button:hover, .now-playing .np-transport button:hover { color: #fff; background: rgba(255, 255, 255, 0.20); transform: none; }
 #nowPlaying .np-seek .np-fill, .now-playing .np-seek .np-fill,
 #nowPlaying #npFill, .now-playing #npFill { background: #fff; }
 #nowPlaying .np-seek .np-track::before, .now-playing .np-seek .np-track::before { background: rgba(0, 0, 0, 0.25); }

@@ -227,24 +227,9 @@
     
   }
   function xfSetBadge(on) {
+    if (XF.badgeTimer) { clearInterval(XF.badgeTimer); XF.badgeTimer = 0; }
     var q = $('#npQuality');
-    if (on) {
-      if (q) { q.style.display = ''; q.textContent = 'CROSSFADING'; q.classList.add('lw-crossfading'); }
-      
-      XF.badgeTimer = XF.badgeTimer || setInterval(function () {
-        if (!XF.active) return;
-        var el = $('#npQuality');
-        if (el && el.textContent !== 'CROSSFADING') { el.textContent = 'CROSSFADING'; el.classList.add('lw-crossfading'); }
-      }, 500);
-    } else {
-      if (XF.badgeTimer) { clearInterval(XF.badgeTimer); XF.badgeTimer = 0; }
-      if (q) {
-        q.classList.remove('lw-crossfading');
-        var keep = state.playing && state.playing.audio_source === 'spotify-preview';
-        if (keep && typeof window.qualityLabel === 'function') { q.textContent = 'Preview • 30s — tap for full audio'; }
-        else q.style.display = 'none';
-      }
-    }
+    if (q) { q.classList.remove('lw-crossfading'); q.style.display = 'none'; }
   }
   function xfArmHandoff() {
     

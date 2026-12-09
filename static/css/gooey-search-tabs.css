@@ -1,7 +1,7 @@
 
 .gooey-search-tabs-wrapper {
-  --gst-bg: rgba(255, 255, 255, 0.55);
-  --gst-border: rgba(0, 0, 0, 0.08);
+  --gst-bg: var(--frost-bg);
+  --gst-border: var(--frost-border);
   --gst-text: #374151;
   --gst-input-text: #1f2937;
   --gst-placeholder: #9ca3af;
@@ -29,7 +29,7 @@
   height: 44px;
   border-radius: 999px;
   background: var(--gst-bg);
-  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
   border: 1px solid var(--gst-border, rgba(0, 0, 0, 0.08));
   box-shadow: var(--gst-shadow);
   padding: 0 4px;
@@ -204,8 +204,8 @@
   flex-shrink: 0;
 }
 .gooey-search-tabs-wrapper[data-theme="dark"] {
-  --gst-bg: rgba(30, 30, 30, 0.55);
-  --gst-border: rgba(255, 255, 255, 0.12);
+  --gst-bg: var(--frost-bg);
+  --gst-border: var(--frost-border);
   --gst-text: #d1d5db;
   --gst-input-text: #e5e7eb;
   --gst-placeholder: #6b7280;
