@@ -234,20 +234,6 @@
     if (!panel) return;
     var old = panel.querySelector('.lw-lyr-tools');
     if (old) old.remove();
-    var hasSynced = cleanSynced().length > 0;
-    var hasPlain = plainLines().length > 0;
-    if (!hasSynced && !hasPlain) return;
-    var bar = document.createElement('div');
-    bar.className = 'lw-lyr-tools';
-    bar.innerHTML = '<button class="lw-lyr-btn" data-act="share" type="button">' + SHARE_SVG + '<span>Share lyrics</span></button>'
-      + (hasSynced ? '<button class="lw-lyr-btn lw-lrc-btn" data-act="lrc" type="button">' + FILE_SVG + '<span>Download .lrc</span></button>' : '');
-    bar.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-act]');
-      if (!btn) return;
-      if (btn.dataset.act === 'share') shareLyrics();
-      else downloadLrc();
-    });
-    panel.prepend(bar);
   }
 
   

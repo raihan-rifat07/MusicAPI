@@ -417,6 +417,44 @@ def get_album_tracks(album_id):
     return out
 
 
+def get_playlist(playlist_id):
+    sid = _sp_id(playlist_id)
+    if not sid:
+        return {"name": "", "image": "", "description": "", "songs": []}
+    key = f"sp:playlistmeta:{sid}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    name, image, desc, songs = "", "", "", []
+    c = _client_get()
+    if c is not None:
+        try:
+            pl = c.get_playlist(f"https://open.spotify.com/playlist/{sid}")
+            name = str(getattr(pl, "name", "") or "")
+            desc = str(getattr(pl, "description", "") or "")
+            image = _largest_image(getattr(pl, "images", None) or [])
+            songs = [t for t in (_norm_track(t) for t in (getattr(pl, "tracks", None) or [])) if t]
+        except Exception as e:
+            print(f"Spotify playlist lookup failed ({sid}): {e}")
+    if not songs:
+        try:
+            ent, out = _embed_tracks("playlist", sid)
+            songs = out
+            if not name:
+                name = str(ent.get("name", "") or "")
+            if not image:
+                imgs = ent.get("images") or ent.get("image") or []
+                image = imgs if isinstance(imgs, str) else _largest_image(imgs)
+            if not desc:
+                desc = str(ent.get("description", "") or "")
+        except Exception as e:
+            print(f"Spotify embed playlist fallback failed ({sid}): {e}")
+    res = {"name": name, "image": image, "description": desc, "songs": songs}
+    if songs:
+        _cache_put(key, res)
+    return res
+
+
 def get_playlist_tracks(playlist_id):
     sid = _sp_id(playlist_id)
     if not sid:
@@ -438,7 +476,8 @@ def get_playlist_tracks(playlist_id):
             _, out = _embed_tracks("playlist", sid)
         except Exception as e:
             print(f"Spotify embed playlist fallback failed ({sid}): {e}")
-    _cache_put(key, out)
+    if out:
+        _cache_put(key, out)
     return out
 
 

@@ -69,6 +69,21 @@ def _safe_search(fn, query, limit=None):
         return None
 
 
+def _pool_result(fut, default, timeout=10):
+    try:
+        return fut.result(timeout=0) or default
+    except Exception:
+        return default
+
+
+def _pool_wait(futs, timeout=10):
+    from concurrent.futures import wait
+    try:
+        wait(futs, timeout=timeout)
+    except Exception:
+        pass
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -120,18 +135,20 @@ def search_all():
             return jsonify({"songs": tracks, "albums": [], "playlists": [],
                             "artists": [], "topQuery": [dict(tracks[0], type="song")] if tracks else [],
                             "sectionsOrder": ["topQuery", "songs"] if tracks else []})
-        js = music_api.search_all(query)
         if source == "jiosaavn":
-            return jsonify(js)
-
-
-
+            return jsonify(music_api.search_all(query))
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=2) as ex:
+        ex = ThreadPoolExecutor(max_workers=3)
+        try:
+            f_js = ex.submit(_safe_search, music_api.search_all, query)
             f_sp = ex.submit(_safe_search, spotify_api.search_all, query)
             f_ga = ex.submit(_safe_search, gaana_api.search_all, query)
-            sp = f_sp.result() or {}
-            ga = f_ga.result() or {}
+            _pool_wait([f_js, f_sp, f_ga], timeout=10)
+            js = _pool_result(f_js, {})
+            sp = _pool_result(f_sp, {})
+            ga = _pool_result(f_ga, {})
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         merged = {
             "songs": _merge_songs((sp.get("songs") or []) + (ga.get("songs") or []) + (js.get("songs") or []), query),
             "albums": (sp.get("albums") or []) + (ga.get("albums") or []) + (js.get("albums") or []),
@@ -163,15 +180,20 @@ def search_songs():
             return jsonify(resolver_api.apple_search_tracks(query, limit=limit))
         if source == "soundcloud":
             return jsonify(resolver_api.sc_search_tracks(query, limit=limit))
-        js = music_api.search_tracks(query, limit=limit)
         if source == "jiosaavn":
-            return jsonify(js)
+            return jsonify(music_api.search_tracks(query, limit=limit))
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=2) as ex:
+        ex = ThreadPoolExecutor(max_workers=3)
+        try:
+            f_js = ex.submit(_safe_search, music_api.search_tracks, query, limit)
             f_sp = ex.submit(_safe_search, spotify_api.search_tracks, query, limit)
             f_ga = ex.submit(_safe_search, gaana_api.search_tracks, query, limit)
-            sp = f_sp.result() or []
-            ga = f_ga.result() or []
+            _pool_wait([f_js, f_sp, f_ga], timeout=10)
+            js = _pool_result(f_js, [])
+            sp = _pool_result(f_sp, [])
+            ga = _pool_result(f_ga, [])
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         return jsonify(_merge_songs((sp or []) + (ga or []) + (js or []), query))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -189,10 +211,21 @@ def suggest():
             return jsonify(spotify_api.suggest_items(query, limit=7))
         if source == "gaana":
             return jsonify(gaana_api.suggest_items(query, limit=7))
-        items = music_api.suggest_items(query, limit=7)
         if source == "both":
-            items = (spotify_api.suggest_items(query, limit=3) or []) + (gaana_api.suggest_items(query, limit=2) or []) + (items or [])
-        return jsonify(items[:7])
+            from concurrent.futures import ThreadPoolExecutor
+            ex = ThreadPoolExecutor(max_workers=3)
+            try:
+                f_sp = ex.submit(_safe_search, spotify_api.suggest_items, query, 3)
+                f_ga = ex.submit(_safe_search, gaana_api.suggest_items, query, 2)
+                f_js = ex.submit(_safe_search, music_api.suggest_items, query, 7)
+                _pool_wait([f_sp, f_ga, f_js], timeout=4)
+                sp = _pool_result(f_sp, [], timeout=4)
+                ga = _pool_result(f_ga, [], timeout=4)
+                js = _pool_result(f_js, [], timeout=4)
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
+            return jsonify(((sp or []) + (ga or []) + (js or []))[:7])
+        return jsonify(music_api.suggest_items(query, limit=7))
     except Exception:
         return jsonify([])
 
@@ -246,7 +279,7 @@ def album_tracks(album_id):
 def playlist_tracks(playlist_id):
     try:
         if _is_spotify_id(playlist_id):
-            return jsonify(spotify_api.get_playlist_tracks(playlist_id))
+            return jsonify(spotify_api.get_playlist(playlist_id))
         if _is_gaana_id(playlist_id):
             return jsonify(gaana_api.get_playlist_tracks(playlist_id))
         if _is_apple_id(playlist_id):
@@ -445,7 +478,7 @@ def spotify_album(album_id):
 @app.route("/api/spotify/playlists/<playlist_id>")
 def spotify_playlist(playlist_id):
     try:
-        return jsonify(spotify_api.get_playlist_tracks(playlist_id))
+        return jsonify(spotify_api.get_playlist(playlist_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -476,7 +509,6 @@ def spotify_recommendations(track_id):
 
 @app.route("/api/spotify/full-audio/<track_id>")
 def spotify_full_audio(track_id):
-
     if os.environ.get("SPOTIFY_FULL_AUDIO", "1") == "0":
         return jsonify({"error": "Full audio disabled", "preview_only": True}), 501
     try:
@@ -484,6 +516,19 @@ def spotify_full_audio(track_id):
         if res:
             return jsonify(res)
         track = spotify_api.get_track_details(track_id)
+        return jsonify({"error": "Full audio unavailable",
+                        "preview_url": (track or {}).get("preview_url", "")}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/full-audio/<track_id>")
+def apple_full_audio(track_id):
+    try:
+        res = resolver_api.apple_full_audio(track_id)
+        if res:
+            return jsonify(res)
+        track = resolver_api.apple_get_track(track_id)
         return jsonify({"error": "Full audio unavailable",
                         "preview_url": (track or {}).get("preview_url", "")}), 404
     except Exception as e:

@@ -54,7 +54,10 @@ class SpotifyApiTest(unittest.TestCase):
     def test_spotify_playlist_todays_top_hits(self):
         r = self.c.get("/api/spotify/playlists/37i9dQZF1DXcBWIGoYBM5M")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(len(r.get_json()), 50)
+        d = r.get_json()
+        self.assertEqual(d["name"], "Today’s Top Hits")
+        self.assertTrue(d["image"])
+        self.assertEqual(len(d["songs"]), 50)
 
     def test_spotify_charts(self):
         r = self.c.get("/api/spotify/charts")

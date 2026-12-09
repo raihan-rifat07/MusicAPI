@@ -647,6 +647,7 @@ async function playTrack(track, contextList = null, index = -1) {
   recordHistory(track);
   loadLyrics(track);
   updatePlayerUI();
+  if (track.audio_source === 'apple-preview') fetchFullAudio(track.id);
   if (state.avMode === 'video') loadVideoForTrack(track);
   if (state.npOpen) renderNowPlaying();
   if (state.sidecar) renderSidecar();
@@ -732,18 +733,20 @@ async function loadSimilar(track) {
 let fullAudioLoading = false;
 async function fetchFullAudio(trackId) {
   const id = trackId || state.playing?.id;
-  if (!id || !String(id).startsWith('sp:') || fullAudioLoading) return;
+  if (!id || (!String(id).startsWith('sp:') && !String(id).startsWith('am:')) || fullAudioLoading) return;
+  const isApple = String(id).startsWith('am:');
   fullAudioLoading = true;
-  toast('Resolving full audio via YouTube…', 'info');
+  toast(isApple ? 'Resolving full audio…' : 'Resolving full audio via YouTube…', 'info');
   try {
-    const d = await api('/api/spotify/full-audio/' + encodeURIComponent(id));
+    const d = await api((isApple ? '/api/apple/full-audio/' : '/api/spotify/full-audio/') + encodeURIComponent(id));
     if (d && d.play_url) {
+      const src = isApple ? (d.source === 'youtube' ? 'youtube' : 'jiosaavn') : 'youtube';
       if (state.playing && state.playing.id === id) {
         
         const pos = audio.currentTime || 0;
         const t = normTrack(state.playing);
         t.play_url = d.play_url;
-        t.audio_source = 'youtube';
+        t.audio_source = src;
         state.playing = t;
         loadAudioUrl(d.play_url);
         audio.currentTime = Math.min(pos, 5);
@@ -752,9 +755,9 @@ async function fetchFullAudio(trackId) {
         
         let t = trackById(id);
         if (!t) { try { t = normTrack(await api('/api/songs/' + encodeURIComponent(id))); } catch { t = null; } }
-        if (t) { t = normTrack(t); t.play_url = d.play_url; t.audio_source = 'youtube'; playTrack(t); }
+        if (t) { t = normTrack(t); t.play_url = d.play_url; t.audio_source = src; playTrack(t); }
       }
-      toast('Full audio (YouTube)', 'success');
+      toast(isApple ? (src === 'youtube' ? 'Full audio (YouTube)' : 'Full audio (JioSaavn)') : 'Full audio (YouTube)', 'success');
     } else {
       toast('Full audio unavailable — playing 30s preview', 'warning');
     }
@@ -886,21 +889,23 @@ function syncNpMeta() {
   a.onclick = () => { closeNowPlaying(); openArtistByName(t.artist); };
   sub.appendChild(a);
   sub.appendChild(document.createTextNode(t.album ? ' • ' + t.album : ''));
-  const q = $('#npQuality'); q.style.display = ''; q.textContent = qualityLabel();
-  
-  if (t.audio_source === 'spotify-preview') {
+  const q = $('#npQuality');
+  if (t.audio_source === 'spotify-preview' || t.audio_source === 'apple-preview') {
+    q.style.display = '';
     q.textContent = 'Preview • 30s — tap for full audio';
     q.style.cursor = 'pointer';
     q.onclick = fetchFullAudio;
   } else if (t.audio_source === 'youtube') {
+    q.style.display = '';
     q.textContent = 'Full audio • YouTube';
     q.style.cursor = '';
     q.onclick = null;
   } else if (t.audio_source === 'gaana-hls') {
+    q.style.display = '';
     q.textContent = 'Gaana HLS • 128kbps';
     q.style.cursor = '';
     q.onclick = null;
-  } else { q.style.cursor = ''; q.onclick = null; }
+  } else { q.style.display = 'none'; q.style.cursor = ''; q.onclick = null; }
   const heart = $('#npHeart');
   heart.innerHTML = ic('heart', 18);
   heart.classList.toggle('liked', state.favorites.has(t.id));
@@ -1179,7 +1184,7 @@ function trackTableHTML(list, opts = {}) {
       <td class="tt-num">${playing ? (state.isPlaying ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : ic('play', 12)) : (i + 1)}</td>
       <td class="tt-title"><img src="${esc(imgUrl(nt))}" alt="" width="36" height="36" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span><span class="tt-name">${esc(nt.name)}</span><span class="tt-artist">${esc(nt.artist)}</span></span></td>
       ${opts.album !== false ? `<td class="tt-album">${esc(nt.album || '—')}</td>` : ''}
-      <td class="tt-heart"><button class="icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button></td>
+      <td class="tt-heart"><button class="icon-btn${liked ? ' liked' : ''}" data-fav-id="${esc(nt.id)}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button></td>
       <td class="tt-dur">${fmtDur(nt.duration)}</td>
       <td class="tt-more"><button class="icon-btn" onclick="event.stopPropagation();ctxTrack(event,'${esc(nt.id)}')" aria-label="More">${ic('more', 16)}</button></td>
     </tr>`;
@@ -1215,6 +1220,10 @@ function toggleFav(id) {
     toast('Added to Favorites', 'success');
   }
   saveFavs();
+  const on = state.favorites.has(id);
+  document.querySelectorAll('[data-fav-id]').forEach((b) => {
+    if (String(b.dataset.favId) === String(id)) b.classList.toggle('liked', on);
+  });
   updatePlayerUI();
   if (state.route.type === 'library' && state.libraryTab === 'Favorites') renderView();
   if (state.sidecar) renderSidecar();
@@ -1845,7 +1854,7 @@ function srRowHTML(t) {
     <span class="sr-meta"><span class="sr-title">${esc(nt.name)}</span><span class="sr-artist">${esc(nt.artist)}</span></span>
     <span class="sr-album">${esc(nt.album || '—')}</span>
     ${year ? `<span class="sr-year">${esc(year)}</span>` : ''}
-    <button class="sr-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
+    <button class="sr-heart icon-btn${liked ? ' liked' : ''}" data-fav-id="${esc(nt.id)}" onclick="event.stopPropagation();toggleFav('${esc(nt.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
     <span class="sr-dur">${fmtDur(nt.duration)}</span>
   </div>`;
 }
@@ -1925,7 +1934,7 @@ function libRowsHTML(entries, grouped = true) {
       <div class="lib-cover"><img src="${esc(imgUrl(t))}" alt="" width="56" height="56" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"></div>
       <div class="lib-meta"><div class="lib-title">${esc(t.name)}</div><div class="lib-artist">${esc(t.artist)}</div></div>
       <span class="lib-dur">${fmtDur(t.duration)}</span>
-      <button class="lib-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(t.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
+      <button class="lib-heart icon-btn${liked ? ' liked' : ''}" data-fav-id="${esc(t.id)}" onclick="event.stopPropagation();toggleFav('${esc(t.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
     </div>`;
   };
   if (!grouped) {
@@ -2355,7 +2364,7 @@ function detailRowHTML(t, i) {
   return `<div class="detail-row${playing ? ' playing' : ''}" data-id="${esc(t.id)}" data-num="${i}" onclick="playTrackById('${esc(t.id)}', true)" oncontextmenu="event.preventDefault();ctxTrack(event,'${esc(t.id)}')">
     <span class="detail-num">${playing ? (state.isPlaying ? '<span class="eq-bars"><i></i><i></i><i></i></span>' : ic('play', 12)) : (i + 1)}</span>
     <span class="detail-row-meta"><span class="detail-row-title">${esc(t.name)}</span>${feat ? `<span class="detail-row-feat">feat. ${esc(feat)}</span>` : ''}</span>
-    <button class="detail-row-heart icon-btn${liked ? ' liked' : ''}" onclick="event.stopPropagation();toggleFav('${esc(t.id)}');this.classList.toggle('liked')" aria-label="Favorite">${ic('heart', 15)}</button>
+    <button class="detail-row-heart icon-btn${liked ? ' liked' : ''}" data-fav-id="${esc(t.id)}" onclick="event.stopPropagation();toggleFav('${esc(t.id)}')" aria-label="Favorite">${ic('heart', 15)}</button>
     <span class="detail-dur">${fmtDur(t.duration)}</span>
   </div>`;
 }
@@ -2493,12 +2502,12 @@ async function renderPlaylist(v, id) {
   if (String(id).startsWith('user:')) { renderUserPlaylist(v, id); return; }
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading playlist…</span></div>`;
   try {
-    const d = await api('/api/playlists/' + encodeURIComponent(id));
-    
-    
-    
-    
-    const songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
+    let d = await api('/api/playlists/' + encodeURIComponent(id));
+    let songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
+    if (!songs.length) {
+      d = await api('/api/playlists/' + encodeURIComponent(id));
+      songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
+    }
     indexTracks(songs);
     state.queue.context = songs;
     plSongs = songs;
@@ -2912,7 +2921,7 @@ function ctxTrack(e, id) {
     ${t && t.artist ? `<button onclick="openArtistByName('${esc(t.artist.replace(/'/g, "\\'"))}');closeCtx()">${ic('users', 14)} Go to artist</button>` : ''}
     ${t && t.albumId ? `<button onclick="openRelease('${esc(t.albumId)}');closeCtx()">${ic('disc', 14)} Go to album</button>` : ''}
     <button onclick="downloadTrack('${esc(id)}');closeCtx()">${ic('download', 14)} Download</button>
-    ${String(id).startsWith('sp:') ? `<button onclick="fetchFullAudio('${esc(id)}');closeCtx()">${ic('music', 14)} Full audio (YouTube)</button>` : ''}
+    ${String(id).startsWith('sp:') || String(id).startsWith('am:') ? `<button onclick="fetchFullAudio('${esc(id)}');closeCtx()">${ic('music', 14)} Full audio</button>` : ''}
     <button onclick="copyTrackLink('${esc(id)}');closeCtx()">${ic('copy', 14)} Copy link</button>
   </div>`;
   const menu = root.firstElementChild;
@@ -3255,6 +3264,25 @@ function syncRailExpandBtn() {
   ex.title = expanded ? 'Collapse menu' : 'Expand menu';
   ex.setAttribute('aria-label', expanded ? 'Collapse menu' : 'Expand menu');
 }
+let railHoverBound = false;
+function wireRailHover() {
+  if (railHoverBound) return;
+  railHoverBound = true;
+  const rail = $('#rail');
+  if (!rail) return;
+  if (!window.matchMedia('(hover: hover) and (min-width: 901px)').matches) return;
+  let openTimer = 0, closeTimer = 0;
+  rail.addEventListener('mouseenter', () => {
+    clearTimeout(closeTimer);
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => document.body.classList.add('rail-hover'), 100);
+  });
+  rail.addEventListener('mouseleave', () => {
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => document.body.classList.remove('rail-hover'), 200);
+  });
+}
 function wireChrome() {
   
   const navIcons = { home: 'home', explore: 'compass', library: 'listMusic', search: 'search' };
@@ -3275,6 +3303,7 @@ function wireChrome() {
     if (bottom) bottom.prepend(ex);
   }
   syncRailExpandBtn();
+  wireRailHover();
   $('#mSettingsBtn').innerHTML = ic('settings', 20);
   $('#railAvatar').innerHTML = ic('music', 18);
   applyTheme();

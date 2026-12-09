@@ -8,6 +8,7 @@ import urllib.parse
 
 import requests
 
+import music_api
 from music_api import detect_mood
 
 UA = {"User-Agent": "MusicAPI/3.6.0"}
@@ -213,6 +214,103 @@ def apple_get_track(track_id):
     if out:
         _cache_put(key, out)
     return out
+
+
+def _norm_title(s):
+    s = re.sub(r"\(.*?\)|\[.*?\]", " ", str(s or "").lower())
+    s = re.sub(r"feat\.?|ft\.?|featuring", " ", s)
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _youtube_full_audio(title, artist):
+    try:
+        import yt_dlp
+    except Exception:
+        return None
+    title = _norm_title(title or "")
+    q = f"{title} {artist} official audio".strip()
+    opts = {"quiet": True, "no_warnings": True,
+            "format": "bestaudio[ext=m4a]/bestaudio",
+            "noplaylist": True, "socket_timeout": 8,
+            "nocheckcertificate": bool(os.environ.get("YTDLP_NO_CHECK_CERT"))}
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(f"ytsearch1:{q}", download=False)
+        e = (info.get("entries") or [None])[0] if info else None
+        if not e or not e.get("url"):
+            return None
+        et = _norm_title(e.get("title", ""))
+        if title and f" {title} " not in f" {et} " and et != title:
+            return None
+        return {"play_url": e["url"], "id": str(e.get("id", "")),
+                "name": e.get("title", ""), "artist": e.get("uploader", "") or "",
+                "source": "youtube"}
+    except Exception:
+        return None
+
+
+def apple_full_audio(track_id):
+    tid = str(track_id or "").removeprefix("am:").strip()
+    if not tid.isdigit():
+        return None
+    key = f"am:fullaudio:{tid}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    track = apple_get_track(tid)
+    if not track:
+        return None
+    title = _norm_title(track.get("name", ""))
+    artist = str(track.get("artist", "") or "")
+    if not title:
+        return None
+    artist_l = artist.strip().lower()
+    cands = []
+    seen = set()
+    for q in (f"{title} {artist}".strip(), title):
+        try:
+            for c in (music_api.search_tracks(q, limit=5) or []):
+                cid = str(c.get("id", ""))
+                if cid and cid not in seen:
+                    seen.add(cid)
+                    cands.append(c)
+        except Exception:
+            continue
+    def _score(c):
+        url = c.get("play_url") or (c.get("downloadUrls") or [{}])[-1].get("url")
+        if not url:
+            return -1
+        ct = _norm_title(c.get("name", ""))
+        if ct != title and not ct.startswith(title) and not title.startswith(ct):
+            return -1
+        ca = str(c.get("artist", "") or "").strip().lower()
+        raw = str(c.get("name", "") or "").lower()
+        s = 3 if ct == title else 1
+        if artist_l and (artist_l in ca or ca in artist_l):
+            s += 3
+        if "karaoke" in raw or "instrumental" in raw:
+            s -= 4
+        return s
+    best = None
+    best_score = 2
+    for c in cands:
+        s = _score(c)
+        if s > best_score:
+            best_score = s
+            best = c
+    if best is not None and best_score >= 6:
+        url = best.get("play_url") or (best.get("downloadUrls") or [{}])[-1].get("url") or ""
+        if url:
+            out = {"play_url": url, "id": best.get("id", ""), "name": best.get("name", ""),
+                   "artist": best.get("artist", ""), "source": "jiosaavn"}
+            _cache_put(key, out)
+            return out
+    yt = _youtube_full_audio(track.get("name", ""), artist)
+    if yt:
+        _cache_put(key, yt)
+        return yt
+    return None
 
 
 def apple_get_album_tracks(album_id):
@@ -552,6 +650,16 @@ def apple_search_all(query, limit=10):
                         "source": "apple"})
         return out
 
+    def _artist_image(aid):
+        try:
+            d = _itunes(("/lookup", {"id": aid, "entity": "song", "limit": 1}))
+            for r in (d.get("results") or []):
+                if r.get("wrapperType") == "track":
+                    return _apple_artwork(r.get("artworkUrl100", ""))
+        except Exception:
+            pass
+        return ""
+
     def _artists():
         try:
             d = _itunes(("/search", {"term": q, "media": "music",
@@ -569,6 +677,11 @@ def apple_search_all(query, limit=10):
                         "image": "", "genre": str(r.get("primaryGenreName", "") or ""),
                         "url": str(r.get("artistLinkUrl", "") or ""),
                         "source": "apple"})
+        if out:
+            with ThreadPoolExecutor(max_workers=5) as ex:
+                imgs = list(ex.map(_artist_image, [str(a["id"]).removeprefix("am:") for a in out]))
+            for a, img in zip(out, imgs):
+                a["image"] = img or "/static/default-album.png"
         return out
 
     with ThreadPoolExecutor(max_workers=3) as ex:

@@ -105,12 +105,16 @@
   #mobileHeader.ios-header,
   #mobileNav.abb-bar,
   #miniPlayer .mp-seg {
-    background: rgba(35, 35, 40, 0.80);
+    background: var(--frost-bg-strong);
+    backdrop-filter: var(--frost-blur);
+    -webkit-backdrop-filter: var(--frost-blur);
   }
   body[data-lw-resolved="light"] #mobileHeader.ios-header,
   body[data-lw-resolved="light"] #mobileNav.abb-bar,
   body[data-lw-resolved="light"] #miniPlayer .mp-seg {
-    background: rgba(255, 255, 255, 0.80);
+    background: rgba(11, 11, 13, 0.11);
+    backdrop-filter: var(--frost-blur);
+    -webkit-backdrop-filter: var(--frost-blur);
   }
 
   

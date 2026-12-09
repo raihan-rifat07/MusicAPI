@@ -240,7 +240,9 @@
       if (XF.badgeTimer) { clearInterval(XF.badgeTimer); XF.badgeTimer = 0; }
       if (q) {
         q.classList.remove('lw-crossfading');
-        if (typeof window.qualityLabel === 'function') { q.textContent = window.qualityLabel(); }
+        var keep = state.playing && state.playing.audio_source === 'spotify-preview';
+        if (keep && typeof window.qualityLabel === 'function') { q.textContent = 'Preview • 30s — tap for full audio'; }
+        else q.style.display = 'none';
       }
     }
   }

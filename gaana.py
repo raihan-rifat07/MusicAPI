@@ -485,7 +485,7 @@ def search(query, item_type="all", limit=None):
     from urllib.parse import quote
     link = GAANA_BASE_URL + "/search/" + quote(str(query).strip())
     groups = []
-    for _attempt in range(3):
+    for _attempt in range(2):
         try:
             state = get_preloaded_state(fetch_text(link))
         except Exception as e:
@@ -495,7 +495,7 @@ def search(query, item_type="all", limit=None):
         groups = (((search_state.get("searchAll") or {}).get("data") or {}).get("gr") or [])
         if groups:
             break
-        time.sleep(3.0 * (_attempt + 1))
+        time.sleep(1.0 * (_attempt + 1))
     requested = str(item_type or "all").strip().lower()
     results, seen = [], set()
     for group in groups:
