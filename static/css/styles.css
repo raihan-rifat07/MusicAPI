@@ -14,6 +14,10 @@
   --frost-bg-strong: rgba(255, 255, 255, 0.20);
   --frost-blur: blur(12px);
   --frost-border: rgba(255, 255, 255, 0.14);
+  --rail-bg: rgba(255, 255, 255, 0.16);
+  --rail-border: rgba(255, 255, 255, 0.20);
+  --rail-hover: rgba(255, 255, 255, 0.24);
+  --rail-active: rgba(255, 255, 255, 0.28);
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.14);
   --ink: #F7F7F8;
@@ -87,6 +91,10 @@ html.light, html[data-theme="light"], body[data-theme="light"] {
   --frost-bg-strong: rgba(11, 11, 13, 0.20);
   --frost-blur: blur(12px);
   --frost-border: rgba(11, 11, 13, 0.14);
+  --rail-bg: rgba(11, 11, 13, 0.16);
+  --rail-border: rgba(11, 11, 13, 0.20);
+  --rail-hover: rgba(11, 11, 13, 0.24);
+  --rail-active: rgba(11, 11, 13, 0.28);
   --line: rgba(11, 11, 13, 0.08);
   --line-strong: rgba(11, 11, 13, 0.14);
   --ink: #0B0B0D;
@@ -161,8 +169,8 @@ a { color: inherit; text-decoration: none; }
   padding: 0 0 24px; user-select: none;
   height: auto; max-height: calc(100dvh - 24px);
   border-radius: 20px;
-  background: var(--frost-bg); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
-  border: 1px solid var(--frost-border);
+  background: var(--rail-bg); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
+  border: 1px solid var(--rail-border);
   overflow: hidden;
   transition: width 250ms var(--ease-spring), padding 250ms var(--ease-spring);
 }
@@ -191,9 +199,9 @@ a { color: inherit; text-decoration: none; }
   transition: opacity 180ms ease, max-width 300ms var(--ease-spring);
 }
 .rail-btn svg { width: 24px; height: 24px; display: block; flex: none; }
-.rail-btn:hover { background: var(--frost-bg); color: var(--ink); }
+.rail-btn:hover { background: var(--rail-hover); color: var(--ink); }
 .rail-btn:active { transform: scale(0.92); }
-.rail-btn.active { background: var(--frost-bg-strong); color: var(--ink); }
+.rail-btn.active { background: var(--rail-active); color: var(--ink); }
 .rail-btn.on { color: var(--accent); }
 #railAvatar {
   width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden;

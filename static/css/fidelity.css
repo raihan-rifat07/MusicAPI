@@ -106,6 +106,7 @@
 .hero-bars i:nth-child(4) { height: 14px; }
 .hero-radio-actions { display: flex; align-items: center; margin-top: 16px; }
 .hero-radio-actions .hero-play { margin-top: 0; }
+.hero-radio-actions .hero-next { margin-top: 0; }
 
 .hero-card .btn-white, .hero-play, .hero-pause {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; border-radius: 20px;
@@ -370,7 +371,7 @@
 }
 
 #nowPlaying .np-top-tabs, .now-playing .np-top-tabs {
-  position: absolute; top: 36px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 8px; z-index: 6; background: none; padding: 0;
 }
 #nowPlaying .np-tab, .now-playing .np-tab {
@@ -385,7 +386,7 @@
 @media (min-width: 901px) {
   #nowPlaying .np-body, .now-playing .np-body {
     display: flex; flex-direction: row; align-items: center;
-    padding: 96px 64px 120px;
+    padding: 124px 64px 120px;
   }
   #nowPlaying .np-left-col, .now-playing .np-left-col {
     order: 1; flex: 1 1 auto; width: auto; min-width: 0;

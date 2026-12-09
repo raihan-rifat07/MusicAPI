@@ -3243,15 +3243,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 
-function syncRailExpandBtn() {
-  const ex = $('#railExpand');
-  if (!ex) return;
-  const expanded = document.body.classList.contains('rail-expanded');
-  ex.innerHTML = ic(expanded ? 'chevL' : 'chevR', 20);
-  ex.dataset.label = expanded ? 'Collapse' : 'Expand';
-  ex.title = expanded ? 'Collapse menu' : 'Expand menu';
-  ex.setAttribute('aria-label', expanded ? 'Collapse menu' : 'Expand menu');
-}
 let railHoverBound = false;
 function wireRailHover() {
   if (railHoverBound) return;
@@ -3283,14 +3274,6 @@ function wireChrome() {
   $('#railTheme').dataset.label = 'Theme';
   $('#railSettings').innerHTML = ic('settings', 20);
   $('#railSettings').dataset.label = 'Settings';
-  if (!$('#railExpand')) {
-    const ex = document.createElement('button');
-    ex.id = 'railExpand';
-    ex.className = 'rail-btn';
-    const bottom = document.querySelector('.rail-bottom');
-    if (bottom) bottom.prepend(ex);
-  }
-  syncRailExpandBtn();
   wireRailHover();
   $('#mSettingsBtn').innerHTML = ic('settings', 20);
   $('#railAvatar').innerHTML = ic('music', 18);
@@ -3347,10 +3330,6 @@ function wireEvents() {
   let abbResizeT = null;
   window.addEventListener('resize', () => { clearTimeout(abbResizeT); abbResizeT = setTimeout(positionAbbHill, 120); });
   $('#railLogo').addEventListener('click', () => navigate({ type: 'home', nav: 'home' }));
-  $('#railExpand').addEventListener('click', () => {
-    document.body.classList.toggle('rail-expanded');
-    syncRailExpandBtn();
-  });
   $('#railEq').addEventListener('click', openEq);
   $('#railTheme').addEventListener('click', () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark'));
   $('#railSettings').addEventListener('click', openSettings);
