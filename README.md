@@ -471,6 +471,10 @@ No environment variables are required by the documented default configuration.
 | `LIRIQO_CLIENT_ID` | `musicapi-render-1` | Stable client id sent as the `X-Client-ID` header on every LiriQo lyrics request (LiriQo ToS §4, mandatory from 7 Jan 2027). Set it to your own fixed id if you self-host and want a distinct identity — keep it stable, never rotate it per request. Every request also sends `User-Agent: MusicAPI/<version>`. |
 | `SPOTIFY_FULL_AUDIO` | `1` | `0` disables the spotDL full-audio resolver for Spotify previews. |
 | `SOUNDCLOUD_CLIENT_ID` | *(discovered live)* | Optional SoundCloud app client id. Default: the resolver re-discovers the public web client_id from a SoundCloud page on first use (cached 30 min, refreshed on 401/403). Set this only if you have your own SoundCloud app credentials. |
+| `CF_CLEARANCE_URL` | *(unset = OFF)* | Optional self-hosted Cloudflare clearance service (e.g. `http://localhost:3000`). When set, Gaana/SoundCloud page fetches that return 403/503 retry once with a minted WAF session (cookie + headers), reused per origin for `CF_CLEARANCE_TTL_MS`. When unset, every fetch behaves exactly as before. The service speaks `POST /cf-clearance-scraper` — AyGemuy/cftoken-api (MIT) or 0xsongsu/cf-clearance-scraper (see its LICENSE); no solver code ships with MusicAPI. See `.env.example`. |
+| `CF_CLEARANCE_AUTH_TOKEN` | *(unset)* | Sent as `authToken` to the clearance service when it requires one. |
+| `CF_CLEARANCE_TIMEOUT_MS` | `45000` | Request timeout to the clearance service. |
+| `CF_CLEARANCE_TTL_MS` | `900000` | How long a minted WAF session is reused per origin (15 min). |
 
 For production deployment, configure the host and port according to the hosting provider.
 

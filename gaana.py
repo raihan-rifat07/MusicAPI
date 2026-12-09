@@ -8,6 +8,7 @@ import time
 import requests
 from Crypto.Cipher import AES
 
+from cf_clearance import cf_get
 from music_api import _clean_image_url, _dedupe_songs, _rank_songs, detect_mood
 
 UA = {"User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:49.0) Gecko/20100101 Firefox/49.0"}
@@ -83,7 +84,7 @@ def available():
 
 def fetch_text(link):
     _throttle()
-    r = requests.get(link, headers=UA, timeout=REQUEST_TIMEOUT)
+    r = cf_get(link, headers=UA, timeout=REQUEST_TIMEOUT)
     r.raise_for_status()
     return r.text
 

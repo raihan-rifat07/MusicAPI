@@ -9,6 +9,7 @@ import urllib.parse
 import requests
 
 import music_api
+from cf_clearance import cf_get
 from music_api import detect_mood
 
 UA = {"User-Agent": "MusicAPI/3.6.0"}
@@ -872,7 +873,7 @@ def _soundcloud_client_id(force_refresh=False):
             return _SC_CID["value"]
         cid = ""
         try:
-            r = requests.get(SC_PAGE, headers=SC_UA, timeout=15)
+            r = cf_get(SC_PAGE, headers=SC_UA, timeout=15)
             r.raise_for_status()
             cid = _extract_client_id(r.text)
         except Exception as e:
@@ -892,7 +893,7 @@ def _sc_get(path, params=None, force_refresh_cid=False):
     last_err = None
     for attempt in range(2):
         try:
-            r = requests.get(SC_API + path, params=q, headers=SC_UA, timeout=15)
+            r = cf_get(SC_API + path, params=q, headers=SC_UA, timeout=15)
             if r.status_code in (401, 403) and attempt == 0:
                 cid = _soundcloud_client_id(force_refresh=True)
                 if cid:
@@ -1103,8 +1104,8 @@ def sc_get_stream_url(track_id):
                 params = {"client_id": cid}
                 if secret:
                     params["secret_token"] = secret
-                r = requests.get(stream_endpoint, params=params,
-                                 headers=SC_UA, timeout=12)
+                r = cf_get(stream_endpoint, params=params,
+                           headers=SC_UA, timeout=12)
                 if r.status_code in (401, 403) and attempt == 0:
                     _soundcloud_client_id(force_refresh=True)
                     continue
