@@ -1,24 +1,5 @@
 #!/usr/bin/env node
-/**
- * Build-time minification for MusicAPI static assets.
- *
- * Minifies every file under static/js/ (terser) and static/css/
- * (clean-css) IN PLACE, with no sourcemaps. Run during the Docker
- * build (see Dockerfile, "assets" stage) so the deployed service
- * only ever serves minified bundles — the readable source stays in
- * the repo for maintenance and is never committed minified-over.
- *
- * Usage: node scripts/minify.js [repo-root]   (default: repo root)
- *
- * Safety notes:
- * - Terser mangles only local names; top-level names are kept, because
- *   the classic <script> files share globals with each other
- *   (e.g. app.js <-> lw-player.js). No `toplevel` mangling.
- * - clean-css runs at level 1 only (no rule restructuring); remote
- *   Google Fonts @imports are left untouched.
- * - Fails loudly (non-zero exit) if any file fails to minify or
- *   produces empty output, so a broken build never ships.
- */
+
 "use strict";
 
 const fs = require("fs");
@@ -34,7 +15,7 @@ async function minifyJs(file) {
   const src = fs.readFileSync(file, "utf8");
   const out = await minify(src, {
     compress: {},
-    mangle: {}, // top-level names preserved (shared globals across scripts)
+    mangle: {}, 
     format: { comments: false },
     sourceMap: false,
   });
@@ -55,10 +36,10 @@ function minifyCss(file) {
   if (!out.styles || !out.styles.trim()) {
     throw new Error(`${file}: empty output`);
   }
-  // clean-css keeps newlines inside linear() easing stops (e.g. the
-  // sileo spring curve). Collapse those so output is a single line.
-  // Only newlines inside linear(...) are touched — stops are comma
-  // separated, so joining lines cannot change the meaning.
+  
+  
+  
+  
   const css = out.styles.replace(/linear\([^;{}]*\)/g, (m) =>
     m.replace(/\s*\n\s*/g, "")
   );

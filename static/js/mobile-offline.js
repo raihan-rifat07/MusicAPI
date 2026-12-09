@@ -1,22 +1,10 @@
-/* MusicAPI 3.3.0 — LastWave-style offline cache (mobile only UI).
- *
- * Honest web subset of LastWave's "Download & cache for offline listening":
- * tracks the user explicitly caches are stored as audio bytes in IndexedDB
- * and play back from the local copy first (offline playback priority).
- * Nothing is cached implicitly and streamed-only songs are never presented
- * as offline — if it is not in the cache, it needs a connection.
- *
- * Fresh code only; nothing copied from LastWave-Native (GPL-3.0).
- * Loads AFTER app.js as a classic script. Desktop UI is untouched: every
- * visible element this module adds is gated to (max-width: 900px).
- * No localStorage keys are added; the only store is IndexedDB `wf_lw_offline`.
- */
+
 'use strict';
 
 (function () {
   var DB_NAME = 'wf_lw_offline';
   var DB_VERSION = 1;
-  var MAX_BYTES = 500 * 1024 * 1024; // 500 MB offline cap
+  var MAX_BYTES = 500 * 1024 * 1024; 
   var MOBILE_MQ = '(max-width: 900px)';
 
   var dbPromise = null;
@@ -26,16 +14,15 @@
   var playTrackWrapped = false;
   var wrapTries = 0;
 
-  /* id -> metadata (no blob); id -> blob: URL; id of the blob currently
-     loaded in the <audio> element (revoked only once playback moves on). */
+  
   var cachedMeta = new Map();
   var blobUrls = new Map();
   var activeBlob = null;
   var inFlight = new Set();
-  var currentJob = null; // playlist cache job {label, done, total, cached, skipped, failed[]}
+  var currentJob = null; 
   var lastJobResult = null;
 
-  /* ---------------- small helpers (no app.js dependency) ---------------- */
+  
 
   function escHtml(s) {
     if (typeof esc === 'function') { try { return esc(s); } catch (e) {} }
@@ -93,7 +80,7 @@
     return '<svg width="' + (size || 15) + '" height="' + (size || 15) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   }
 
-  /* ---------------- IndexedDB ---------------- */
+  
 
   function idbReq(req) {
     return new Promise(function (res, rej) {
@@ -162,7 +149,7 @@
     return Promise.resolve(cap);
   }
 
-  /* ---------------- core cache API ---------------- */
+  
 
   function resolveTrack(input) {
     if (!input) return null;
@@ -231,9 +218,7 @@
     }).then(function () {
       cachedMeta.delete(id);
       if (activeBlob && activeBlob.id === id) {
-        /* The track is playing right now: keep its blob URL alive until
-           playback moves to another track (revoked then). Only drop it
-           from the lookup map so it is never handed out again. */
+        
         blobUrls.delete(id);
       } else {
         var u = blobUrls.get(id);
@@ -363,7 +348,7 @@
             return { ok: true, size: r.blob.size };
           });
         }
-        return r; // already { ok: false, reason } from the fetch step
+        return r; 
       }).catch(function (e) {
         if (e && e.message && e.message.indexOf('offline cap') === -1 && e.message.indexOf('offline space') === -1) {
           return { ok: false, reason: (e && e.message) ? e.message : 'Network error while downloading' };
@@ -423,12 +408,7 @@
     });
   }
 
-  /* ---------------- offline-first playback ----------------
-     Wraps window.playTrack (zero app.js edits): when the track being
-     played has a cached copy, playTrack receives a clone whose play_url
-     is the local blob URL, so pickUrl() prefers it. The clone is repaired
-     afterwards so history / state.playing never keep a session-only
-     blob: URL (which would be dead after a reload). */
+  
 
   function setActiveBlob(id, url) {
     if (activeBlob && activeBlob.id !== id && activeBlob.url !== url) {
@@ -456,7 +436,7 @@
         h.track.downloadUrls = origTrack.downloadUrls || [];
         if (typeof saveHistory === 'function') saveHistory();
       }
-    } catch (e) { /* repair is best-effort; playback already started */ }
+    } catch (e) {  }
   }
   function wrapPlayTrack() {
     if (playTrackWrapped) return true;
@@ -489,7 +469,7 @@
     return true;
   }
 
-  /* ---------------- offline banner ---------------- */
+  
 
   function ensureBanner() {
     if (document.getElementById('lwOfflineBanner')) return;
@@ -515,7 +495,7 @@
     });
   }
 
-  /* ---------------- context menu: "Cache for offline" ---------------- */
+  
 
   function refreshCtxButtons() {
     document.querySelectorAll('#ctxRoot .ctx-menu [data-lw-cache]').forEach(function (btn) {
@@ -594,7 +574,7 @@
     injectCtxButton();
   }
 
-  /* ---------------- Library: Offline Downloads section ---------------- */
+  
 
   function onViewChanged() {
     var view = document.getElementById('view');
@@ -676,7 +656,7 @@
     } else if (t.hasAttribute('data-lw-pl')) {
       var plId = t.getAttribute('data-lw-pl');
       t.disabled = true;
-      cachePlaylist(plId).then(function () { /* toasts + refresh handled by cachePlaylist */ });
+      cachePlaylist(plId).then(function () {  });
     } else if (t.hasAttribute('data-lw-clear')) {
       if (t.getAttribute('data-armed') === '1') {
         t.removeAttribute('data-armed');
@@ -766,7 +746,7 @@
     });
   }
 
-  /* ---------------- init ---------------- */
+  
 
   function init() {
     if (initialized) return;

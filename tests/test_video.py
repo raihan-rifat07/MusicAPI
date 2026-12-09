@@ -1,11 +1,4 @@
-"""MusicAPI custom video player tests — live yt-dlp, no mocks.
 
-The player resolves a YouTube video's DIRECT streams (no embed): a
-video-only mp4 + an audio-only m4a, played in sync by the custom
-player. Verified live 2026-12-05: YouTube serves NO combined
-video+audio format for Starboy / Tum Hi Ho, so the resolve payload
-carries separate video[] + audio entries.
-"""
 import unittest
 
 from app import app

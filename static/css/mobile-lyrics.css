@@ -1,12 +1,7 @@
-/* LastWave-style lyrics + library styles for MusicAPI mobile (v3.3.0).
-   Fresh CSS — no code copied from LastWave-Native (GPL-3.0).
-   EVERYTHING in this file is inside @media (max-width: 900px):
-   desktop is untouched by design. Uses the app's own CSS variables
-   (--surface, --ink, --muted, --accent, --accent-ink, --raised) so
-   light/dark themes both work. */
+
 @media (max-width: 900px) {
 
-  /* ---------- NP lyrics toolbar (Share lyrics / Download .lrc) ---------- */
+  
   .lw-lyr-tools {
     position: sticky;
     top: 0;
@@ -15,7 +10,7 @@
     flex-wrap: wrap;
     gap: 8px;
     padding: 4px 2px 12px;
-    /* NP is forced dark, so the fade is dark in both app themes. */
+    
     background: linear-gradient(#0b0b0d 55%, transparent);
   }
   .lw-lyr-btn {
@@ -36,12 +31,10 @@
   .lw-lyr-btn:active { transform: scale(0.96); }
   .lw-lyr-btn svg { width: 15px; height: 15px; flex: none; }
 
-  /* .lrc button next to the MP3 download in the NP bottom bar is the
-     desktop entry point — on mobile the bar's MP3 button is hidden by
-     design, so this one stays hidden here too (toolbar has it). */
+  
   #npBottomBar #lwLrcBtn { display: none !important; }
 
-  /* ---------- Quick Picks (mobile Home) ---------- */
+  
   .lw-quick-picks .shelf-row { padding-bottom: 4px; }
   .lw-quick-picks .track-card { width: 148px; }
   .lw-quick-picks .card-cover { width: 148px; height: 148px; }
@@ -49,7 +42,7 @@
   .lw-quick-picks .card-title { font-size: 14px; }
   .lw-quick-picks .card-sub { font-size: 12px; }
 
-  /* ---------- Listening stats (mobile Library) ---------- */
+  
   .lw-stats {
     margin: 18px 0 8px;
     padding: 16px;
@@ -145,7 +138,7 @@
     color: var(--muted);
   }
 
-  /* ---------- playlist drag reorder ---------- */
+  
   .lw-drag-hint {
     padding: 8px 2px 0;
     font-size: 12.5px;

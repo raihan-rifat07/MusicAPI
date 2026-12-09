@@ -1,70 +1,41 @@
-/* ==========================================================================
-   MusicAPI v3.2.2 — mobile layout fixes (<=900px)
-   Loaded AFTER fidelity.css. Mobile ONLY — everything lives inside the
-   @media (max-width: 900px) block below; nothing here affects desktop.
 
-   What it fixes (measured live at 390x844 before writing):
-   - Now Playing: cover was 300x337 (width capped, height not), lyrics panel
-     shared the body's scroll so opening mid-song hid the first lines, and
-     the top tabs collided with the chrome buttons.
-   - Search rows: .sr-album (150px) + .sr-year (48px) made rows 654px wide.
-   - Coverflow: .cf-tabs started at x=-24.7 (clipped both sides, over the
-     iOS header) and .cf-card is position:relative with no .cf-track layout,
-     so the stage stacked 12 cards vertically (2206px tall).
-   - Playlist rows: .pl-row grid (32+48+1fr+180+120+60) overflowed 390px.
-   - Hero fan (210px) overlapped the Daily Mix title/play button.
-   - .suggest-pop is absolutely positioned but .search-head was not, so it
-     anchored to #main instead of the search bar.
-
-   NOT restyled here (owned by sibling files — do not duplicate):
-   - gooey bar/tabs split ......... search.css
-   - settings modal head/rows ..... settings.css
-   - spacing/padding/gaps ......... spacing.css
-   - NP comments view ............. comments.css
-   Specificity note: rules that must beat fidelity.css / spacing.css
-   use #id-prefixed selectors (#nowPlaying.open, #view, #cfStage) so they
-   win regardless of the final <link> order.
-   ========================================================================== */
 
 @media (max-width: 900px) {
 
-  /* ---------- Page-level overflow guard ---------- */
+  
   html, body { overflow-x: clip; }
 
-  /* ---------- Home: hero fan no longer overlaps the text ---------- */
+  
   .home-hero .hero-fan {
     width: 132px; height: 96px; right: 14px;
   }
   .home-hero .hero-fan img, .home-hero .hero-fan .fan-cover {
     width: 76px; height: 76px; top: 4px;
   }
-  /* Text column keeps clear of the fan (fan is 132px + 14px offset). */
+  
   .home-hero .hero-daily { padding-right: 156px; }
   .home-hero .hero-radio { padding-right: 20px; }
   .mood-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  /* ---------- Search: results rows fit 390px ---------- */
-  /* Anchor the suggest popup under the search bar (it is absolutely
-     positioned; without this it anchored to #main, far down the page). */
+  
+  
   .search-head { position: relative; }
-  /* Album/year columns are what made rows 654px wide — drop them on mobile. */
+  
   #view .sr-row .sr-album, #view .sr-row .sr-year { display: none; }
   #view .sr-row .sr-meta { flex: 1 1 0; min-width: 0; }
   #view .sr-row { min-width: 0; }
   #view .search-cols > * { min-width: 0; }
   #view .sr-artist-row .sr-artist-name { min-width: 0; }
 
-  /* ---------- Library: spines scroll, no giant covers ---------- */
+  
   .lib-shelf .lib-spine { flex: 0 0 64px; min-height: 320px; }
   .lib-shelf .lib-spine-text { max-height: 240px; }
   .lib-count-tabs .lib-count-tab, .lib-tabs .lib-tab { flex: none; }
 
-  /* ---------- Now Playing: fixed cover, lyrics scroll inside ---------- */
-  /* Top-right chrome buttons (queue / fullscreen) sat on top of the pill
-     tabs at 390px — the Queue tab covers Up Next, so hide the chrome. */
+  
+  
   #nowPlaying.open .np-chrome { display: none; }
-  /* Tabs: centered when they fit, scrollable when they don't (a 4th
-     Comments tab is wider than the viewport). */
+  
   #nowPlaying.open .np-top-tabs {
     position: static; transform: none;
     margin: 12px auto 0; max-width: calc(100vw - 24px);
@@ -72,9 +43,7 @@
   }
   #nowPlaying.open .np-top-tabs::-webkit-scrollbar { display: none; }
   #nowPlaying.open .np-top-tabs .np-tab { flex: none; }
-  /* Body becomes a fixed column: cover on top, lyrics head, then the
-     lyrics panel scrolling INSIDE itself. The body no longer scrolls, so
-     opening mid-song can't yank the cover and the first lines off-screen. */
+  
   #nowPlaying.open .np-body {
     flex-direction: column; align-items: stretch;
     overflow: hidden; padding: 64px 16px 92px; gap: 12px;
@@ -83,8 +52,7 @@
     order: 1; flex: none; width: 100%; max-width: 340px; height: auto;
     margin: 0 auto; align-items: center; justify-content: center;
   }
-  /* Square cover that always fits: width was capped at 300px but the
-     height stayed min(352px, 40vh), giving a 300x337 non-square cover. */
+  
   #nowPlaying.open .np-art {
     width: min(250px, 62vw); height: min(250px, 62vw); max-width: none;
     margin: 0 auto; transform: rotate(3deg);
@@ -98,38 +66,25 @@
   #nowPlaying.open .np-panel {
     flex: 1 1 auto; min-height: 0; overflow-y: auto;
     overscroll-behavior: contain; scroll-padding-top: 8px;
-    /* Live-test bug: the panel was 6668px tall with padding-bottom: 0,
-       so the last lines ran UNDER the bottom bar. 88px = 72px bar + 16px
-       gap, so the last line can rest clear of the bar. */
+    
     padding-bottom: 88px;
   }
-  /* The lines live in an inner .np-lyrics scroller (height:100%,
-     overflow-y:auto, padding 12vh 8px 30vh 8px in the base stylesheet).
-     Keep it constrained too, and normalize its padding on mobile: 16px
-     top so the FIRST lines sit right under the header instead of 12vh
-     down, and 0 bottom so it does not stack on top of the panel's 88px
-     (30vh + 88px would leave ~340px of dead space at max scroll). */
+  
   #nowPlaying.open .np-lyrics {
     height: 100%; max-height: 100%; overflow-y: auto;
     padding: 16px 8px 0;
   }
-  /* Bottom bar: slimmer transport pill + 44px round buttons so the seek
-     keeps ~120px at 390px instead of being squeezed to ~74px. */
+  
   #nowPlaying.open .np-bottom-bar { padding: 0 12px 24px; gap: 8px; }
   #nowPlaying.open .np-bottom-bar > button { width: 44px; height: 44px; }
   #nowPlaying.open .np-transport { width: 132px; height: 56px; }
   #nowPlaying.open .np-transport button { width: 44px; height: 56px; }
   #nowPlaying.open .np-transport .np-play { width: 44px; height: 44px; }
   #nowPlaying.open .np-bottom-bar .np-seek { min-width: 0; }
-  /* The "320kbps AAC" quality badge used to live inline in the seek's times
-     row and overflowed the ~114px mobile seek — it is now absolutely
-     positioned BELOW the times row (now-playing.css), centred under the seek
-     with pointer-events:none, so it no longer takes row space. Do NOT hide
-     it here: the old display:none rule made the badge invisible on phones
-     even though the new placement fits (bar has 40px bottom padding). */
+  
   #nowPlaying.open .np-bottom-bar .np-quality { display: inline-block; }
 
-  /* ---------- Album / Playlist detail: stacks, no overflow ---------- */
+  
   .detail-left .detail-title { overflow-wrap: break-word; }
   .detail-left .detail-actions { flex-wrap: wrap; }
   .detail-right .pl-head-row { grid-template-columns: 28px 1fr 52px; }
@@ -144,25 +99,22 @@
   .detail-right .pl-search { width: 100%; }
   .page-hero .hero-title { overflow-wrap: break-word; }
 
-  /* ---------- Coverflow: tabs clear the header, cards share one origin ---------- */
-  /* Tabs are absolutely positioned against #main: at top:36px they sat
-     over the iOS header and ran off both screen edges (x=-24.7..414.8). */
+  
+  
   #view .cf-tabs {
     top: 84px; max-width: calc(100vw - 32px);
     overflow-x: auto; scrollbar-width: none;
   }
   #view .cf-tabs::-webkit-scrollbar { display: none; }
   #view .cf-tabs button { flex: none; padding: 0 16px; font-size: 13px; }
-  /* The track had no layout and cards are position:relative, so 12 cards
-     stacked vertically into a 2206px stage. All cards now share one
-     centered origin; the JS translateX/rotateY arc spreads them. */
+  
   #cfStage { position: relative; }
   #cfStage .cf-track { position: relative; height: 300px; }
   #cfStage .cf-card {
     position: absolute; left: 50%; top: 0;
     width: 280px; height: 280px; margin-left: -140px;
   }
-  /* Prev/next buttons were completely unstyled (plain default buttons). */
+  
   #cfStage .cf-nav {
     position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
     width: 40px; height: 40px; border-radius: 50%;
@@ -174,7 +126,7 @@
   #cfStage .cf-nav.cf-next { right: 8px; }
   #cfStage .cf-nav svg { width: 20px; height: 20px; display: block; }
 
-  /* ---------- Settings modal shell (rows/head owned by settings.css) ---------- */
+  
   .modal-backdrop { padding: 16px; }
   .modal { max-height: calc(100dvh - 32px); }
 

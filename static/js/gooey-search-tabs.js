@@ -1,52 +1,4 @@
-/* gooey-search-tabs.js — dependency-free vanilla JS port of gooey-search-tabs v0.2.0 (MIT, by anl331).
- *
- * A morphing search bar with animated tab navigation. No React, no Framer
- * Motion, no build step. Pair with gooey-search-tabs.css.
- *
- * Usage:
- *   <link rel="stylesheet" href="gooey-search-tabs.css">
- *   <script src="gooey-search-tabs.js"></script>
- *   <script>
- *     const search = GooeySearchTabs.mount('#search', {
- *       tabs: [
- *         { label: '🔥 Popular', value: 'popular' },
- *         { label: '❤️ Favorites', value: 'favorites' },
- *       ],
- *       placeholder: 'Search...',
- *       gooey: true,
- *       onSearch: (value) => console.log('search:', value),
- *       onTabChange: (value) => console.log('tab:', value),
- *     })
- *   </script>
- *
- * API: GooeySearchTabs.mount(containerOrSelector, options) returns
- *   { setValue, getValue, setActiveTab, getActiveTab, setTabs, expand,
- *     collapse, isExpanded, setTheme, setGooey, destroy }
- * and GooeySearchTabs.animationPresets ({ smooth, bouncy, subtle, snappy }).
- *
- * Behavior mirrors the React component: collapsed it shows a search button
- * plus tabs; clicking expands into an input (pill -> blob -> bar morph, with
- * a gooey bridge connector when gooey=true). Enter fires onSearch, Escape
- * collapses and clears the (uncontrolled) value. The active tab indicator
- * slides between tabs. When tabs exist the wrapper width is locked to the
- * measured tabs width so the morph keeps a constant footprint.
- *
- * MusicAPI addition — `lockExpanded: true` (search view only): the bar
- * never collapses — Escape fires `onEscape` instead, and the X button
- * clears the input instead of collapsing — because the search view's
- * input must stay visible and keep typed text. Blur never collapses
- * (there is no blur handler); only Escape / X did, and both are rerouted
- * by this option.
- *
- * Deliberate differences from the React lib:
- * - No framer-motion: springs are a small rAF damped-oscillator below.
- * - `value` is supported as a controlled initial value only; after mount use
- *   setValue()/getValue(). setValue() does NOT fire onChange (silent setter).
- * - `style` accepts a plain object of CSS properties (incl. --gst-* vars).
- * - `theme` also accepts 'system' (follows prefers-color-scheme).
- * - Tab `icon` accepts an HTML string (e.g. an inline SVG) instead of a
- *   ReactNode. Labels are inserted as text (safe); icons as HTML.
- */
+
 (function (global) {
   'use strict';
 
@@ -61,16 +13,16 @@
   var CLOSE_SIZE = 44;
   var DEFAULT_INPUT_WIDTH = 220;
   var GAP = 8;
-  var FADE_DUR = 0.1; // seconds, matches the original
+  var FADE_DUR = 0.1; 
   var instanceCounter = 0;
 
   var reducedMotion =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* ------------------------------------------------------------------ */
-  /* Small helpers                                                       */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
   function el(tag, className) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -112,11 +64,11 @@
     return null;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Animation: rAF damped spring (bounce 0..1 -> damping ratio) or      */
-  /* ease-in-out tween when spring is off / reduced motion is on.        */
-  /* Returns { stop() }. onUpdate receives the current value.            */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
+  
+  
   function animateValue(from, to, opts, onUpdate, onDone) {
     var cancelled = false;
     var delayTimer = null;
@@ -146,8 +98,8 @@
         rafId = requestAnimationFrame(step);
         return;
       }
-      // Damped harmonic oscillator. bounce 0.1 -> zeta ~0.91 (barely any
-      // overshoot); bounce 0.6 -> zeta ~0.46 (visible bounce).
+      
+      
       var zeta = Math.max(0.05, 1 - opts.bounce * 0.9);
       var omega = (Math.PI * 2) / 0.5;
       var x = from - to;
@@ -186,9 +138,9 @@
     };
   }
 
-  /* ------------------------------------------------------------------ */
-  /* mount(container, options)                                           */
-  /* ------------------------------------------------------------------ */
+  
+  
+  
   function mount(container, options) {
     var root =
       typeof container === 'string'
@@ -260,7 +212,7 @@
       anims = [];
     }
 
-    /* ---------------- DOM ---------------- */
+    
     var wrapper = el('div', 'gooey-search-tabs-wrapper');
     if (options.className) wrapper.className += ' ' + options.className;
     if (options.classNames && options.classNames.container)
@@ -277,8 +229,8 @@
     }
     if (searchPosition === 'right') wrapper.style.flexDirection = 'row-reverse';
 
-    // Gooey filter (same params as the React lib). The feColorMatrix color
-    // is re-derived in updateGooeyColors() whenever the theme changes.
+    
+    
     var filterSvg = null;
     var gooMatrix = null;
     if (gooey) {
@@ -304,15 +256,15 @@
         '</filter></defs>';
       gooMatrix = filterSvg.querySelector('feColorMatrix');
       wrapper.appendChild(filterSvg);
-      // NOTE: the svg stays inside the wrapper only so destroy() can clean
-      // it up; it is 0x0 and absolutely positioned, so the filter that
-      // references it is unaffected.
+      
+      
+      
       wrapper.style.filter = 'url(#' + filterId + ')';
       wrapper.style.gap = '0';
       updateGooeyColors();
     }
 
-    // Bar: trigger + input wrapper.
+    
     var bar = el('div', 'gooey-search-tabs-bar');
     var trigger = el('button', 'gooey-search-tabs-trigger');
     if (options.classNames && options.classNames.searchButton)
@@ -335,7 +287,7 @@
     bar.appendChild(inputWrapper);
     wrapper.appendChild(bar);
 
-    // Gooey bridge between bar and right slot.
+    
     var bridge = null;
     var bridgeHeight = Math.max(4, Math.round(gooeyIntensity * 44));
     var totalOverlap = Math.round(gooeyIntensity * 15) * 2;
@@ -356,13 +308,13 @@
       wrapper.appendChild(bridge);
     }
 
-    // Right slot: tabs + close (grid overlay, like the original).
+    
     var rightSlot = null;
     var tabsContent = null;
     var indicator = null;
     var tabButtons = {};
     var closeBtn = null;
-    var closeSlot = null; // no-tabs variant, mounted only while expanded
+    var closeSlot = null; 
 
     function buildCloseButton() {
       var btn = el('button', 'gooey-search-tabs-close-content');
@@ -373,7 +325,7 @@
       btn.innerHTML = CLOSE_SVG;
       btn.addEventListener('click', function () {
         if (options.lockExpanded) {
-          // Search view: bar never collapses — X clears the query instead.
+          
           if (!controlledValue) internalValue = '';
           input.value = '';
           if (options.onChange) options.onChange('');
@@ -436,7 +388,7 @@
 
     root.appendChild(wrapper);
 
-    /* ---------------- state helpers ---------------- */
+    
     function currentValue() {
       return controlledValue ? options.value : internalValue;
     }
@@ -460,7 +412,7 @@
         wrapper.style.width = '';
         return;
       }
-      // Measure the natural tabs width, then lock the wrapper to it.
+      
       var w = BAR_COLLAPSED + GAP + tabsContent.scrollWidth;
       var max = availableWidth();
       if (w > max) w = max;
@@ -485,7 +437,7 @@
         var prev = indicator.style.transition;
         indicator.style.transition = 'none';
         placeIndicator(btn);
-        void indicator.offsetWidth; // reflow
+        void indicator.offsetWidth; 
         indicator.style.transition = prev;
       } else {
         placeIndicator(btn);
@@ -526,9 +478,9 @@
       updateGooeyColors();
     }
 
-    // The goo layer's constant color must match the bar background, so the
-    // bridge merges invisibly. Recomputed on theme change (the React lib
-    // re-renders the filter on theme change for the same reason).
+    
+    
+    
     function updateGooeyColors() {
       if (!gooMatrix) return;
       var rgb = resolveGooeyRgb();
@@ -568,7 +520,7 @@
       }, 60);
     }
 
-    /* ---------------- expand / collapse ---------------- */
+    
     function handleExpand() {
       if (expanded || destroyed) return;
       expanded = true;
@@ -578,7 +530,7 @@
       if (options.onExpandedChange) options.onExpandedChange(true);
       dipBridge();
       stopAnims();
-      // No-tabs variant: mount the close slot.
+      
       if (!hasTabs()) mountCloseSlot();
       var target = getInputExpandedWidth();
       var cap = Math.max(
@@ -605,7 +557,7 @@
 
     function handleCollapse() {
       if (!expanded || destroyed) return;
-      if (options.lockExpanded) return; // search view: bar stays expanded
+      if (options.lockExpanded) return; 
       expanded = false;
       wrapper.setAttribute('data-expanded', 'false');
       trigger.setAttribute('aria-label', 'Open search');
@@ -633,8 +585,8 @@
         )
       );
       inputWrapper.style.opacity = '0';
-      // Collapse the right slot back to the tabs width with a spring,
-      // after the fade delay (mirrors the React effect).
+      
+      
       if (hasTabs() && rightSlot && lockedWidth) {
         var targetRsWidth = lockedWidth - BAR_COLLAPSED - GAP;
         if (collapseTimer) clearTimeout(collapseTimer);
@@ -687,7 +639,7 @@
       }, 160);
     }
 
-    /* ---------------- events ---------------- */
+    
     function handleTabClick(value) {
       if (!controlledTab) internalActiveTab = value;
       moveIndicator(true);
@@ -711,8 +663,8 @@
           if (options.onSearch) options.onSearch(currentValue());
         } else if (e.key === 'Escape') {
           if (options.lockExpanded) {
-            // Search view: never collapse — let the app hide the
-            // dropdown / cancel the running search instead.
+            
+            
             if (options.onEscape) options.onEscape();
           } else {
             handleCollapse();
@@ -738,7 +690,7 @@
       else if (mq.addListener) mq.addListener(mediaListener);
     }
 
-    /* ---------------- init ---------------- */
+    
     if (expanded) {
       inputWrapper.style.opacity = '1';
       if (!hasTabs()) mountCloseSlot();
@@ -758,7 +710,7 @@
       moveIndicator(false);
     });
 
-    /* ---------------- public API ---------------- */
+    
     return {
       setValue: function (v) {
         if (!controlledValue) internalValue = v;
@@ -782,7 +734,7 @@
           rightSlot.replaceChild(fresh, oldTabs);
           tabsContent = fresh;
         } else if (hasTabs()) {
-          // Tabs added after mount without tabs: rebuild the right slot.
+          
           rightSlot = el('div', 'gooey-search-tabs-right-slot');
           rightSlot.appendChild(buildTabs());
           closeBtn = buildCloseButton();
@@ -807,9 +759,9 @@
         applyTheme(t);
       },
       setGooey: function (on) {
-        // Toggles the gooey rendering only if the filter was rendered at
-        // mount (gooey:true). Mount with gooey:false and there is no filter
-        // to turn on — re-mount instead.
+        
+        
+        
         gooey = !!on;
         if (on && filterSvg) {
           wrapper.setAttribute('data-gooey', '');

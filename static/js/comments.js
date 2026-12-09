@@ -1,25 +1,13 @@
-/* MusicAPI v3.2.2 — Now Playing Comments (local-only, no server, no fake data).
- *
- * Per-track comments stored in localStorage (wf_comments via the app's
- * `store` helper). Every comment/reply is written by the user on this
- * device: name is always "You", likes start at 0, timestamps are real.
- * Nothing is ever seeded — a track with no comments shows the empty state.
- *
- * Loaded after app.js; all functions here run only after app.js is loaded
- * (renderNpComments is called from renderNpPanel). Globals from app.js
- * (esc, $, $$, state, toast) are resolved at call time with local fallbacks.
- * NOTE: app.js declares state/store as top-level const, which does NOT
- * attach to window — resolve them as bare identifiers, not window.state.
- */
+
 
 (function () {
   'use strict';
 
-  var KEY = 'comments';        // -> localStorage wf_comments
+  var KEY = 'comments';        
   var SORT_KEY = 'comments_sort';
   var MY_NAME = 'You';
 
-  /* ----- tiny fallbacks so this file works even if loaded standalone ----- */
+  
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) {
@@ -38,7 +26,7 @@
     try {
       if (typeof window.store !== 'undefined' && window.store.set) { window.store.set(KEY, all); return; }
       localStorage.setItem('wf_' + KEY, JSON.stringify(all));
-    } catch (e) { /* storage full/blocked — comments just don't persist */ }
+    } catch (e) {  }
   }
   function loadSort() {
     try {
@@ -50,14 +38,12 @@
     try {
       if (typeof window.store !== 'undefined' && window.store.set) { window.store.set(SORT_KEY, v); return; }
       localStorage.setItem('wf_' + SORT_KEY, v);
-    } catch (e) { /* ignore */ }
+    } catch (e) {  }
   }
 
-  /* ----- data ----- */
+  
   function trackId() {
-    /* app.js declares state as top-level const (classic scripts share the
-       global lexical scope, but const does NOT attach to window) — so
-       window.state is always undefined. Resolve the bare identifier. */
+    
     var st = (typeof state !== 'undefined' ? state : (window.state || {}));
     var t = st.playing;
     return t && t.id ? String(t.id) : null;
@@ -90,10 +76,10 @@
   function sorted(list, sort) {
     var copy = list.slice();
     if (sort === 'latest') return copy.sort(function (a, b) { return b.ts - a.ts; });
-    return copy.sort(function (a, b) { return (b.likes - a.likes) || (b.ts - a.ts); }); // Top
+    return copy.sort(function (a, b) { return (b.likes - a.likes) || (b.ts - a.ts); }); 
   }
 
-  /* ----- render ----- */
+  
   function commentRowHTML(c, tid, isReply) {
     var likes = c.likes || 0;
     return '<div class="cm-row' + (isReply ? ' cm-reply' : '') + '" data-cid="' + esc(c.id) + '">' +
@@ -129,14 +115,14 @@
     var countLabel = total === 0 ? 'No comments yet' : total + (total === 1 ? ' comment' : ' comments');
 
     var html = '<div class="cm-wrap" data-tid="' + esc(tid) + '">';
-    // toolbar: Top / Latest + count + Write Comment (mirrors YPM comments header)
+    
     html += '<div class="cm-toolbar">' +
       '<button class="cm-tab' + (sort === 'top' ? ' active' : '') + '" data-action="sort" data-sort="top">Top</button>' +
       '<button class="cm-tab' + (sort === 'latest' ? ' active' : '') + '" data-action="sort" data-sort="latest">Latest</button>' +
       '<span class="cm-count">' + esc(countLabel) + '</span>' +
       '<button class="cm-write-btn" data-action="toggle-composer">\u270E Write Comment</button>' +
       '</div>';
-    // composer (hidden until Write Comment is tapped)
+    
     html += '<div class="cm-composer" hidden>' +
       '<div class="cm-avatar" aria-hidden="true">Y</div>' +
       '<div class="cm-composer-main">' +
@@ -145,7 +131,7 @@
           '<button class="cm-cancel" data-action="cancel-composer">Cancel</button>' +
           '<button class="cm-post" data-action="post">Post</button>' +
         '</div></div></div>';
-    // list / empty state
+    
     if (!total) {
       html += '<div class="cm-empty">' +
         '<div class="cm-empty-title">No comments yet</div>' +
@@ -170,7 +156,7 @@
   }
 
   function bindPanel(panel, tid) {
-    // one delegated click handler per render (panel innerHTML is replaced each time)
+    
     panel.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-action]');
       if (!btn || !panel.contains(btn)) return;
@@ -214,7 +200,7 @@
       var list2 = getComments(tid);
 
       if (action === 'like') {
-        // top-level comment or a reply? replies live inside their parent's .replies
+        
         var done = false;
         for (var i = 0; i < list2.length && !done; i++) {
           if (list2[i].id === cid) {
@@ -239,7 +225,7 @@
       if (action === 'delete') {
         var kept = [];
         for (var k = 0; k < list2.length; k++) {
-          if (list2[k].id === cid) continue; // deleting a comment deletes its replies too
+          if (list2[k].id === cid) continue; 
           if (Array.isArray(list2[k].replies)) {
             list2[k].replies = list2[k].replies.filter(function (r) { return r.id !== cid; });
           }
@@ -291,6 +277,6 @@
     });
   }
 
-  // exposed for app.js renderNpPanel()
+  
   window.renderNpComments = renderNpComments;
 })();

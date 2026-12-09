@@ -1,35 +1,4 @@
-"""LiriQo lyrics backend — first source for MusicAPI's /api/lyrics.
 
-LiriQo: https://github.com/AlFarrizi-Studio/LiriQo
-The repo ships docs + a JS parser only; the lyrics come from its hosted
-public API (no API key):
-    GET https://api.liriqo-alfarrizi.my.id/v1/lyrics
-    params: title + artist, duration (seconds), isrc, v (YouTube video id),
-            url (YouTube/Spotify track URL), Q (free query), fast / full
-    response: {metadata, count, primary: {provider, syncLevel, tier,
-               upstreamProvider, plain, timed: [{id, text, start, end,
-               words: [{text, start, end}]}]}, tracks: [...]}
-10 providers (Apple Music, Unison, NetEase, PetitLyrics, KuGou, Kuwo,
-Migu, QQ, LRCLib, YouTube Music); quality tiers Jagorawi (syllable/word)
-> Cipali (line) > Bocimi (plain). Timestamps are absolute milliseconds.
-
-Headers (LiriQo Terms of Service §4 — mandatory from 7 Jan 2027, sent
-from now): every request carries a truthful
-    User-Agent: MusicAPI/<version>
-and a stable
-    X-Client-ID: <id>
-X-Client-ID comes from the LIRIQO_CLIENT_ID env var when set, else the
-fixed default below. It is NEVER generated per request and NEVER rotated
-— one id per MusicAPI installation. How to change it is documented in
-README.md (Environment Variables).
-
-Rate limits: on 429 honour Retry-After (capped at 30s), at most 2
-attempts; on 5xx one retry after 2s backoff. Never floods.
-
-On miss/failure this module returns None and app.py falls back to the
-existing LRCLib lookup — LiriQo never breaks the old lyrics behaviour.
-No DRM bypass, no tokens/cookies collected or stored.
-"""
 
 import os
 import threading
@@ -37,14 +6,14 @@ import time
 
 import requests
 
-# Keep in sync with the version string in app.py (/api/health).
-APP_VERSION = "3.5.0"
+
+APP_VERSION = "3.6.0"
 BASE_URL = "https://api.liriqo-alfarrizi.my.id/v1"
 USER_AGENT = f"MusicAPI/{APP_VERSION}"
 
-# Stable per-installation id. Env override for self-hosters who want their
-# own id; the default is fixed in code so every request from this install
-# sends the same value.
+
+
+
 DEFAULT_CLIENT_ID = "musicapi-render-1"
 
 REQUEST_TIMEOUT = 30
@@ -52,7 +21,7 @@ _CACHE_TTL = 180
 _CACHE_MAX = 200
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
-_MISS = object()  # cached "no lyrics" — distinct from "not cached"
+_MISS = object()                                                   
 
 PROVIDER_NAMES = {
     "apple_music_liriqo": "Apple Music",
@@ -94,7 +63,7 @@ def _cache_put(key, value):
 
 
 def ping():
-    """Health check: returns the parsed /v1/health JSON, or None."""
+
     try:
         r = requests.get(f"{BASE_URL}/health", headers=headers(),
                          timeout=10)
@@ -106,7 +75,7 @@ def ping():
 
 
 def _norm_track(track):
-    """Normalize one LiriQo primary track to MusicAPI's lyrics shape."""
+
     if not track:
         return None
     timed = track.get("timed") or []
@@ -150,8 +119,7 @@ def _norm_track(track):
 
 def get_lyrics(title, artist, duration=None, isrc=None,
                youtube_id=None, spotify_url=None):
-    """Fetch lyrics from LiriQo. Returns the normalized dict, or None on
-    miss / failure (caller falls back to LRCLib)."""
+
     title = (title or "").strip()
     artist = (artist or "").strip()
     if not title or not artist:
@@ -184,7 +152,7 @@ def get_lyrics(title, artist, duration=None, isrc=None,
             print(f"LiriQo request failed ({title!r}): {e}")
             break
         if r.status_code == 429:
-            # Honour Retry-After, bounded: at most 2 retries, cap 30s.
+
             try:
                 wait = float(r.headers.get("Retry-After") or 5)
             except ValueError:
@@ -217,7 +185,7 @@ def get_lyrics(title, artist, duration=None, isrc=None,
         return None
     result = _norm_track(data.get("primary"))
     if result is None:
-        # No usable primary track (count 0 / primary null) — a miss.
+
         _cache_put(key, _MISS)
         return None
     _cache_put(key, result)

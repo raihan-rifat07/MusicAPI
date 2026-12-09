@@ -1,13 +1,8 @@
-/* MusicAPI v3.2.0 — YesPlayMusic-style theme.
-   Fresh stylesheet written for this app. Design tokens/layout follow the
-   YPM 3.0 design language (dark ground, 72px icon rail, floating segmented
-   player, cover-color pages, 6 accents, Archivo, squircle radii).
-   Keeps every class/id the app JS renders (v3.1.0 content classes + the
-   v3.2.0 contract hooks). No copied code. */
+
 
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap');
 
-/* ---------- Tokens ---------- */
+
 :root {
   --font-sans: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --ground: #0B0B0D;
@@ -32,11 +27,11 @@
   --shadow-dock: 0 24px 60px rgba(0, 0, 0, 0.70), 0 6px 20px rgba(0, 0, 0, 0.45);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --rail-w: 72px;
-  --rail-gap: 12px; /* floating rail: gap from the viewport edge */
-  --rail-w-expanded: 208px; /* rail width with icon + label rows */
-  --sc-w: 360px; /* sidecar (lyrics / Up Next) width; shrinks on narrower screens */
+  --rail-gap: 12px; 
+  --rail-w-expanded: 208px; 
+  --sc-w: 360px; 
   color-scheme: dark;
-  /* Legacy aliases (v3.1.0 var names, mapped to the new tokens) */
+  
   --color-bg: var(--ground);
   --color-surface: var(--surface);
   --color-surface-variant: var(--raised);
@@ -77,7 +72,7 @@
   --sidebar-item-hover: var(--surface);
 }
 
-/* Light theme (html.light kept for the v3.1.0 toggle; body/html[data-theme] per contract) */
+
 html.light, html[data-theme="light"], body[data-theme="light"] {
   --ground: #FFFFFF;
   --surface: #F4F4F5;
@@ -104,7 +99,7 @@ html.light, html[data-theme="light"], body[data-theme="light"] {
   color-scheme: light;
 }
 
-/* Accents — dark values; light values follow below. Default is lilac. */
+
 html[data-accent="sky"], body[data-accent="sky"] { --accent: #8EC5FF; --accent-soft: rgba(142, 197, 255, 0.16); }
 html[data-accent="mint"], body[data-accent="mint"] { --accent: #8FE3C0; --accent-soft: rgba(143, 227, 192, 0.16); }
 html[data-accent="sun"], body[data-accent="sun"] { --accent: #F6C453; --accent-soft: rgba(246, 196, 83, 0.16); }
@@ -117,7 +112,7 @@ html.light[data-accent="sun"], html[data-theme="light"][data-accent="sun"], body
 html.light[data-accent="rose"], html[data-theme="light"][data-accent="rose"], body[data-theme="light"][data-accent="rose"] { --accent: #D6406A; --accent-soft: rgba(214, 64, 106, 0.14); }
 html.light[data-accent="flame"], html[data-theme="light"][data-accent="flame"], body[data-theme="light"][data-accent="flame"] { --accent: #D9601E; --accent-soft: rgba(217, 96, 30, 0.14); }
 
-/* ---------- Base ---------- */
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
 body {
@@ -139,19 +134,19 @@ a { color: inherit; text-decoration: none; }
 ::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.35); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------- App shell ---------- */
+
 #app { position: relative; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; background: var(--ground); }
 .page, #main { margin-left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); height: 100%; overflow-y: auto; overflow-x: hidden; position: relative; background: var(--ground); transition: margin-left 300ms var(--ease-spring), margin-right 300ms var(--ease-spring); }
 .view { padding: 28px 36px 150px; animation: view-in 180ms var(--ease-spring); max-width: 1280px; margin: 0 auto; }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-/* Bottom gradient fade above the floating player bar */
+
 .page-fade {
   position: fixed; left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); right: 0; bottom: 0; height: 110px; z-index: 30;
   background: linear-gradient(180deg, transparent 0%, var(--ground) 55%, var(--ground) 100%);
   pointer-events: none; transition: left 300ms var(--ease-spring), right 300ms var(--ease-spring);
 }
 
-/* ---------- Left icon rail (72px) — floating card, not a docked strip ---------- */
+
 .rail, #rail {
   position: fixed; left: var(--rail-gap); top: var(--rail-gap); bottom: var(--rail-gap); width: var(--rail-w); z-index: 50;
   display: flex; flex-direction: column; align-items: center;
@@ -180,8 +175,7 @@ a { color: inherit; text-decoration: none; }
   display: flex; align-items: center; justify-content: center; gap: 12px;
   color: var(--muted); transition: background 160ms, color 160ms, transform 120ms;
 }
-/* Rail labels come from data-label (set in wireChrome) so icon rewrites
-   in applyTheme() can never wipe them. Hidden while icons-only. */
+
 .rail-btn::after {
   content: attr(data-label); display: none;
   font-size: 14px; font-weight: 600; color: var(--ink);
@@ -201,9 +195,7 @@ a { color: inherit; text-decoration: none; }
 #railAvatar img { width: 100%; height: 100%; object-fit: cover; }
 #railAvatar svg { width: 20px; height: 20px; }
 
-/* ---------- Rail expanded (icon + label) — desktop only ----------
-   Nothing collapses the rail when the sidecar opens: expanded is purely
-   user-controlled via the #railExpand toggle (wireChrome/wireEvents). */
+
 @media (min-width: 901px) {
   body.rail-expanded .rail, body.rail-expanded #rail { width: var(--rail-w-expanded); align-items: stretch; padding: 20px 12px 24px; }
   body.rail-expanded .rail-nav, body.rail-expanded .rail-bottom { align-items: stretch; }
@@ -217,7 +209,7 @@ a { color: inherit; text-decoration: none; }
   body.rail-expanded .miniplayer, body.rail-expanded #miniPlayer { left: calc(var(--rail-gap) + var(--rail-w-expanded) + var(--rail-gap)); }
 }
 
-/* Legacy sidebar item (kept in case JS renders playlist rows with it) */
+
 .nav-item {
   position: relative; width: 100%; display: flex; align-items: center; gap: 10px;
   padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 500;
@@ -231,7 +223,7 @@ a { color: inherit; text-decoration: none; }
 .nav-item:hover .nav-play { display: flex; }
 .nav-item:hover .nav-count { display: none; }
 
-/* ---------- Floating segmented mini player ---------- */
+
 .miniplayer, #miniPlayer {
   position: absolute; left: calc(var(--rail-gap) + var(--rail-w) + var(--rail-gap)); right: 0; bottom: 16px; z-index: 45;
   display: flex; justify-content: center; align-items: flex-end; gap: 6px;
@@ -247,7 +239,7 @@ a { color: inherit; text-decoration: none; }
 }
 html.light .mp-seg, html[data-theme="light"] .mp-seg, body[data-theme="light"] .mp-seg { border-color: rgba(0, 0, 0, 0.06); }
 
-/* Now segment: cover + title/artist + heart + download */
+
 .mp-now, #mpNow { width: 264px; padding: 8px; gap: 12px; cursor: pointer; }
 .mp-art, #mpArt {
   width: 48px; height: 48px; flex: none; border-radius: 14px; overflow: hidden;
@@ -270,7 +262,7 @@ html.light .mp-seg, html[data-theme="light"] .mp-seg, body[data-theme="light"] .
 .mp-heart.liked { color: var(--heart); }
 .mp-heart.liked svg { fill: var(--heart); }
 
-/* Progress segment: played fill + lyric line on hover + times */
+
 .mp-progress, #mpProgress { width: 300px; position: relative; overflow: hidden; cursor: pointer; display: block; padding: 0; }
 .mp-track, #mpTrack { position: absolute; inset: 0; }
 .mp-track canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -303,7 +295,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 .mp-progress:hover .mp-times { transform: translateY(9px); }
 .mp-progress:hover .mp-times span:first-child { color: var(--muted); }
 
-/* Icon segments: shuffle / repeat / queue */
+
 .mp-shuffle, .mp-repeat, .mp-queue {
   width: 52px; justify-content: center; color: var(--muted);
   transition: background 120ms, color 120ms;
@@ -316,7 +308,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
   width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
 }
 
-/* Controls segment: prev / play / next */
+
 .mp-controls { width: 156px; justify-content: center; padding: 0; }
 .mp-controls button {
   width: 52px; height: 64px; display: flex; align-items: center; justify-content: center;
@@ -329,7 +321,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 .mp-ctrl svg { width: 24px; height: 24px; display: block; }
 .mp-play svg { width: 28px; height: 28px; display: block; }
 
-/* Volume segment: icon + vertical popover that expands upward */
+
 .mp-volume, #mpVolume { width: 52px; justify-content: center; position: relative; }
 .mp-vol-btn, #mpMute {
   width: 52px; height: 64px; display: flex; align-items: center; justify-content: center;
@@ -356,7 +348,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 }
 .mp-vol-num { font-size: 13px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 8px; }
 
-/* ---------- Toasts ---------- */
+
 .toast-wrap, #toasts {
   position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); z-index: 120;
   display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
@@ -369,7 +361,7 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
 }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-/* ---------- Right sidecar drawer (360px) ---------- */
+
 .sidecar, #sidecar {
   position: absolute; top: 0; right: 0; bottom: 0; width: var(--sc-w); z-index: 35;
   transform: translateX(105%); transition: transform 300ms var(--ease-spring);
@@ -378,29 +370,19 @@ html.light .mp-fill, html[data-theme="light"] .mp-fill, body[data-theme="light"]
   display: flex; flex-direction: column;
 }
 html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"] .sidecar { background: rgba(250, 250, 252, 0.92); }
-/* ROOT CAUSE (close bug, 2026-12-04): the base rule above is written as
-   `.sidecar, #sidecar` — the `#sidecar` branch has ID specificity (1,0,0),
-   which beats `.sidecar.open` (0,2,0). So the panel NEVER slid in: it sat
-   translated 105% off-viewport, its × 378px past the right edge, and no
-   real mouse click could ever land on it (elementFromPoint → null there).
-   The listener itself was fine — JS .click(), Esc and the Up Next toggle
-   all closed it. The open rule MUST carry the ID too. */
+
 #sidecar.open, .sidecar.open { transform: translateX(0); }
-/* Sidecar open (desktop only): the page shrinks instead of being covered —
-   title/thumbnail, player song info, headings and cards stay on-screen. */
+
 @media (min-width: 901px) {
   body.sc-open .page, body.sc-open #main { margin-right: var(--sc-w); }
   body.sc-open .page-fade { right: var(--sc-w); }
   body.sc-open .miniplayer, body.sc-open #miniPlayer { right: var(--sc-w); }
 }
-/* Narrower sidecar so 1313–1400px screens keep room for content. */
+
 @media (max-width: 1400px) {
   :root { --sc-w: 320px; }
 }
-/* With the sidecar open the player segments (964px fixed) overflow the
-   space left at <=1500px — shrink the progress segment so nothing clips.
-   Rail expanded too: also drop shuffle/repeat (same as the <=640px rule)
-   — otherwise the outer segments still clip ~50px each side at 1313px. */
+
 @media (min-width: 901px) and (max-width: 1500px) {
   body.sc-open #miniPlayer .mp-progress { width: 200px; }
   body.sc-open.rail-expanded #miniPlayer .mp-shuffle,
@@ -416,7 +398,7 @@ html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"]
 .sc-art { width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; margin-bottom: 14px; box-shadow: var(--shadow-card); background: var(--raised); }
 .sc-art img { width: 100%; height: 100%; object-fit: cover; }
 .sc-lyrics { font-size: 17px; font-weight: 700; line-height: 1.5; }
-/* Lyrics source attribution (Liriqo / LRCLib) — small muted line above the lines. */
+
 .lyrics-src { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; margin: 2px 0 14px; }
 .sc-lyrics .lyr-line, .sc-lyrics .lyric-line {
   padding: 7px 0; color: rgba(247, 247, 248, 0.28); cursor: pointer;
@@ -449,7 +431,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .q-row.playing .t { color: var(--accent); }
 .q-row .q-badge { font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
 
-/* ---------- Now Playing full-screen ---------- */
+
 .now-playing, #nowPlaying {
   position: fixed; inset: 0; z-index: 80; display: none; overflow: hidden;
   background:
@@ -464,9 +446,9 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
   --line: rgba(255, 255, 255, 0.14);
   color: #fff;
 }
-/* v3.2.1: ID selector so .open beats the #nowPlaying{display:none} rule (JS inline display still wins when set) */
+
 #nowPlaying.open, .now-playing.open { display: block; }
-/* Cover-color gradient layer (contract hook; JS may inject this div) */
+
 .np-bg {
   position: absolute; inset: 0; z-index: 0;
   background: linear-gradient(180deg, var(--cover-color, #242428) 0%, transparent 65%), var(--ground);
@@ -488,7 +470,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 18px; transition: opacity 300ms;
 }
-/* v3.2.1: opacity-only — chrome stays the hit target so it can unhide (JS fades via inline opacity; pointer-events:none deadlocked it) */
+
 .np-chrome.hidden { opacity: 0; }
 .np-chrome .np-left, .np-chrome .np-right { display: flex; align-items: center; gap: 8px; }
 .np-icon-btn {
@@ -579,14 +561,12 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-bottom-row button svg { width: 18px; height: 18px; display: block; }
 .np-bottom-row input[type=range] { width: 130px; accent-color: #fff; height: 4px; cursor: pointer; }
 .np-right-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-/* ---------- Custom video player (BeegAPI-style controls) ---------- */
-/* Own <video> + hidden <audio> (YouTube serves no combined stream, so
-   video-only mp4 + audio-only m4a play in sync). No YouTube embed. */
+
+
 .av-toggle { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .av-toggle .av-btn { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.65); white-space: nowrap; }
 .av-toggle .av-btn.active { background: rgba(255, 255, 255, 0.92); color: #000; }
-/* Toggle sits in the NP tabs row (reachable on mobile too). On mobile the
-   row scrolls horizontally, so the toggle sticks to its right edge. */
+
 #npTopTabs .av-toggle { margin-left: 4px; flex: none; align-self: center; position: sticky; right: 0; }
 .mv-wrap { position: relative; width: 100%; max-width: 900px; margin: auto; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65); }
 .mv-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
@@ -621,7 +601,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .mv-err-actions { display: flex; gap: 10px; margin-top: 6px; }
 .mv-err-btn { padding: 9px 18px; border-radius: 999px; background: #fff; color: #000; font-size: 14px; font-weight: 700; }
 .mv-err-btn.ghost { background: rgba(255, 255, 255, 0.16); color: #fff; }
-/* Video mode: cover art + audio transport hide; video takes the column. */
+
 #nowPlaying.av-video #npArt, #nowPlaying.av-video .np-meta { display: none; }
 #nowPlaying.av-video #npBottomBar { display: none; }
 .np-tabs, #npTabs {
@@ -637,7 +617,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-tabs button.active, .np-tab.active { background: rgba(255, 255, 255, 0.92); color: #000; }
 .np-panel, #npPanel { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 .np-panel::-webkit-scrollbar { display: none; }
-/* Big synced lyrics (NP panel, .np-lyrics alias, and .lyric-line contract hook) */
+
 .np-lyrics { flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 12vh 8px 30vh 8px; scrollbar-width: none; }
 .np-lyrics::-webkit-scrollbar { display: none; }
 .np-lyrics .lyr-line, .np-lyrics .lyric-line,
@@ -666,14 +646,14 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-lyrics .lyr-empty, .np-panel .lyr-empty, .lyr-empty {
   color: rgba(255, 255, 255, 0.5); font-size: 18px; font-weight: 600; padding-top: 20vh;
 }
-/* Queue / similar rows inside Now Playing keep their own readable colors */
+
 .now-playing .q-row:hover { background: rgba(255, 255, 255, 0.08); }
 .now-playing .q-row .s { color: rgba(255, 255, 255, 0.65); }
 .now-playing .section-title { color: #fff; }
 .now-playing .empty { color: rgba(255, 255, 255, 0.65); }
 .now-playing .empty .big { color: #fff; }
 
-/* ---------- View heads, tabs, chips ---------- */
+
 .view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .view-title { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
 .view-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -694,7 +674,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .chip.active { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .filter-pills { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
 
-/* ---------- Hero showcase (home) + page hero (detail tint) ---------- */
+
 .hero {
   position: relative; height: 220px; border-radius: 16px; overflow: hidden; margin-bottom: 28px;
   display: flex; align-items: flex-end; padding: 22px; cursor: pointer;
@@ -708,7 +688,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .hero .hero-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; color: #fff; }
 .hero .hero-sub { font-size: 14px; color: rgba(255, 255, 255, 0.75); margin-top: 4px; }
 .hero-actions { display: flex; gap: 8px; margin-top: 14px; position: relative; z-index: 2; }
-/* Detail-page hero: cover-color gradient tint over the header */
+
 .page-hero {
   display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap;
   margin: -28px -36px 24px; padding: 28px 36px 24px;
@@ -725,7 +705,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .page-hero .hero-sub { font-size: 14px; color: var(--muted); margin-top: 8px; }
 .page-hero .hero-sub a:hover { color: var(--accent); text-decoration: underline; }
 
-/* ---------- Buttons ---------- */
+
 .btn-play {
   display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 999px;
   background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 600;
@@ -748,7 +728,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 }
 .btn-secondary:hover { background: var(--raised); }
 
-/* ---------- Shelves & cards ---------- */
+
 .shelf { margin-bottom: 30px; }
 .shelf-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
 .shelf-head h2, .shelf-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
@@ -787,7 +767,7 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .card-grid .card, .card-grid .track-card { width: auto; }
 .card-grid .card .art, .card-grid .card-cover { width: 100%; height: auto; aspect-ratio: 1; }
 
-/* ---------- Track table ---------- */
+
 .track-table { width: 100%; border-collapse: collapse; }
 .track-table th {
   text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
@@ -820,7 +800,7 @@ tr:hover .tt-more { opacity: 1; }
 .eq-bars i:nth-child(3) { height: 60%; animation-delay: 0.4s; }
 @keyframes eq-bounce { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
 
-/* ---------- Split detail header (album/playlist/artist) ---------- */
+
 .detail-head { display: flex; gap: 28px; margin-bottom: 24px; align-items: flex-end; flex-wrap: wrap; }
 .detail-head .art { width: 220px; height: 220px; border-radius: 12px; overflow: hidden; flex: none; box-shadow: var(--shadow-ambient); background: var(--raised); }
 .detail-head .art img { width: 100%; height: 100%; object-fit: cover; }
@@ -836,7 +816,7 @@ tr:hover .tt-more { opacity: 1; }
 .bio { font-size: 13px; line-height: 1.7; color: var(--muted); max-width: 720px; white-space: pre-line; }
 .meta { min-width: 0; }
 
-/* ---------- Search view ---------- */
+
 .search-top { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; margin-bottom: 26px; }
 .top-result { border-radius: 14px; padding: 18px; cursor: pointer; position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); transition: transform 220ms var(--ease-spring), background 220ms; }
 .top-result:hover { transform: translateY(-2px); background: var(--raised); }
@@ -858,7 +838,7 @@ tr:hover .tt-more { opacity: 1; }
 .spinner { width: 18px; height: 18px; border: 2px solid var(--raised); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- Stats / stations / replay ---------- */
+
 .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
 .stat-card { border-radius: 14px; padding: 16px; text-align: center; background: var(--surface); border: 1px solid var(--line); }
 .stat-card .n { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
@@ -877,7 +857,7 @@ tr:hover .tt-more { opacity: 1; }
 .station-card .st-play { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #000; display: flex; align-items: center; justify-content: center; opacity: 0; transform: translateY(4px); transition: all 180ms var(--ease-spring); }
 .station-card:hover .st-play { opacity: 1; transform: translateY(0); }
 
-/* ---------- Cover flow (3D) ---------- */
+
 .coverflow { position: relative; height: 400px; perspective: 1200px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; }
 .cf-card {
   position: absolute; width: 220px; height: 220px; border-radius: 14px; overflow: hidden; cursor: pointer;
@@ -906,14 +886,14 @@ tr:hover .tt-more { opacity: 1; }
 .cf-toggle button { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--muted); display: flex; align-items: center; gap: 5px; }
 .cf-toggle button.active { background: var(--raised); color: var(--ink); font-weight: 600; }
 
-/* ---------- EQ ---------- */
+
 .eq-grid { display: flex; gap: 10px; align-items: flex-end; height: 190px; padding: 10px 4px 4px; }
 .eq-band { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .eq-band input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px; accent-color: var(--accent); }
 .eq-band .f { font-size: 10px; color: var(--faint); font-weight: 600; }
 .eq-band .v { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .eq-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
-/* EQ panel (contract hook; floating panel above the player when used instead of the modal) */
+
 #eqPanel {
   position: fixed; right: 18px; bottom: 100px; z-index: 85; width: min(480px, 92vw);
   background: var(--floating); border: 1px solid var(--line); border-radius: 22px;
@@ -921,7 +901,7 @@ tr:hover .tt-more { opacity: 1; }
 }
 #eqPanel.open { display: block; animation: modal-in 220ms var(--ease-spring); }
 
-/* ---------- Forms ---------- */
+
 .form-input {
   width: 100%; height: 38px; padding: 0 12px; border-radius: 9px; outline: none; font-size: 13px;
   background: var(--surface); border: 1px solid var(--line); color: var(--ink);
@@ -938,7 +918,7 @@ tr:hover .tt-more { opacity: 1; }
 .accent-dot:hover { transform: scale(1.1); }
 .accent-dot.active { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--dot, var(--accent)); }
 
-/* ---------- Modals ---------- */
+
 .modal-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; animation: fade-in 160ms ease; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .modal { width: min(560px, 92vw); max-height: 86vh; overflow-y: auto; border-radius: 18px; padding: 22px; animation: modal-in 220ms var(--ease-spring); background: var(--floating); border: 1px solid var(--line); box-shadow: var(--shadow-dock); }
@@ -949,7 +929,7 @@ tr:hover .tt-more { opacity: 1; }
 .modal .m-close:hover { background: var(--raised); color: var(--ink); }
 .modal-wrap { position: relative; }
 
-/* ---------- Context menu ---------- */
+
 .ctx-menu { position: fixed; z-index: 100; min-width: 220px; border-radius: 12px; padding: 6px; animation: modal-in 140ms var(--ease-spring); background: var(--floating); border: 1px solid var(--line); box-shadow: var(--shadow-dock); }
 .ctx-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; font-size: 13px; text-align: left; color: var(--ink); }
 .ctx-menu button:hover { background: var(--surface); }
@@ -961,7 +941,7 @@ tr:hover .tt-more { opacity: 1; }
 .ctx-submenu { position: absolute; left: 100%; top: -6px; min-width: 180px; border-radius: 12px; padding: 6px; display: none; background: var(--floating); border: 1px solid var(--line); box-shadow: var(--shadow-dock); }
 .ctx-sub:hover .ctx-submenu { display: block; }
 
-/* ---------- Suggest popup ---------- */
+
 .suggest-pop {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 50; border-radius: 12px; padding: 6px;
   background: var(--floating); border: 1px solid var(--line);
@@ -974,7 +954,7 @@ tr:hover .tt-more { opacity: 1; }
 .suggest-pop button:hover { background: var(--surface); color: var(--accent); }
 .suggest-pop button svg { color: var(--muted); flex: none; }
 
-/* ---------- Liquid glass (legacy class names, YPM tokens) ---------- */
+
 .liquid-glass {
   background: var(--glass-bg);
   border: 0.5px solid var(--glass-border);
@@ -1004,13 +984,13 @@ tr:hover .tt-more { opacity: 1; }
   color: var(--accent-ink);
 }
 
-/* ---------- Misc generated bits ---------- */
+
 .ph { display: flex; align-items: center; justify-content: center; color: var(--faint); }
 .audio-seek { position: relative; flex: 1; height: 26px; cursor: pointer; }
 .audio-seek canvas { width: 100%; height: 100%; display: block; }
 .sep { height: 1px; background: var(--line); }
 
-/* ---------- MSM search splash (kept behavior, YPM tokens) ---------- */
+
 .msm-splash[hidden] { display: none; }
 .msm-splash {
   position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1086,7 +1066,7 @@ tr:hover .tt-more { opacity: 1; }
   border-top-color: var(--accent); animation: spin 1s linear infinite;
 }
 
-/* ---------- Responsive ---------- */
+
 @media (max-width: 1100px) {
   .mp-progress { width: 220px; }
   .np-body { gap: 32px; padding: 70px 32px 40px; }
@@ -1103,8 +1083,7 @@ tr:hover .tt-more { opacity: 1; }
   .np-body { flex-direction: column; gap: 20px; padding: 70px 20px 30px; overflow-y: auto; align-items: center; }
   .np-left-col { width: 100%; max-width: 380px; }
   .np-right-col { width: 100%; }
-  /* Video mode on mobile: video column first, lyrics hidden, big timecode.
-     (Specificity beats mobile.css's #nowPlaying.open .np-right-col.) */
+  
   #nowPlaying.open.av-video .np-right-col { order: -1; }
   #nowPlaying.open.av-video .np-left-col { display: none; }
   #nowPlaying.av-video .np-body { padding-top: 64px; justify-content: flex-start; }
@@ -1145,9 +1124,7 @@ tr:hover .tt-more { opacity: 1; }
   .view { animation: none; }
 }
 
-/* ---------- Contract ID aliases ----------
-   The elements above are styled by class; these ID selectors mirror the
-   contract hooks so each id is addressable even if a class is ever dropped. */
+
 #railSettings { width: 48px; height: 48px; border-radius: 16px; }
 #mpHeart, #mpDownload { width: 32px; height: 32px; border-radius: 50%; }
 #mpCur, #mpDur { font-variant-numeric: tabular-nums; }
@@ -1163,22 +1140,13 @@ tr:hover .tt-more { opacity: 1; }
 #msmCap, #msmFact, #msmQuery { overflow: hidden; text-overflow: ellipsis; }
 #msmCancel { border-radius: 999px; }
 
-/* ---- Sileo toasts + gooey search tabs (YPM theme match) ---- */
-/* Sileo inverts its fill by design (dark theme -> light pill, light theme ->
-   dark pill); the theme itself is synced from applyTheme() in app.js so the
-   toast always follows the app's current light/dark setting. Bottom-center
-   sits above the floating segmented player bar (64px + 16px offset).
-   NOTE: toast.css loads after styles.css, so the `body` prefix is
-   required — equal-specificity rules would lose to the lib's `bottom: 0`. */
+
 body [data-sileo-viewport][data-position="bottom-center"] { bottom: 92px; }
 @media (max-width: 640px) {
   body [data-sileo-viewport][data-position="bottom-center"] { bottom: 84px; }
 }
 .gooey-search-host { margin: 2px 0 18px; max-width: 640px; }
-/* Gooey bar: app surface + current accent. The #gooeySearch id outranks the
-   lib's own [data-theme] rules so these always win. Accent comes from
-   var(--accent), which follows body[data-accent] (Lilac default), so the
-   tabs track accent changes with no JS. */
+
 #gooeySearch .gooey-search-tabs-wrapper[data-theme="dark"] {
   --gst-bg: #18181b;
   --gst-text: #f7f7f8;
@@ -1204,14 +1172,12 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   --gst-bridge-bg: #ffffff;
 }
 
-/* ================= v3.2.1 fix round ================= */
-/* --- 1. Search: the gooey component's input is the ONLY search bar.
-   Belt-and-braces: hide the old standalone input even if markup still has it. --- */
+
 #searchInput, .search-box { display: none !important; }
 #gooeySearch.gooey-search-host { max-width: none; width: 100%; margin: 2px 0 18px; }
 #gooeySearch .gooey-search-tabs-wrapper { width: 100%; }
 
-/* --- 2. Library: YPM-style month groups, compact rows, record shelf, artist bubbles --- */
+
 .lib-month {
   font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--muted); margin: 28px 0 10px;
@@ -1229,7 +1195,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   background: var(--raised);
 }
 .lib-row .lib-cover img { width: 100%; height: 100%; object-fit: cover; }
-/* HARD CAP — a row cover can never render large, even if markup is loose */
+
 .lib-row img {
   width: 56px !important; height: 56px !important;
   max-width: 56px !important; max-height: 56px !important; object-fit: cover;
@@ -1247,7 +1213,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
 .lib-heart.liked svg { fill: var(--heart); }
 .lib-heart svg { width: 18px; height: 18px; display: block; }
 
-/* Record shelf: covers standing in a row like spines, slight alternating tilt */
+
 .lib-shelf { display: flex; gap: 18px; overflow-x: auto; padding: 20px 4px 14px; scrollbar-width: none; }
 .lib-shelf::-webkit-scrollbar { display: none; }
 .lib-shelf-card { flex: none; width: 160px; cursor: pointer; }
@@ -1263,7 +1229,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
 .lib-shelf-card .lib-title { margin-top: 10px; }
 .lib-shelf-card .lib-artist { margin-top: 2px; }
 
-/* Artist bubbles: circular cover + name below, centered */
+
 .artist-bubble-row { display: flex; gap: 18px; overflow-x: auto; padding: 8px 2px 14px; scrollbar-width: none; }
 .artist-bubble-row::-webkit-scrollbar { display: none; }
 .artist-bubble { flex: none; width: 132px; text-align: center; cursor: pointer; }
@@ -1279,16 +1245,12 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* --- 3. Now Playing animated background canvas ---
-   Above the .np-bg cover-color gradient (z-index 0), below lyrics/content (z-index 2+).
-   Wave opacity 0.65: HolyArrs hero symbol alpha cap, measured from
-   holyarrs.com/hero-effects.js (was 0.85). */
+
 #npBgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.65; pointer-events: none; }
-/* HolyArrs pixel-dither layer (np-dither.js): same z-index as the wave,
-   later in the DOM so it paints above it; content stays above both. */
+
 #npDither { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 
-/* --- 4. Mobile (<=900px): iOS floating header + AnimatedBottomBar nav --- */
+
 #mobileHeader, #mobileNav { display: none; }
 @media (max-width: 900px) {
   #rail { display: none !important; }
@@ -1296,7 +1258,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   .page-fade { left: 0; }
   .view { padding: 76px 16px 196px; }
 
-  /* iOS floating header pill */
+  
   #mobileHeader.ios-header {
     position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60;
     height: 48px; width: max-content; min-width: 220px; max-width: calc(100vw - 24px);
@@ -1325,7 +1287,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   #mThemeBtn:hover { background: var(--surface); color: var(--ink); }
   #mThemeBtn svg { width: 18px; height: 18px; display: block; }
 
-  /* AnimatedBottomBar: floating glass pill, 72px high, 28px radius */
+  
   #mobileNav.abb-bar {
     position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 60;
     height: 72px; width: min(320px, calc(100vw - 28px)); border-radius: 28px;
@@ -1335,14 +1297,14 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
     border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
   body[data-theme="light"] #mobileNav.abb-bar, html.light #mobileNav.abb-bar { background: rgba(255, 255, 255, 0.78); }
-  /* Liquid hill: accent bump gliding under the active icon (JS sets left/transform) */
+  
   .abb-hill {
     position: absolute; bottom: 12px; left: 0; width: 48px; height: 48px; z-index: 0;
     border-radius: 18px; background: var(--accent); opacity: 0.22; pointer-events: none;
     transition: left 450ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
     box-shadow: 0 6px 18px var(--accent-soft);
   }
-  /* Droplet: rises and fades on tab change (JS toggles .droplet-go, positions left) */
+  
   .abb-droplet {
     position: absolute; top: -4px; left: 0; width: 10px; height: 10px; z-index: 2;
     background: var(--accent); border-radius: 50% 50% 50% 0;
@@ -1366,12 +1328,12 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   .abb-btn.active svg path, .abb-btn.active svg circle,
   .abb-btn.active svg line, .abb-btn.active svg polyline { stroke-width: 2.4; }
 
-  /* Player bar clears the bottom nav (nav top edge = 86px; player 64px + 100px offset) */
+  
   .miniplayer, #miniPlayer { left: 0; bottom: 100px; }
   .toast-wrap, #toasts { bottom: 182px; }
   body [data-sileo-viewport][data-position="bottom-center"] { bottom: 182px; }
 
-  /* Player segments: tighter at this width (volume/queue already hidden) */
+  
   .mp-progress { width: 160px; }
   .mp-now { width: 190px; }
   .np-bottom-row input[type=range] { display: none; }
@@ -1383,7 +1345,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   .mp-controls button { width: 40px; }
 }
 @media (max-width: 420px) {
-  /* 390px viewport: 148 + 96 + 120 + 2x6 gaps = 376px, no horizontal overflow */
+  
   .mp-progress { width: 96px; }
   .mp-now { width: 148px; }
   .mp-times span:last-child { display: none; }
@@ -1393,8 +1355,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   .abb-droplet.droplet-go { animation: none; }
 }
 
-/* Apple Music radio / charts / browse (Explore) — reuses .track-card /
-   .chip / .shelf; only the LIVE badge + note are new. */
+
 .card-cover { position: relative; }
 .am-live {
   position: absolute; top: 8px; left: 8px; z-index: 2;

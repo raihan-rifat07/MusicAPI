@@ -1,56 +1,11 @@
-/* ==========================================================================
-   MusicAPI v3.3.0 — LastWave mobile theme applier (mobile <=900px only)
-   Companion to static/css/mobile-lastwave.css. Loads AFTER static/js/app.js.
 
-   What it does:
-   - Owns localStorage 'wf_lw_theme': { mode, accent, preset, custom,
-     glass, signature, dynamicSeed }.
-     mode:    'system' | 'dark' | 'light' | 'amoled'   (default: the app's
-               current saved theme on first run, so desktop is untouched)
-     accent:  'dynamic' | 'manual' | 'mono'           (default 'dynamic')
-     preset:  one of the 6 LastWave presets, 'mono' or 'custom'
-     glass:   Liquid Glass opt-in (default off, Experimental)
-     signature: LastWave Signature theme (lime #C9FB00 + teal, opt-in)
-   - Resolves the mode (system -> prefers-color-scheme; amoled -> dark +
-     amoled flag) and writes data-lw-* attributes + --lw-accent vars on
-     <body>. When the resolved theme differs from the app's
-     body[data-theme], it calls the app's own setTheme() so icons,
-     toasts and the gooey search bar stay in sync — it never edits
-     app.js state directly.
-   - Dynamic accent: watches #mpArt for the playing track's cover and
-     #nowPlaying's --cover-color, runs the app's own extractPalette()
-     (no new extraction code) and uses the dominant color as the seed.
-     Browsers have no wallpaper-color API: "dynamic" on web is
-     cover-derived, never wallpaper-derived. Falls back to the chosen
-     preset while no cover is known.
-   - Injects a "LastWave theme" section into the EXISTING Settings
-     modal on mobile only (MutationObserver on #modalRoot, so it
-     survives the modal's re-renders). Desktop modal is untouched.
-   - Keeps the two theme systems in sync: legacy theme buttons /
-     accent dots (app.js) update the LW state via a setTheme() wrapper
-     and a body[data-accent] observer.
-   - Drag-across-the-dock tab switching (LastWave dock behavior):
-     pointer drag > 8px across #mobileNav activates the tab under the
-     pointer. The pointerup click that follows a programmatic switch
-     is swallowed once (500ms window) so navigation is not pushed
-     twice into history.
-
-   Exposes window.LWTheme for tests / other agents:
-   { state(), setMode, setPreset, setCustom, setDynamic, setGlass,
-     setSignature, apply, presets, applyDynamicSeed }
-
-   Honest limits: no wallpaper Monet on web; AutoEQ / Last.fm /
-   translation need keys or datasets and are NOT built here; the
-   600ms theme transition is color roles only (see mobile-lastwave.css).
-   ========================================================================== */
 (function () {
   'use strict';
 
   var MQ = window.matchMedia('(max-width: 900px)');
   var STORE_KEY = 'wf_lw_theme';
 
-  /* The 6 presets in the LastWave source (SettingsAppearanceSection.kt).
-     The README claims 19; the source has 6 — do not invent more. */
+  
   var PRESETS = [
     { key: 'crimson', name: 'Crimson', seed: '#E03030' },
     { key: 'violet', name: 'Violet', seed: '#7C4DFF' },
@@ -61,27 +16,25 @@
   ];
   var MONO_SEED = '#777777';
   var SIGNATURE = { dark: '#C9FB00', light: '#486300' };
-  /* Legacy accent dots (app.js ACCENTS) -> their dark hex, so picking a
-     legacy dot while the LW theme is active keeps both systems in sync. */
+  
   var LEGACY_ACCENTS = {
     lilac: '#D6B0FA', sky: '#8EC5FF', mint: '#8FE3C0',
     sun: '#F6C453', rose: '#FF9EB5', flame: '#FF9A5C',
   };
   var DEFAULTS = {
-    mode: null, /* filled on first run from the app's current theme */
+    mode: null, 
     accent: 'dynamic', preset: 'crimson', custom: '#E03030',
     glass: false, signature: false, dynamicSeed: null,
   };
 
-  /* ---------------- state ---------------- */
+  
   function loadLw() {
     var s = {};
     try { s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { s = {}; }
     var out = {};
     for (var k in DEFAULTS) out[k] = (s[k] === undefined) ? DEFAULTS[k] : s[k];
     if (!out.mode) {
-      /* First run: keep whatever theme the app already has, so desktop
-         (and the first mobile paint) do not change under the user. */
+      
       out.mode = (document.body.dataset.theme === 'light') ? 'light' : 'dark';
     }
     if (['system', 'dark', 'light', 'amoled'].indexOf(out.mode) < 0) out.mode = 'dark';
@@ -90,10 +43,10 @@
   }
   var lw = loadLw();
   function saveLw() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(lw)); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(lw)); } catch (e) {  }
   }
 
-  /* ---------------- color helpers (fresh code, HSL approximation) ---------------- */
+  
   function hexToHsl(hex) {
     var n = parseInt(String(hex || '#808080').replace('#', ''), 16);
     var r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
@@ -126,18 +79,13 @@
     var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
     return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
   }
-  /* M3 tonal-palette preview: same hue, lightness = tone; light tones
-     desaturate toward pastel (tones 24 / 45 / 68 / 85, contract §1.4). */
+  
   function toneHex(seed, tone) {
     var hsl = hexToHsl(seed);
     var s = tone <= 45 ? hsl.s : Math.max(24, Math.round(hsl.s * (1 - (tone - 45) / 90)));
     return hslToHex(hsl.h, s, tone);
   }
-  /* Seed -> usable accent for the resolved mode. Light mode needs a
-     darker tone of the seed for contrast (M3 light primary ~ tone 40).
-     When the seed is already in range it is returned UNCHANGED, so the
-     preset hexes stay exact (an HSL round-trip drifts them by a few
-     units, e.g. #E03030 -> #e02e2e). */
+  
   function accentForMode(seed, resolved) {
     var hsl = hexToHsl(seed);
     if (resolved === 'light') {
@@ -148,7 +96,7 @@
     return hslToHex(hsl.h, hsl.s, Math.min(82, Math.max(28, hsl.l)));
   }
 
-  /* ---------------- resolution ---------------- */
+  
   var sysDark = window.matchMedia('(prefers-color-scheme: dark)');
   function resolveMode() {
     if (lw.mode === 'system') return sysDark.matches ? 'dark' : 'light';
@@ -189,8 +137,7 @@
     b.style.setProperty('--lw-on-accent', lw.signature
       ? (resolved === 'light' ? '#FFFFFF' : '#012226')
       : (luminance(acc) > 0.55 ? '#0B0B0D' : '#FFFFFF'));
-    /* Keep the app's own theme in sync (icons, toasts, gooey bar) via
-       its own setTheme(); only when the resolved theme actually differs. */
+    
     if (b.dataset.theme !== resolved && origSetTheme) {
       syncingFromLw = true;
       try { origSetTheme(resolved); } finally { syncingFromLw = false; }
@@ -211,10 +158,10 @@
           window.openSettings();
         }
       }
-    } catch (e) { /* modal closed mid-call */ }
+    } catch (e) {  }
   }
 
-  /* ---------------- public setters ---------------- */
+  
   function setMode(mode) {
     if (['system', 'dark', 'light', 'amoled'].indexOf(mode) < 0) return;
     lw.mode = mode; saveLw(); applyLw(); refreshSettingsModal();
@@ -241,11 +188,7 @@
     lw.signature = !!on; saveLw(); applyLw(); refreshSettingsModal();
   }
 
-  /* ---------------- keep legacy controls in sync ----------------
-     Wrapping window.setTheme (header/rail toggles + Settings seg tabs):
-     a user-driven dark/light switch also updates the LW mode, so the
-     two systems never disagree. Calls that originate from applyLw()
-     set syncingFromLw and skip the mode update. */
+  
   if (origSetTheme && !origSetTheme.__lwWrapped) {
     var wrapped = function (t) {
       if (!syncingFromLw) { lw.mode = (t === 'light') ? 'light' : 'dark'; saveLw(); }
@@ -255,8 +198,7 @@
     wrapped.__lwWrapped = true;
     window.setTheme = wrapped;
   }
-  /* Legacy accent dots: body[data-accent] changes come only from the
-     app's own setAccent(); adopt the color as a manual custom accent. */
+  
   var lastLegacyAccent = document.body.dataset.accent || null;
   if (window.MutationObserver) {
     new MutationObserver(function () {
@@ -272,7 +214,7 @@
     }).observe(document.body, { attributes: true, attributeFilter: ['data-accent'] });
   }
 
-  /* ---------------- dynamic accent from the playing cover ---------------- */
+  
   function setDynamicSeed(seed) {
     if (!seed || typeof seed !== 'string') return;
     if (lw.dynamicSeed === seed) return;
@@ -298,8 +240,7 @@
       new MutationObserver(check).observe(art, { childList: true, subtree: true });
       check();
     }
-    /* Backup: Now Playing sets --cover-color on #nowPlaying whenever it
-       opens or the track changes (app.js setCoverColor). */
+    
     var np = document.getElementById('nowPlaying');
     if (np && window.MutationObserver) {
       new MutationObserver(function () {
@@ -308,7 +249,7 @@
     }
   }
 
-  /* ---------------- Settings modal injection (mobile only) ---------------- */
+  
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -329,7 +270,7 @@
     var section = el('div', 'lw-set-section');
     section.appendChild(el('div', 'lw-set-title', 'LastWave theme'));
 
-    /* Theme mode row */
+    
     var modeRow = el('div', 'set-row');
     modeRow.appendChild(el('span', null, 'Theme mode'));
     var seg = el('div', 'seg-tabs');
@@ -342,7 +283,7 @@
     modeRow.appendChild(seg);
     section.appendChild(modeRow);
 
-    /* Accent presets row: 6 presets + Mono + Custom */
+    
     var accRow = el('div', 'set-row');
     accRow.appendChild(el('span', null, 'Accent'));
     var grid = el('div', 'lw-presets');
@@ -387,7 +328,7 @@
     accRow.appendChild(grid);
     section.appendChild(accRow);
 
-    /* Dynamic color row */
+    
     var dynRow = el('div', 'set-row');
     dynRow.appendChild(el('span', null, 'Dynamic color (from cover)'));
     dynRow.appendChild(toggleBtn('dynamic', lw.accent === 'dynamic' && !lw.signature, function () {
@@ -395,7 +336,7 @@
     }));
     section.appendChild(dynRow);
 
-    /* Liquid Glass row (opt-in, Experimental) */
+    
     var glassRow = el('div', 'set-row');
     var glassLabel = el('span', null, 'Liquid Glass');
     var tag = el('span', 'lw-tag', 'Experimental');
@@ -404,7 +345,7 @@
     glassRow.appendChild(toggleBtn('glass', lw.glass, function () { setGlass(!lw.glass); }));
     section.appendChild(glassRow);
 
-    /* Signature row */
+    
     var sigRow = el('div', 'set-row');
     sigRow.appendChild(el('span', null, 'LastWave Signature'));
     sigRow.appendChild(toggleBtn('signature', lw.signature, function () { setSignature(!lw.signature); }));
@@ -432,7 +373,7 @@
     scan();
   }
 
-  /* ---------------- nav drag-to-switch (LastWave dock behavior) ---------------- */
+  
   function wireNavDrag() {
     var nav = document.getElementById('mobileNav');
     if (!nav || !window.PointerEvent) return;
@@ -455,17 +396,13 @@
     var end = function () { drag = null; };
     nav.addEventListener('pointerup', end);
     nav.addEventListener('pointercancel', end);
-    /* The pointerup click after a programmatic switch would navigate
-       twice (duplicate history entry); swallow it once. isTrusted
-       separates the real pointerup click (trusted) from programmatic
-       btn.click() calls (untrusted) — without it, a fast drag across
-       two tabs would swallow the second programmatic switch. */
+    
     nav.addEventListener('click', function (e) {
       if (e.isTrusted && Date.now() - lastProgClick < 500) { e.stopPropagation(); e.preventDefault(); }
     }, true);
   }
 
-  /* ---------------- init ---------------- */
+  
   if (sysDark.addEventListener) sysDark.addEventListener('change', function () { if (lw.mode === 'system') applyLw(); });
   else if (sysDark.addListener) sysDark.addListener(function () { if (lw.mode === 'system') applyLw(); });
 

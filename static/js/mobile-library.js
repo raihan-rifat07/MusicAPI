@@ -1,37 +1,22 @@
-/* LastWave-style library features for MusicAPI mobile (v3.3.0).
-   Fresh code — no code copied from LastWave-Native (GPL-3.0).
-   Additive only: wraps app.js globals, never edits them.
-   All data is real: local play events recorded on this device, real
-   history/favorites from localStorage, real JioSaavn tracks.
-   - Listening stats: per-play events (plays, listened seconds, skips)
-     recorded from the <audio> element. One-time migration seeds one
-     event per existing history entry (1 play each, listened time
-     unknown -> 0s — never invented). Listening time is therefore
-     counted only from this update; the UI says so.
-   - Quick Picks: taste score over real history + favorites + stats
-     (plays, recency, skip penalty). Hidden when there is no history.
-   - Playlist drag reorder: long-press (350ms) a row, drag vertically,
-     drop to reorder. Only for the user's own playlists, only in the
-     default sort with no search filter (sorted/filtered views have no
-     meaningful order to drag). Order persists to wf_playlists. */
+
 (function () {
   'use strict';
   if (typeof window === 'undefined') return;
-  // NOTE: `state` is a top-level const in app.js — it lives in the
-  // global lexical scope, NOT on window, so test the bare name.
+  
+  
   if (typeof state === 'undefined' || typeof renderHome !== 'function') return;
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function isMobile() { return window.matchMedia('(max-width: 900px)').matches; }
 
-  /* ================= listening stats ================= */
+  
   var STATS_KEY = 'listen_stats';
-  var STATS_CAP = 800;      // events kept; oldest dropped first
-  var MIN_SESSION_SEC = 2;  // ignore sub-2s blips (accidental taps)
-  var SKIP_SEC = 30;        // abandoned before 30s and <50% played = skip
+  var STATS_CAP = 800;      
+  var MIN_SESSION_SEC = 2;  
+  var SKIP_SEC = 30;        
   var stats = loadStats();
-  var session = null;       // {id,name,artist,image,duration,startedAt,listenedMs,completed}
+  var session = null;       
 
   function loadStats() {
     var s = null;
@@ -49,12 +34,12 @@
           });
         });
         s.seeded = true;
-      } catch (e) { /* history unreadable — start empty, still real */ }
+      } catch (e) {  }
       saveStats(s);
     }
     return s;
   }
-  function saveStats(s) { try { store.set(STATS_KEY, s); } catch (e) { /* storage full/blocked */ } }
+  function saveStats(s) { try { store.set(STATS_KEY, s); } catch (e) {  } }
 
   function sessionTrack() {
     var t = state.playing;
@@ -65,10 +50,10 @@
     var t = sessionTrack();
     if (!t) return;
     if (session && session.id === t.id && !session.completed) {
-      session.startedAt = Date.now(); // resume after pause — paused time is not listened time
+      session.startedAt = Date.now(); 
       return;
     }
-    finalizeSession(false); // track changed while a session was open
+    finalizeSession(false); 
     session = { id: t.id, name: t.name, artist: t.artist, image: t.image, duration: t.duration, startedAt: Date.now(), listenedMs: 0, completed: false };
   }
   function accumulate() {
@@ -96,7 +81,7 @@
     audio.addEventListener('pause', function () { try { accumulate(); } catch (e) {} });
     audio.addEventListener('ended', function () { try { finalizeSession(true); } catch (e) {} });
     window.addEventListener('pagehide', function () { try { finalizeSession(false); } catch (e) {} });
-  } catch (e) { /* audio element not ready — stats stay empty, UI hides */ }
+  } catch (e) {  }
 
   function fmtListened(sec) {
     if (sec < 60) return sec + 's';
@@ -121,7 +106,7 @@
     return { plays: evs.length, secs: secs, topTracks: topTracks, topArtists: topArtists };
   }
 
-  var statsRange = 0; // 0 = all time, 7 / 30 = days
+  var statsRange = 0; 
   function statsSectionHTML() {
     var a = aggStats(statsRange);
     if (!a.plays) return '';
@@ -171,13 +156,13 @@
     renderStatsInto(sec);
   }
 
-  /* ================= Quick Picks (taste score) ================= */
+  
   function tasteScore(meta) {
     var days = Math.max(0, (Date.now() - (meta.lastAt || 0)) / 864e5);
-    var s = Math.min(meta.plays, 5) * 2;          // real play count, capped
-    s += 10 * Math.exp(-days / 21);               // recency, ~15-day half-life
-    if (meta.fav) s += 8;                         // favorited
-    s -= Math.min(meta.skips, 2) * 3;             // skip penalty
+    var s = Math.min(meta.plays, 5) * 2;          
+    s += 10 * Math.exp(-days / 21);               
+    if (meta.fav) s += 8;                         
+    s -= Math.min(meta.skips, 2) * 3;             
     return s;
   }
   function quickPicks() {
@@ -210,7 +195,7 @@
     if (old) old.remove();
     if (!isMobile()) return;
     var picks = quickPicks();
-    if (!picks.length) return; // no history/favorites -> section stays hidden
+    if (!picks.length) return; 
     indexTracks(picks);
     var anchor = view.querySelector('.home-hero') || view.querySelector('.home-head');
     if (!anchor) return;
@@ -222,7 +207,7 @@
     anchor.insertAdjacentElement('afterend', sec);
   }
 
-  /* ================= playlist drag reorder ================= */
+  
   function currentUserPlaylist() {
     if (!state.route || state.route.type !== 'playlist') return null;
     var id = state.route.id;
@@ -233,8 +218,8 @@
     return isMobile() && !!currentUserPlaylist()
       && state.plView.sort === 'default' && !(state.plView.q || '').trim();
   }
-  var drag = null;            // active/long-press-pending drag state
-  var suppressClickUntil = 0; // set after a drag so the row does not also play
+  var drag = null;            
+  var suppressClickUntil = 0; 
 
   function point(e) {
     if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -274,10 +259,10 @@
     if (!drag) return;
     var p = point(e);
     if (!drag.active) {
-      if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 12) cancelDrag(); // it was a scroll/tap
+      if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 12) cancelDrag(); 
       return;
     }
-    if (e.cancelable) e.preventDefault(); // touchmove is non-passive: stops page scroll mid-drag
+    if (e.cancelable) e.preventDefault(); 
     drag.dy = p.y - drag.y0;
     drag.row.style.transform = 'translateY(' + drag.dy + 'px) scale(1.02)';
     updateDropTarget();
@@ -287,8 +272,8 @@
     if (!host) return;
     var rows = $$('.pl-row', host).filter(function (r) { return r !== drag.row; });
     $$('.pl-row.lw-drop-before, .pl-row.lw-drop-after', host).forEach(function (r) { r.classList.remove('lw-drop-before', 'lw-drop-after'); });
-    // getBoundingClientRect already includes the drag translate, so do
-    // NOT add drag.dy again here (that would double-count the offset).
+    
+    
     var center = drag.row.getBoundingClientRect().top + drag.rowH / 2;
     var to = rows.length;
     for (var i = 0; i < rows.length; i++) {
@@ -304,7 +289,7 @@
   function pressEnd() {
     if (!drag) return;
     if (drag.timer) clearTimeout(drag.timer);
-    if (!drag.active) { drag = null; return; } // plain tap — let the row's click play
+    if (!drag.active) { drag = null; return; } 
     var from = drag.fromIdx, to = drag.toIdx;
     var draggedRow = drag.row;
     cleanupDragVisual();
@@ -324,7 +309,7 @@
     var byId = new Map();
     p.songs.forEach(function (s) { try { byId.set(String(normTrack(s).id), s); } catch (e) {} });
     var reordered = ids.map(function (id) { return byId.get(String(id)); }).filter(Boolean);
-    if (reordered.length !== p.songs.length) return; // safety: never lose a song
+    if (reordered.length !== p.songs.length) return; 
     p.songs = reordered;
     savePlaylists();
     plSongs = ids.map(function (id) { return plSongs.find(function (t) { return t.id === id; }); }).filter(Boolean);
@@ -361,7 +346,7 @@
     });
     window.addEventListener('mousemove', function (e) { pressMove(e); });
     window.addEventListener('mouseup', function () { pressEnd(); });
-    // a drag must not also trigger the row's inline onclick (play)
+    
     host.addEventListener('click', function (e) {
       if (Date.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
     }, true);
@@ -370,14 +355,14 @@
     }, true);
   }
 
-  /* ================= additive wrappers (app.js untouched) ================= */
+  
   function wrap(name, after) {
     var orig = window[name];
     if (typeof orig !== 'function' || orig.__lwWrapped) return false;
     var fn = function () {
       var args = arguments, self = this;
       var r = orig.apply(self, args);
-      var done = function () { try { after(); } catch (e) { /* never break the app */ } };
+      var done = function () { try { after(); } catch (e) {  } };
       if (r && typeof r.then === 'function') return r.then(function (v) { done(); return v; }, function (e) { done(); throw e; });
       done();
       return r;
@@ -390,17 +375,17 @@
     wrap('renderHome', function () { injectQuickPicks(); });
     wrap('renderLibrary', function () { injectStats(); });
     wrap('renderPlRows', function () { attachPlDrag(); });
-    // app.js already rendered the first view before this file loaded
-    // (scripts run in document order). Re-render once so the injections
-    // appear without the user having to navigate away and back.
+    
+    
+    
     try {
       var rt = state.route && state.route.type;
       if (rt === 'home' || rt === 'library' || rt === 'playlist') renderView();
-    } catch (e) { /* first paint already happened — injections apply on next navigate */ }
+    } catch (e) {  }
   }
   wireAll();
 
-  // stats section: range chips + top-track rows (delegated, survives re-render)
+  
   document.addEventListener('click', function (e) {
     var chip = e.target.closest('.lw-stat-chip');
     if (chip) {

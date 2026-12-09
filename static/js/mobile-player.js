@@ -1,38 +1,7 @@
-/* ==========================================================================
-   MusicAPI v3.3.0 — mobile Now Playing, LastWave style (additive layer).
-   Contract: ~/workspace/.lw-test/contract.md §1.9, §2.5; parts/player.md.
-   Source is GPL-3.0 Kotlin/Compose — NO code copied; fresh JS only.
 
-   How it works: this file WRAPS app.js globals (renderNpPanel, syncLyrics,
-   updatePlayButtons, syncNpMeta, updateTimeUI, openNowPlaying,
-   closeNowPlaying, npLyricsMayAutoScroll) — the originals always run first,
-   then this layer applies the mobile-only behaviour. It never edits app.js
-   or index.html: the LastWave chrome (header buttons, utility group, title
-   actions, lyric tools, seek pill) is created at runtime and moved back to
-   its original home on desktop layout, so the desktop UI is byte-identical.
-
-   Mobile-only behaviour (all gated on matchMedia('(max-width: 900px)')):
-   - Cover gestures: swipe left/right (>88px) next/prev; double-tap center
-     = like; double-tap left/right third = seek -/+5s (accumulating overlay
-     pill, 700ms reset); swipe down = collapse (or back to lyrics from the
-     queue tab); swipe up on the lyrics tab = queue tab.
-   - Queue tab: header (Up next + count + Eye + Clear + Lock), pinned
-     current track, drag reorder (long-press handle; same queue section
-     only — cross-section moves snap back, the model has no merged order),
-     swipe-left to remove + 3s undo snackbar, per-row track menu.
-   - Lyrics tab: active line anchored at 18% of the lyrics panel, follow
-     pauses 600ms while playing / 5000ms while paused after a manual
-     scroll, tap a line seeks to it, font scale 0.7-1.5 (persisted).
-   - Transport: Play pill gets a Play/Pause label; buffering shows a
-     spinner; remaining time renders as -M:SS; quality badge opens an
-     honest signal-path dialog (real stream quality + EQ state only —
-     never Hi-Res/FLAC/DAC claims).
-
-   Load AFTER app.js (and after comments.js): it wraps their globals.
-   ========================================================================== */
 'use strict';
 (function () {
-  /* app.js must have loaded first; without it there is nothing to wrap. */
+  
   if (typeof state === 'undefined' || typeof audio === 'undefined') return;
 
   var MOBILE_MQ = '(max-width: 900px)';
@@ -42,8 +11,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 
-  /* Own icons (fresh lucide-style paths — eye/lock/grip don't exist in
-     app.js's IC map; trash/more/quote/chevD come from ic()). */
+  
   function lwIc(name, size) {
     var paths = {
       eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
@@ -58,10 +26,10 @@
   var LW_IDS = { collapse: 'lwNpCollapse', menu: 'lwNpMenu', lyricsBtn: 'lwLyricsBtn', utility: 'lwUtility', tools: 'lwLyricTools', seekPill: 'lwSeekPill' };
   function lwEl(id) { return document.getElementById(id); }
 
-  var lwLastAnchorIdx = -1;          // last lyric index our 18% anchor handled
-  var lwSuppressClickUntil = 0;      // suppress the tap-click after a swipe/drag
-  var lwQueueLocked = false;         // persisted queue lock
-  var lwBadgeOverride = null;        // quality-badge label override (crossfade etc.)
+  var lwLastAnchorIdx = -1;          
+  var lwSuppressClickUntil = 0;      
+  var lwQueueLocked = false;         
+  var lwBadgeOverride = null;        
   var lwSnackTimer = null;
   var lwSeekAccum = { dir: 0, secs: 0, timer: null };
   var lwResizeTimer = null;
@@ -69,8 +37,7 @@
 
   function lwSuppressClick() { lwSuppressClickUntil = Date.now() + 350; }
 
-  /* Wrap an app.js global: original runs first, then our hook (guarded so
-     a failure here can never break playback). */
+  
   function lwWrap(name, after) {
     try {
       if (typeof window[name] !== 'function') return false;
@@ -84,7 +51,7 @@
     } catch (e) { return false; }
   }
 
-  /* ---------------- lyrics font scale (0.7-1.5, persisted) ---------------- */
+  
   function lwLyricScale() {
     var s = 1;
     try { s = parseFloat(store.get('lw_lyrics_scale', 1)); } catch (e) {}
@@ -110,7 +77,7 @@
     }
   }
 
-  /* ---------------- runtime chrome (created once, moved per layout) -------- */
+  
   function lwEnsureChrome() {
     var np = lwEl('nowPlaying'); if (!np) return;
     if (!lwEl(LW_IDS.collapse)) {
@@ -176,8 +143,7 @@
     }
   }
 
-  /* Move the NP chrome between the LastWave mobile layout and the original
-     desktop layout. Idempotent: every move checks the current parent. */
+  
   function lwLayout() {
     var np = lwEl('nowPlaying'); if (!np) return;
     var bar = lwEl('npBottomBar');
@@ -199,10 +165,7 @@
       if (quality && bar && quality.parentElement !== bar) bar.appendChild(quality);
       lwSyncPlayPill();
     } else {
-      /* Restore the original bar order (seek, shuffle, transport, repeat,
-         heart, mute, vol, eq, download) BEFORE removing injected nodes —
-         the buttons must be back in the bar first, or removal would drop
-         them from the DOM. */
+      
       if (bar) {
         if (heart && mute) { try { bar.insertBefore(heart, mute); } catch (e) {} }
         if (repeat && heart) { try { bar.insertBefore(repeat, heart); } catch (e) {} }
@@ -221,11 +184,11 @@
     lwApplyLyricScale();
   }
 
-  /* ---------------- play pill label + cover scale ---------------- */
+  
   function lwSyncPlayPill() {
     var npPlay = lwEl('npPlay'); if (!npPlay) return;
-    // Label (visible pill text on mobile + title/aria-label everywhere)
-    // follows play state on every updatePlayButtons call.
+    
+    
     var label = state.isPlaying ? 'Pause' : 'Play';
     npPlay.title = label;
     npPlay.setAttribute('aria-label', label);
@@ -237,7 +200,7 @@
     if (np) np.classList.toggle('lw-playing', !!state.isPlaying);
   }
 
-  /* ---------------- remaining time as -M:SS ---------------- */
+  
   function lwSyncRemaining() {
     if (!lwMobile() || !state.npOpen) return;
     var nd = lwEl('npDur'); if (!nd) return;
@@ -246,13 +209,12 @@
     nd.textContent = dur ? '−' + fmtTime(Math.max(0, dur - cur)) : '--:--';
   }
 
-  /* ---------------- quality badge ---------------- */
+  
   function lwSyncBadge() {
     var q = lwEl('npQuality'); if (!q) return;
     if (lwBadgeOverride) q.textContent = lwBadgeOverride;
   }
-  /* Future agents (crossfade/automix) can push a live badge label through
-     this hook; pass null to restore the stream-quality label. */
+  
   window.lwSetQualityBadge = function (label) {
     lwBadgeOverride = label || null;
     if (!lwBadgeOverride) {
@@ -277,7 +239,7 @@
     } catch (e) {}
   }
 
-  /* ---------------- lyrics: 18% anchor + tap-to-seek ---------------- */
+  
   function lwFindScroller(el) {
     var n = el.parentElement;
     while (n) {
@@ -293,9 +255,7 @@
       var lines = withDots(state.lyrics.synced);
       var idx = activeLyricIndex(lines);
       if (idx === lwLastAnchorIdx) return;
-      /* Grace rules (contract §2.5 + the v3.2.2 guards): no jump right
-         after a render, never for the first lines, and never shortly
-         after the user scrolled by hand. */
+      
       if (typeof npLyricsRenderedAt !== 'undefined' && Date.now() - npLyricsRenderedAt < 2500) return;
       if (idx <= 1) { lwLastAnchorIdx = idx; return; }
       var grace = audio.paused ? 5000 : 600;
@@ -310,7 +270,7 @@
       var r = act.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
       var target = scroller.scrollTop + (r.top - sr.top) - scroller.clientHeight * 0.18 + r.height / 2;
       scroller.scrollTo({ top: Math.max(0, target), behavior: jump ? 'auto' : 'smooth' });
-    } catch (e) { /* never break playback UI */ }
+    } catch (e) {  }
   }
   function lwEnhanceLyrics() {
     var panel = lwEl('npPanel'); if (!panel) return;
@@ -318,16 +278,12 @@
     if (state.lyrics && state.lyrics.synced && state.lyrics.synced.length) {
       var pill = document.createElement('span');
       pill.className = 'lw-sync-pill';
-      pill.textContent = 'Line sync'; /* LRCLib is line-level; never claim word sync */
+      pill.textContent = 'Line sync'; 
       panel.insertBefore(pill, panel.firstChild);
     }
   }
 
-  /* ---------------- queue: locate / move / remove / undo ----------------
-     The queue is three arrays (user, context-after-index, auto). A merged
-     index maps back to its source array; reorder stays inside one section
-     (cross-section moves snap back — there is no merged order in the
-     model to write back to). */
+  
   function lwLocateUpcoming(i) {
     var q = state.queue;
     if (i < q.user.length) return { arr: 'user', idx: i, start: 0, len: q.user.length };
@@ -390,7 +346,7 @@
   function lwEnhanceQueue() {
     var panel = lwEl('npPanel'); if (!panel) return;
     var up = upcomingQueue();
-    if (!up.length) return; /* empty state stays as app.js rendered it */
+    if (!up.length) return; 
     var head = document.createElement('div');
     head.className = 'lw-q-head';
     head.innerHTML = '<div class="lw-q-title"><div class="lw-q-h1">Up next</div><div class="lw-q-sub">' + up.length + ' playing</div></div>';
@@ -423,7 +379,7 @@
     head.appendChild(eye); head.appendChild(clear); head.appendChild(lock);
     panel.insertBefore(head, panel.firstChild);
 
-    /* Pinned current track (the upcoming list starts after it). */
+    
     if (state.playing) {
       var cur = document.createElement('div');
       cur.className = 'q-row lw-current';
@@ -446,7 +402,7 @@
       var handle = document.createElement('button');
       handle.type = 'button'; handle.className = 'lw-q-handle'; handle.title = 'Drag to reorder'; handle.setAttribute('aria-label', 'Drag to reorder');
       handle.innerHTML = lwIc('grip', 20);
-      /* A tap on the handle must not bubble to the row's play handler. */
+      
       handle.addEventListener('click', function (ev) { ev.stopPropagation(); });
       row.insertBefore(handle, row.firstChild);
       var menu = document.createElement('button');
@@ -492,7 +448,7 @@
       dragStartIdx = idx; dragTargetIdx = idx;
       rowH = row.offsetHeight || 66;
       if (e.target.closest('.lw-q-handle')) {
-        /* Long-press (220ms, no move) starts a drag; a quick tap does nothing. */
+        
         dragTimer = setTimeout(function () {
           dragTimer = null;
           dragging = true;
@@ -513,8 +469,7 @@
         var target = Math.max(loc.start, Math.min(loc.start + loc.len - 1, dragStartIdx + Math.round(dy / rowH)));
         if (target !== dragTargetIdx) {
           dragTargetIdx = target;
-          /* Live DOM reorder (the model commits on pointerup). The pinned
-             current row is excluded, so DOM position == merged index. */
+          
           var siblings = $$('.q-row', panel).filter(function (r) { return !r.classList.contains('lw-current'); });
           var curPos = siblings.indexOf(row);
           if (dragTargetIdx !== curPos) {
@@ -544,7 +499,7 @@
         if (dragTargetIdx !== dragStartIdx) {
           lwSuppressClick();
           if (!lwMoveUpcoming(dragStartIdx, dragTargetIdx)) {
-            /* Cross-section move: restore the DOM from the model. */
+            
             try { renderNpPanel(); } catch (err) {}
           }
         }
@@ -569,7 +524,7 @@
     });
   }
 
-  /* ---------------- cover gestures ---------------- */
+  
   function lwDoubleTapLike() {
     try {
       if (!state.playing) return;
@@ -632,7 +587,7 @@
       }
       if (axis === 'y' && Math.abs(dy) > 88) {
         if (dy > 0) {
-          /* Down: from the queue tab go back to lyrics; otherwise collapse. */
+          
           if (state.npTab === 'queue') { try { state.npTab = 'lyrics'; renderNpPanel(); } catch (err) {} }
           else { try { closeNowPlaying(); } catch (err) {} }
         } else if (state.npTab === 'lyrics') {
@@ -657,7 +612,7 @@
     });
   }
 
-  /* ---------------- panel delegate: tap-to-seek + click suppression ------- */
+  
   function lwBindPanel() {
     var panel = lwEl('npPanel'); if (!panel || panel.dataset.lwBound) return;
     panel.dataset.lwBound = '1';
@@ -672,12 +627,12 @@
         var off = 0;
         try { off = (parseFloat(store.get('lw_lyrics_offset', 0)) || 0) / 1000; } catch (err) {}
         audio.currentTime = Math.max(0, t - off);
-        lwLastAnchorIdx = -1; /* force the follow-scroll to re-anchor */
+        lwLastAnchorIdx = -1; 
       } catch (err) {}
     }, true);
   }
 
-  /* ---------------- render hook: tab classes + per-tab enhance ---------- */
+  
   function lwAfterRenderPanel() {
     var np = lwEl('nowPlaying'); if (!np) return;
     if (!lwMobile() || !state.npOpen) {
@@ -686,10 +641,7 @@
     }
     var isLyrics = state.npTab === 'lyrics';
     np.classList.toggle('lw-lyrics-tab', isLyrics);
-    /* Hide the head on the lyrics AND queue tabs: on lyrics the title
-       lives under the cover, on queue the pinned current row shows the
-       track — the freed ~90px goes to the scrollable list. Comments /
-       Similar keep the head for context. */
+    
     np.classList.toggle('lw-hide-head', isLyrics || state.npTab === 'queue');
     np.classList.toggle('lw-q-locked', lwQueueLocked);
     var lb = lwEl(LW_IDS.lyricsBtn);
@@ -703,7 +655,7 @@
     lwSyncPlayPill();
   }
 
-  /* ---------------- wraps ---------------- */
+  
   lwWrap('renderNpPanel', lwAfterRenderPanel);
   lwWrap('syncLyrics', lwAnchorLyrics);
   lwWrap('updatePlayButtons', lwSyncPlayPill);
@@ -711,8 +663,7 @@
   lwWrap('updateTimeUI', lwSyncRemaining);
   lwWrap('openNowPlaying', function () { lwLayout(); lwLastAnchorIdx = -1; });
   lwWrap('closeNowPlaying', function () { lwDismissSnack(); });
-  /* app.js centers the active line with scrollIntoView; on mobile NP the
-     18% anchor owns scrolling, so the app.js jump is disabled there. */
+  
   try {
     if (typeof npLyricsMayAutoScroll === 'function') {
       var _npMay = npLyricsMayAutoScroll;
@@ -723,7 +674,7 @@
     }
   } catch (e) {}
 
-  /* ---------------- init ---------------- */
+  
   function lwInit() {
     lwLayout();
     lwBindCover();
@@ -734,11 +685,7 @@
       q.dataset.lwBound = '1';
       q.addEventListener('click', lwOpenSignalPath);
     }
-    /* NP Audio utility segment: on mobile the moved #npEqBtn opens the
-       Audio & Playback sheet (LWAudio) instead of the EQ panel. app.js
-       bound openEq to this button at init; remove that listener and
-       replace it with a guarded handler. If LWAudio is missing we keep
-       the old EQ behavior — never throw. Desktop always keeps openEq. */
+    
     var eqBtn = lwEl('npEqBtn');
     if (eqBtn && !eqBtn.dataset.lwAudioBound) {
       eqBtn.dataset.lwAudioBound = '1';

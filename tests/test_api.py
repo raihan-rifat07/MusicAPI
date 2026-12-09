@@ -1,4 +1,4 @@
-"""MusicAPI API smoke tests — live JioSaavn, no mocks."""
+
 import json
 import unittest
 
@@ -30,7 +30,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(d["songs"][0]["name"], "Tum Hi Ho")
         self.assertTrue(d["songs"][0].get("play_url"))
     def test_search_entities_unescaped(self):
-        # "Tu Mil Jaaye (From "KING")" arrives from JioSaavn with &quot; entities
+
         r = self.c.get("/api/search", query_string={"query": "tu mil jaaye"})
         self.assertEqual(r.status_code, 200)
         name = r.get_json()["songs"][0]["name"]
@@ -61,7 +61,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(len(d["top_songs"]), 10)
 
     def test_artist_empty_topsongs(self):
-        # 579842 (Tom Hull) has null topSongs upstream — used to 404 with TypeError
+
         r = self.c.get("/api/artists/579842")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json()["name"], "Tom Hull")

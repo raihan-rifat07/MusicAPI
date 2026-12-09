@@ -1,25 +1,4 @@
-"""MusicAPI — Apple Music-style web player. Flask + direct JioSaavn backend
-+ Spotify as a second source (see spotify.py — public embed/scraper data,
-30s previews; full audio only via spotDL/YouTube, labelled)
-+ Gaana as a third source (see gaana.py — public Gaana pages, decrypted
-HLS audio; no key, no account)
-+ AniyaMusic-style link resolver (see resolver.py — Apple Music via the
-free iTunes Search API, SoundCloud via public api-v2, Spotify links via
-spotify.py; GET /api/resolve?url= for MusifyBot).
 
-Same Apple Music-style shell (48px title bar, 256px acrylic sidebar,
-floating liquid-glass player dock, full-screen Now Playing with fluid
-mesh + live lyrics), served as a Flask web app.
-
-Music comes from JioSaavn directly (see jiosaavn.py / music_api.py —
-the merged MusicAPI v2.0.0 backend, no third-party API), from Spotify
-(see spotify.py), from Gaana (see gaana.py), and via the link resolver
-(see resolver.py — Apple Music + SoundCloud links). Lyrics from LiriQo
-first, LRCLib fallback (see lyrics.py). Video mode resolves a YouTube
-video's DIRECT streams with yt-dlp and plays them in our own custom
-player (see video.py) — no YouTube embed, no YouTube Music source.
-No API key, no account.
-"""
 from flask import Flask, render_template, jsonify, request, Response, redirect
 import os
 import requests
@@ -31,13 +10,13 @@ import spotify as spotify_api
 import gaana as gaana_api
 import resolver as resolver_api
 
-# Cross-source song ranking (used only for source=both): exact (base-)title
-# match first, then playCount — but a fully-playable track (JioSaavn 320k)
-# counts 10x its playCount bucket, so a famous original only outranks it
-# when it is an order of magnitude more played. This keeps the old
-# JioSaavn-first behaviour for "tum hi ho" / "tu mil jaaye" (exact match +
-# full audio) while letting the real "Starboy" (4.9B Spotify plays vs 57k
-# for the best JioSaavn cover) win. See tests/test_spotify.py.
+
+
+
+
+
+
+
 from music_api import _base_title, _norm_text, _pc_bucket
 
 
@@ -50,9 +29,9 @@ def _merge_songs(songs, query):
         tier = 0 if base == q else (1 if base.startswith(q) else 2)
         pc = int(t.get("playCount") or 0)
         weight = 10 if t.get("play_url") else 1
-        # Same tie-break as music_api._rank_songs: inside a playCount
-        # bucket, the bare exact title ("Tum Hi Ho") beats the
-        # parenthetical variant ("Tum Hi Ho (From ...)").
+
+
+
         return (tier, -_pc_bucket(pc) * weight, 0 if name == q else 1, -pc)
 
     return sorted(songs or [], key=key)
@@ -82,8 +61,7 @@ def _is_soundcloud_id(sid):
 
 
 def _safe_search(fn, query, limit=None):
-    """One source's search, never raising — a failing source must not
-    fail the merged request (each source is best-effort in both-mode)."""
+
     try:
         return fn(query) if limit is None else fn(query, limit=limit)
     except Exception as e:
@@ -98,7 +76,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.5.0",
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.6.0",
                     "spotify": spotify_api.available(),
                     "gaana": gaana_api.available(),
                     "apple": resolver_api.available(),
@@ -110,8 +88,8 @@ def discover():
     try:
         language = request.args.get("language", "")
         data = music_api.get_discover_data(language)
-        # Spotify Top Charts rail (verified charts only) — additive, and
-        # only when the source includes Spotify. JioSaavn data untouched.
+
+
         if request.args.get("source", "both") in ("spotify", "both"):
             try:
                 data["spotify_charts"] = spotify_api.get_charts()
@@ -145,9 +123,9 @@ def search_all():
         js = music_api.search_all(query)
         if source == "jiosaavn":
             return jsonify(js)
-        # both: merge all three sources, each best-effort (one side
-        # failing must not fail the request). The three upstream calls
-        # run in parallel — Gaana page fetches are the slowest.
+
+
+
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=2) as ex:
             f_sp = ex.submit(_safe_search, spotify_api.search_all, query)
@@ -201,14 +179,7 @@ def search_songs():
 
 @app.route("/api/suggest")
 def suggest():
-    """Autocomplete suggestions for the sidebar search popover.
 
-    Uses music_api.suggest_items(), which shares the cached autocomplete
-    payload with search_all() — a suggest right after a search (or vice
-    versa) costs no upstream call. Returns structured items
-    [{title, type, artist, image, id}] (max 7); the frontend also accepts
-    the old bare-array-of-strings shape for backward compatibility.
-    """
     query = request.args.get("query", "")
     if not query:
         return jsonify([])
@@ -279,7 +250,7 @@ def playlist_tracks(playlist_id):
         if _is_gaana_id(playlist_id):
             return jsonify(gaana_api.get_playlist_tracks(playlist_id))
         if _is_apple_id(playlist_id):
-            # Apple Music playlists are not in the free iTunes API.
+
             return jsonify({"error": "Apple Music playlists need the official "
                             "MusicKit API (paid Apple developer token)"}), 501
         if _is_soundcloud_id(playlist_id):
@@ -332,7 +303,7 @@ def recommendations(track_id):
         return jsonify({"error": str(e)}), 500
 
 
-# --- Gaana-only routes -------------------------------------------------------
+
 
 @app.route("/api/gaana/search")
 def gaana_search():
@@ -393,9 +364,7 @@ def gaana_recommendations(track_id):
 
 @app.route("/api/gaana/stream/<track_id>")
 def gaana_stream(track_id):
-    """Upstream-style stream info: HLS link when decryptable, else available=false.
 
-    Never fabricates a URL — link is None when Gaana withholds the stream."""
     try:
         data = gaana_api.get_stream_info(track_id)
         if data:
@@ -405,11 +374,11 @@ def gaana_stream(track_id):
         return jsonify({"error": str(e)}), 500
 
 
-# --- Custom video player routes -------------------------------------------
-# Video playback only — NOT a YouTube Music source. yt-dlp resolves a
-# YouTube video's direct video-only + audio-only stream URLs (see
-# video.py); the custom player plays them in sync. No embed, no
-# YouTube Music search/metadata in the source switcher.
+
+
+
+
+
 
 @app.route("/api/video/resolve")
 def video_resolve():
@@ -426,11 +395,7 @@ def video_resolve():
 
 @app.route("/api/video/stream")
 def video_stream():
-    """Fresh 302 redirect to a direct stream URL for a known video id.
 
-    ?id=<youtube id>&kind=video|audio&quality=<height, video only>.
-    Used on Retry — the signed URLs expire, so the redirect always
-    resolves fresh instead of reusing a stale URL."""
     vid = request.args.get("id", "")
     kind = request.args.get("kind", "video")
     quality = request.args.get("quality", type=int)
@@ -445,7 +410,7 @@ def video_stream():
     return redirect(fmt["url"] if fmt else data["best_video_url"], code=302)
 
 
-# --- Spotify-only routes -----------------------------------------------------
+
 
 @app.route("/api/spotify/search")
 def spotify_search():
@@ -511,13 +476,7 @@ def spotify_recommendations(track_id):
 
 @app.route("/api/spotify/full-audio/<track_id>")
 def spotify_full_audio(track_id):
-    """Full audio via spotDL (YouTube-matched, NOT Spotify audio).
 
-    200 {"audio_source": "youtube", "play_url": ...} on success;
-    404 when spotDL cannot resolve it (player falls back to the 30s
-    Spotify preview); 501 when spotDL is not installed/disabled.
-    Never returns a fabricated URL.
-    """
     if os.environ.get("SPOTIFY_FULL_AUDIO", "1") == "0":
         return jsonify({"error": "Full audio disabled", "preview_only": True}), 501
     try:
@@ -531,22 +490,16 @@ def spotify_full_audio(track_id):
         return jsonify({"error": str(e)}), 500
 
 
-# --- AniyaMusic-style link resolver (Apple Music + SoundCloud + Spotify) --
-# See resolver.py. MusifyBot calls GET /api/resolve?url=<link>. Apple =
-# free iTunes Search API (30s previews only, no full audio exists without
-# a MusicKit token); SoundCloud = public api-v2 (full audio via encrypted
-# HLS, client_id discovered live from a public page, never hardcoded).
-# No yt-dlp / YouTube anywhere here (YouTube Music ban, 2026-12-05).
+
+
+
+
+
+
 
 @app.route("/api/resolve")
 def resolve_link():
-    """Resolve one Apple Music / SoundCloud / Spotify link.
 
-    200 unified JSON {source, type, title, artist, image, url, tracks,
-    audio_kind, play_url, preview_url, audio_source, note}; 400 for a
-    missing/invalid URL; 404 when the entity is unavailable; 501 for an
-    Apple Music playlist (no free endpoint exists for it).
-    """
     url = request.args.get("url", "")
     if not url:
         return jsonify({"error": "url parameter is required"}), 400
@@ -566,8 +519,7 @@ def resolve_link():
 
 @app.route("/api/apple/search")
 def apple_search():
-    """Grouped Apple search: {songs, albums, artists, topQuery} — iTunes
-    Search API, free, no key (tracks + albums + artists in one call)."""
+
     query = request.args.get("query", "")
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
@@ -580,8 +532,7 @@ def apple_search():
 
 @app.route("/api/apple/charts")
 def apple_charts():
-    """iTunes RSS top chart: ?kind=songs|albums|videos&country=us&limit=10.
-    Free, no key. Songs carry a 30s preview_url (one batched lookup)."""
+
     kind = request.args.get("kind", "songs")
     country = request.args.get("country", "us")
     try:
@@ -600,9 +551,7 @@ def apple_charts():
 
 @app.route("/api/apple/browse")
 def apple_browse():
-    """Apple browse: live genre list + US top songs/albums (iTunes RSS).
-    Curated playlists are MusicKit-only — playlists_available=false,
-    no fake playlists."""
+
     try:
         limit = min(int(request.args.get("limit", 10)), 25)
         return jsonify(resolver_api.apple_browse(limit=limit))
@@ -612,7 +561,7 @@ def apple_browse():
 
 @app.route("/api/apple/browse/genre/<genre_id>")
 def apple_browse_genre(genre_id):
-    """Top songs + top albums for one iTunes genre id (live genre list)."""
+
     try:
         limit = min(int(request.args.get("limit", 10)), 50)
         data = resolver_api.apple_genre_charts(genre_id, limit=limit)
@@ -625,9 +574,7 @@ def apple_browse_genre(genre_id):
 
 @app.route("/api/apple/radio")
 def apple_radio():
-    """The 6 live Apple Music radio stations (verified metadata; stream
-    URLs are resolved fresh per play, never stored). Free via TuneIn —
-    no Apple Music subscription, no token."""
+
     return jsonify(resolver_api.apple_radio_stations())
 
 
@@ -642,8 +589,7 @@ def apple_radio_one(station_id):
 
 @app.route("/api/apple/radio/<station_id>/stream")
 def apple_radio_stream(station_id):
-    """302 to a freshly resolved signed HLS URL (TuneIn OPML, public,
-    no key). Resolved on every play — the accessKey is short-lived."""
+
     url = resolver_api.apple_radio_stream_url(station_id)
     if url:
         return redirect(url, code=302)
@@ -723,11 +669,7 @@ def soundcloud_artist(artist_id):
 
 @app.route("/api/soundcloud/stream/<track_id>")
 def soundcloud_stream(track_id):
-    """Fresh 302 to the signed HLS (.m3u8) URL for a SoundCloud track.
 
-    Resolved fresh on every play (signed URLs expire); 404 when the
-    track is not streamable or the media endpoint cannot be reached.
-    Same pattern as /api/video/stream."""
     try:
         url = resolver_api.sc_get_stream_url(track_id)
         if url:
@@ -739,16 +681,7 @@ def soundcloud_stream(track_id):
 
 @app.route("/api/lyrics")
 def lyrics():
-    """Plain + synced lyrics — LiriQo first, LRCLib fallback.
 
-    LiriQo (lyrics.py) searches 10 providers with word/line/plain timing
-    and returns provider attribution; when it misses or fails, the old
-    LRCLib lookup runs unchanged. Response keeps the old shape
-    {success, synced: [{t, text, words?}], plain} and adds
-    {provider, syncLevel, source: "liriqo" | "lrclib"}.
-    Optional params: duration (seconds), isrc, v (YouTube video id),
-    url (Spotify track URL) — all forwarded to LiriQo when present.
-    """
     artist = request.args.get("artist", "")
     title = request.args.get("title", "")
     if not artist or not title:
@@ -775,8 +708,8 @@ def lyrics():
             return jsonify(hit)
     except Exception as e:
         print(f"LiriQo error: {e}")
-    # Fallback: LRCLib, as before.
-    headers = {"User-Agent": "MusicAPI/3.5.0"}
+
+    headers = {"User-Agent": "MusicAPI/3.6.0"}
     try:
         resp = requests.get("https://lrclib.net/api/search",
                             params={"track_name": clean_title, "artist_name": clean_artist},
@@ -807,8 +740,8 @@ def lyrics():
 
 @app.route("/api/download/<track_id>")
 def download_track(track_id):
-    # Spotify tracks have no downloadable stream (DRM) and Gaana tracks
-    # are HLS playlists, not files — download is JioSaavn-only.
+
+
     if _is_spotify_id(track_id):
         return jsonify({"error": "Download not available for Spotify tracks"}), 404
     if _is_gaana_id(track_id):

@@ -1,9 +1,7 @@
-/* MusicAPI 3.3.0 — frontend. YPM-style shell (72px icon rail, segmented
-   floating player, cover-color Now Playing), music from the app's own
-   JioSaavn backend, MSM search splash animation. */
+
 'use strict';
 
-/* ---------------- icons (lucide-style, stroke) ---------------- */
+
 const IC = {
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
   compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
@@ -51,7 +49,7 @@ const IC = {
   external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
-  /* ±10s skip + retry — same glyphs as BeegAPI's player (user's own repo). */
+  
   back10: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none">10</text>',
   fwd10: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/><text x="12" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none">10</text>',
   retry: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
@@ -64,14 +62,11 @@ function ic(name, size = 16, sw = 2) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || ''}</svg>`;
 }
 
-/* ---------------- helpers ---------------- */
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/* JioSaavn payloads carry HTML entities in text fields (e.g. album
-   'Tu Mil Jaaye (From &quot;KING&quot;)'). esc() would re-escape the &
-   and the entity would then show literally, so decode entities at the
-   data boundary first; esc() re-escapes the real characters safely. */
+
 const _ENT = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: '\u00a0' };
 function decodeEntities(s) {
   if (typeof s !== 'string' || s.indexOf('&') === -1) return s;
@@ -100,10 +95,7 @@ const fmtDur = (d) => { const n = parseInt(d, 10); return Number.isFinite(n) && 
 const PH = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#242428"/><stop offset="1" stop-color="#0B0B0D"/></linearGradient></defs><rect width="500" height="500" fill="url(#g)"/><text x="250" y="290" font-size="180" text-anchor="middle" fill="rgba(255,255,255,0.35)" font-family="sans-serif">♪</text></svg>');
 function imgUrl(t) { const u = (t && (t.image || t.cover)) || ''; return (u && u !== '/static/default-album.png' && !u.includes('default-album')) ? u : PH; }
 function imgTag(t, cls = '') { return `<img src="${esc(imgUrl(t))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'" class="${cls}">`; }
-/* Artist letter avatar: the API often returns no artist image (imgUrl falls
-   back to the generic ♪ placeholder). A coloured circle with the artist's
-   first letter reads as an identity, not a broken image. Hue is a stable
-   hash of the name, so the same artist always gets the same colour. */
+
 function hasRealImage(t) { return imgUrl(t) !== PH; }
 function artistAvatar(name, size) {
   const n = String(name || '?').trim() || '?';
@@ -117,16 +109,12 @@ async function api(path) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return decodeDeep(await r.json());
 }
-/* App version: live from /api/health (single source of truth in app.py);
-   falls back to the release constant until the first health response. */
+
 let APP_VERSION = '3.3.0';
 function fetchAppVersion() {
-  api('/api/health').then((h) => { if (h && h.version) APP_VERSION = String(h.version); }).catch(() => { /* keep the fallback */ });
+  api('/api/health').then((h) => { if (h && h.version) APP_VERSION = String(h.version); }).catch(() => {  });
 }
-/* Sileo toasts: every call gets a unique id (the lib defaults all toasts to
-   'sileo-default', which would replace instead of stack). 'msg — detail'
-   splits into title + expanding description. Falls back to the old DOM
-   toast if the lib failed to load. */
+
 let toastSeq = 0;
 function toast(msg, type = 'info') {
   if (window.sileo) {
@@ -150,7 +138,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('wf_' + k, JSON.stringify(v)); } catch { } },
 };
 
-/* ---------------- accents ---------------- */
+
 const ACCENTS = [
   { key: 'lilac', name: 'Lilac' },
   { key: 'sky', name: 'Sky' },
@@ -160,51 +148,51 @@ const ACCENTS = [
   { key: 'flame', name: 'Flame' },
 ];
 
-/* ---------------- state ---------------- */
+
 const state = {
   route: { type: 'home' },
   history: [], hIndex: -1,
   home: null, homeLoading: false,
   search: { q: '', filter: 'all', results: null, loading: false, viewAll: null },
   libraryTab: 'Recently Added',
-  libSort: 'date', // 'date' (release/added date) | 'title' (A–Z)
-  libExpandedAlbum: null, // albumId whose spine is expanded in the Albums view
+  libSort: 'date', 
+  libExpandedAlbum: null, 
   favArtists: new Set(store.get('fav_artists', [])),
   favAlbums: new Set(store.get('fav_albums', [])),
-  cfTab: 'songs', // coverflow deck kind: songs | albums | playlists | artists
-  plView: { q: '', sort: 'default' }, // playlist detail search + sort
+  cfTab: 'songs', 
+  plView: { q: '', sort: 'default' }, 
   coverMode: 'flow',
   localSongs: [],
   favorites: new Set(store.get('favorites', [])),
-  // Normalized metadata of favorited tracks (wf_fav_tracks). wf_favorites
-  // stores ids only, and trackIndex is in-memory — without this, a
-  // favorited-but-never-played track is not re-indexed after a cold reload
-  // (it is in neither history nor discover) and vanishes from Favorites.
+  
+  
+  
+  
   favTracks: store.get('fav_tracks', []),
-  playlists: store.get('playlists', []), // {id, name, songs: [track]}
-  historyList: store.get('history', []), // {track, at}
+  playlists: store.get('playlists', []), 
+  historyList: store.get('history', []), 
   settings: Object.assign({ theme: 'dark', accent: 'lilac', quality: '320kbps', volume: 80, autoplay: true }, store.get('settings', {})),
-  // Music source: 'jiosaavn' | 'spotify' | 'gaana' | 'both' (default both —
-  // JioSaavn + Spotify + Gaana). Persisted in localStorage as 'source'.
-  // fixes searches like Starboy that JioSaavn misses).
+  
+  
+  
   source: store.get('source', 'both'),
-  // Now Playing mode: 'audio' (default) | 'video' (custom video player).
-  // Persisted in localStorage as 'avMode'.
+  
+  
   avMode: (() => { const m = store.get('avMode', 'audio'); return m === 'video' ? 'video' : 'audio'; })(),
   eq: Object.assign({ on: false, preset: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, store.get('eq', {})),
   viz: (() => { const v = store.get('viz', 'classic'); return ['classic', 'bars', 'particles', 'starfield', 'scope'].includes(v) ? v : 'classic'; })(),
   npOpen: false,
   npTab: 'lyrics',
-  sidecar: null, // 'lyrics' | 'queue' | null
+  sidecar: null, 
   scTab: 'lyrics',
-  playing: null, // track
+  playing: null, 
   isPlaying: false,
   shuffle: false,
-  repeat: 'off', // off | all | one
+  repeat: 'off', 
   queue: { user: [], context: [], auto: [], index: -1, current: null },
-  lyrics: null, // {synced: [{t,text}], plain}
+  lyrics: null, 
   lyricsLoading: false,
-  similar: null, // recommendations for NP Similar tab
+  similar: null, 
   similarLoading: false,
   discoverCache: null,
 };
@@ -231,7 +219,7 @@ function savePlaylists() { store.set('playlists', state.playlists); }
 function saveHistory() { store.set('history', state.historyList.slice(0, 200)); }
 function saveSettings() { store.set('settings', state.settings); }
 
-/* track normalization — local files + API tracks share this shape */
+
 function normTrack(t) {
   return {
     id: String(t.id || ''),
@@ -239,19 +227,19 @@ function normTrack(t) {
     artist: decodeEntities(t.artist || t.artists || 'Unknown Artist'),
     album: decodeEntities(t.album || (t.albumName) || ''),
     albumId: t.albumId || (t.album && t.album.id) || (t.album && typeof t.album === 'string' ? 'album:' + t.album : ''),
-    // ^ the API song payload carries no album id (backend flattens album to
-    // a name string), so group by album name with an 'album:' prefix.
-    // loadExpandedAlbum resolves those locally from history.
+    
+    
+    
     artistId: t.artistId || '',
     image: imgUrl(t),
     duration: t.duration || 0,
     year: t.year || '',
     releaseDate: t.releaseDate || '',
     play_url: t.play_url || '',
-    // NOTE: do NOT fall back to t.url here — for both sources t.url is a
-    // web-page URL (open.spotify.com/track/… / jiosaavn.com/song/…), not
-    // audio. Falling back to it made the <audio> element load an HTML
-    // page and stall. Spotify tracks play via preview_url (pickUrl).
+    
+    
+    
+    
     preview_url: t.preview_url || '',
     source: t.source || '',
     audio_source: t.audio_source || '',
@@ -262,7 +250,7 @@ function normTrack(t) {
 }
 function artistNames(t) { return String(t.artist || '').split(',').map((s) => s.trim()).filter(Boolean); }
 
-/* ---------------- audio engine: EQ (10-band peaking) + analyser ---------------- */
+
 const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EQ_PRESETS = {
   'Flat': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -296,8 +284,7 @@ function ensureAudioGraph() {
   } catch (e) { console.warn('WebAudio unavailable', e); return false; }
 }
 
-/* LastWave audio bridge (v3.3.0): read-only exposure for mobile-audio.js.
-   Crossfade needs the queue; loudness leveling needs the analyser node. */
+
 window.LWBridge = {
   get state() { return state; },
   get graph() {
@@ -319,26 +306,22 @@ function analyserData() {
   return arr;
 }
 
-/* ---------------- player ---------------- */
+
 function pickUrl(track) {
   if (track.local) return track.localUrl;
   const q = state.settings.quality;
   const urls = (track.downloadUrls || []).slice().sort((a, b) => parseInt(a.quality) - parseInt(b.quality));
   const hit = urls.find((u) => String(u.quality).includes(String(parseInt(q))));
   if (hit) return hit.url;
-  // Spotify tracks have no full stream (DRM): play_url is "" and the
-  // 30s preview_url is the playable URL. Full (YouTube) audio, when
-  // resolved, lands in play_url — so it still wins here. A web-page URL
-  // (open.spotify.com/track/… etc.) is never audio — skip it.
+  
+  
+  
+  
   const pu = track.play_url || '';
   if (pu && !/open\.spotify\.com|jiosaavn\.com\/song/.test(pu)) return pu;
   return track.preview_url || (urls.length ? urls[urls.length - 1].url : '');
 }
-/* ---------------- HLS playback (Gaana) ----------------
-   Gaana streams are HLS (.m3u8). Safari plays them natively; Chromium /
-   Firefox need hls.js (vendored: /static/js/vendor/hls.min.js, v1.7.4).
-   One shared Hls instance, destroyed when the source changes. Never
-   invents a URL — only attaches what pickUrl returned. */
+
 let hls = null;
 function loadAudioUrl(url) {
   if (hls) { try { hls.destroy(); } catch { } hls = null; }
@@ -351,7 +334,7 @@ function loadAudioUrl(url) {
       if (data && data.fatal) console.warn('hls fatal', data.type, data.details);
     });
   } else if (isHls && audio.canPlayType('application/vnd.apple.mpegurl')) {
-    audio.src = url; // Safari native HLS
+    audio.src = url; 
   } else if (isHls) {
     toast('HLS not supported in this browser — try Safari', 'error');
     audio.removeAttribute('src');
@@ -361,23 +344,14 @@ function loadAudioUrl(url) {
   }
 }
 
-/* ---------------- Custom video player: Audio / Video toggle ----------------
-   Video mode plays a YouTube video's DIRECT streams in our own <video>
-   (no embed, no YouTube branding). YouTube serves no combined
-   video+audio format for these videos (verified live), so the player
-   plays TWO streams in sync: video-only mp4 in #mvVideo + audio-only
-   m4a in the hidden #mvAudio (see video.py). Controls follow the
-   BeegAPI player pattern (user's own repo): centre play button,
-   hover controls auto-hiding after ~2.6s, bottom progress bar with
-   drag-seek, centred timecode, ±10s skip, volume, fullscreen, error
-   overlay + Retry, and an honest "Switch to audio" fallback. */
+
 let mvBound = false;
-let mvData = null;      // last /api/video/resolve payload for this track
-let mvTrackId = null;   // track.id the resolve belongs to
-let mvQuality = null;   // chosen height, null = server default (720p)
-let mvRetried = false;  // one fresh-URL retry per load, BeegAPI-style
+let mvData = null;      
+let mvTrackId = null;   
+let mvQuality = null;   
+let mvRetried = false;  
 let mvCtrlTimer = null;
-let mvWasPlaying = false; // audio was playing when entering video mode
+let mvWasPlaying = false; 
 const mvV = () => $('#mvVideo');
 const mvA = () => $('#mvAudio');
 const mvWrap = () => $('#mvWrap');
@@ -438,7 +412,7 @@ function mvAttach(quality, resumeAt = 0, wasPaused = false) {
   mvQuality = fmt.height;
   mvHideError();
   const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex';
-  v.muted = true; // video-only stream carries no audio track anyway
+  v.muted = true; 
   v.src = fmt.url;
   a.src = mvData.audio.url;
   a.volume = parseFloat($('#mvVol')?.value ?? 0.8);
@@ -454,7 +428,7 @@ function mvAttach(quality, resumeAt = 0, wasPaused = false) {
     });
   };
   if (resumeAt > 0.5) {
-    // Seek after metadata loads so the seek lands on the new stream.
+    
     const onMeta = () => {
       try { v.currentTime = resumeAt; a.currentTime = resumeAt; } catch { }
       if (!wasPaused) playBoth(); else { v.pause(); a.pause(); }
@@ -477,7 +451,7 @@ async function loadVideoForTrack(track) {
   try {
     const artist = artistNames(track)[0] || track.artist || '';
     const d = await api('/api/video/resolve?title=' + encodeURIComponent(track.name) + '&artist=' + encodeURIComponent(artist));
-    if (mvTrackId !== track.id) return; // superseded by a newer track
+    if (mvTrackId !== track.id) return; 
     if (!d || !d.video || !d.audio) throw new Error('no video');
     mvData = d;
     mvQuality = null;
@@ -518,7 +492,7 @@ function bindVideoPlayer() {
   $('#mvFwd10').innerHTML = ic('fwd10', 20);
   $('#mvFs').innerHTML = ic('expand', 20);
   $('#mvVol').value = (state.settings.volume ?? 80) / 100;
-  // Play state + spinner + drift sync (video clock is the master).
+  
   v.addEventListener('play', () => { state.isPlaying = true; mvSyncCentre(); mvShowControls(); updatePlayButtons(); });
   v.addEventListener('pause', () => { state.isPlaying = false; mvSyncCentre(); updatePlayButtons(); });
   v.addEventListener('playing', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none'; });
@@ -526,7 +500,7 @@ function bindVideoPlayer() {
   v.addEventListener('waiting', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex'; });
   v.addEventListener('timeupdate', () => {
     mvUpdateTime();
-    // Keep the separate audio stream glued to the video clock.
+    
     if (a && !a.paused && Math.abs((v.currentTime || 0) - (a.currentTime || 0)) > 0.35) {
       try { a.currentTime = v.currentTime; } catch { }
     }
@@ -538,7 +512,7 @@ function bindVideoPlayer() {
     else nextTrack(true);
   });
   a.addEventListener('waiting', () => { const sp = $('#mvSpinner'); if (sp) sp.style.display = 'flex'; });
-  // Fatal error: once with a FRESH url via /api/video/stream, then overlay.
+  
   const onErr = () => {
     const sp = $('#mvSpinner'); if (sp) sp.style.display = 'none';
     if (!mvRetried && mvData) {
@@ -553,7 +527,7 @@ function bindVideoPlayer() {
   };
   v.addEventListener('error', onErr);
   a.addEventListener('error', onErr);
-  // Controls auto-hide + tap behaviour (BeegAPI pattern).
+  
   w.addEventListener('mousemove', mvShowControls);
   w.addEventListener('touchstart', mvShowControls, { passive: true });
   mvShowControls();
@@ -608,7 +582,7 @@ function bindVideoPlayer() {
     e.stopPropagation();
     if (document.fullscreenElement) document.exitFullscreen();
     else if (w.requestFullscreen) w.requestFullscreen();
-    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iOS Safari
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); 
   });
   $('#mvRetry').addEventListener('click', () => {
     mvHideError();
@@ -663,10 +637,10 @@ async function playTrack(track, contextList = null, index = -1) {
   state.similar = null;
   ensureAudioGraph();
   if (actx && actx.state === 'suspended') actx.resume();
-  loadAudioUrl(url); // HLS (Gaana) goes through hls.js, everything else direct
+  loadAudioUrl(url); 
   audio.play().catch((e) => {
-    // only autoplay blocks get a toast; network failures are reported
-    // by the audio 'error' handler instead
+    
+    
     if (e && e.name === 'NotAllowedError') toast('Playback blocked — tap play again', 'warning');
     else console.warn('play failed', e);
   });
@@ -733,7 +707,7 @@ async function loadLyrics(track) {
     const artist = artistNames(track)[0] || track.artist;
     const p = new URLSearchParams({ artist, title: track.name });
     if (track.duration > 0) p.set('duration', Math.round(track.duration));
-    // LiriQo also resolves by Spotify URL when the track is a Spotify one.
+    
     if (track.id && String(track.id).startsWith('sp:')) p.set('url', 'https://open.spotify.com/track/' + String(track.id).slice(3));
     const d = await api('/api/lyrics?' + p.toString());
     state.lyrics = d.success ? d : null;
@@ -754,11 +728,7 @@ async function loadSimilar(track) {
   if (state.npOpen && state.npTab === 'similar') renderNpPanel();
 }
 
-/* ---------------- Spotify full audio (YouTube via spotDL) ----------------
-   Spotify tracks play the 30s preview by default. This resolves the full
-   track (YouTube-matched audio — NOT Spotify audio) on demand and swaps
-   the player source, keeping the current position. Failure just keeps
-   the preview playing; nothing fake is ever substituted. */
+
 let fullAudioLoading = false;
 async function fetchFullAudio(trackId) {
   const id = trackId || state.playing?.id;
@@ -769,7 +739,7 @@ async function fetchFullAudio(trackId) {
     const d = await api('/api/spotify/full-audio/' + encodeURIComponent(id));
     if (d && d.play_url) {
       if (state.playing && state.playing.id === id) {
-        // Swap the live player source, keeping position.
+        
         const pos = audio.currentTime || 0;
         const t = normTrack(state.playing);
         t.play_url = d.play_url;
@@ -779,7 +749,7 @@ async function fetchFullAudio(trackId) {
         audio.currentTime = Math.min(pos, 5);
         audio.play().catch(() => { });
       } else {
-        // Not playing yet — resolve first, then play the full track.
+        
         let t = trackById(id);
         if (!t) { try { t = normTrack(await api('/api/songs/' + encodeURIComponent(id))); } catch { t = null; } }
         if (t) { t = normTrack(t); t.play_url = d.play_url; t.audio_source = 'youtube'; playTrack(t); }
@@ -793,7 +763,7 @@ async function fetchFullAudio(trackId) {
   updatePlayerUI();
 }
 
-/* audio events */
+
 audio.addEventListener('play', () => { state.isPlaying = true; updatePlayButtons(); });
 audio.addEventListener('pause', () => { state.isPlaying = false; updatePlayButtons(); });
 audio.addEventListener('ended', () => nextTrack(true));
@@ -819,7 +789,7 @@ function updateTimeUI() {
     if (nf) nf.style.width = (frac * 100) + '%';
     if (ne) ne.style.left = (frac * 100) + '%';
   }
-  // progress segment hover lyric line
+  
   const lyr = $('#mpLyric');
   if (lyr) {
     if (state.lyrics && state.lyrics.synced && state.lyrics.synced.length) {
@@ -832,9 +802,9 @@ function updateTimeUI() {
   }
 }
 function updatePlayButtons() {
-  // Icon AND label stay in sync: the static title="Play" in the template
-  // used to survive every state change, so tooltips/screen readers always
-  // read "Play" even while the pause icon showed.
+  
+  
+  
   const label = state.isPlaying ? 'Pause' : 'Play';
   const playIco = state.isPlaying ? ic('pause', 15) : ic('play', 15);
   const mp = $('#mpPlay'); if (mp) { mp.innerHTML = playIco; mp.title = label; mp.setAttribute('aria-label', label); }
@@ -843,11 +813,7 @@ function updatePlayButtons() {
   $$('.track-card.playing').forEach((el) => { el.classList.toggle('is-playing', state.isPlaying); });
   syncDetailRows();
 }
-/* Keep album (.detail-row) and playlist (.pl-row) rows in sync with the
-   playing track: those views render once, so the .playing class and the
-   number / equalizer icon would otherwise go stale when another row
-   starts playing. Called from updatePlayButtons() on every track change
-   and on play/pause. */
+
 function syncDetailRows() {
   const id = state.playing ? state.playing.id : null;
   const eq = '<span class="eq-bars"><i></i><i></i><i></i></span>';
@@ -870,15 +836,15 @@ function qualityLabel() {
 }
 function updatePlayerUI() {
   const t = state.playing;
-  // keep the coverflow center play/pause overlay in sync
+  
   if (state.route.type === 'library' && state.libraryTab === 'Cover Flow' && document.querySelector('.cf-card')) cfGo(cfIndex, true);
   const art = $('#mpArt');
   if (t) {
     art.innerHTML = `<img src="${esc(imgUrl(t))}" alt="" onerror="this.onerror=null;this.src='${PH}'">`;
     $('#mpTitle').textContent = t.name;
     const sub = $('#mpSub');
-    // plain text, not a link: the whole #mpNow segment opens Now Playing,
-    // and a nested link would swallow the center click
+    
+    
     sub.textContent = t.artist + (t.album ? ' • ' + t.album : '')
       + (t.audio_source === 'spotify-preview' ? ' • Preview 30s'
         : t.audio_source === 'youtube' ? ' • YouTube audio'
@@ -909,7 +875,7 @@ function updatePlayerUI() {
 function syncNpMeta() {
   const t = state.playing; if (!t) return;
   $('#npTitle').textContent = t.name;
-  // lyrics-column header (left): "From {album}" + big title + artist
+  
   const from = $('#npFrom'); if (from) from.textContent = t.album ? 'From ' + t.album : '';
   const lt = $('#npLyricsTitle'); if (lt) lt.textContent = t.name;
   const la = $('#npLyricsArtist'); if (la) la.textContent = t.artist;
@@ -921,7 +887,7 @@ function syncNpMeta() {
   sub.appendChild(a);
   sub.appendChild(document.createTextNode(t.album ? ' • ' + t.album : ''));
   const q = $('#npQuality'); q.style.display = ''; q.textContent = qualityLabel();
-  // Spotify preview tracks: the quality pill becomes the full-audio action.
+  
   if (t.audio_source === 'spotify-preview') {
     q.textContent = 'Preview • 30s — tap for full audio';
     q.style.cursor = 'pointer';
@@ -953,7 +919,7 @@ function syncNpMeta() {
   npPlayEl.setAttribute('aria-label', state.isPlaying ? 'Pause' : 'Play');
 }
 
-/* ---------------- lyrics helpers ---------------- */
+
 function withDots(lines) {
   const out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -974,21 +940,15 @@ function activeLyricIndex(lines) {
   return idx;
 }
 let lastLyricIdx = -1;
-// NP lyrics auto-scroll guards (v3.2.2 lyrics-scroll fix).
-// Root cause of the "top lines missing" bug: renderNpLyrics() calls
-// syncLyrics() right after injecting the lines, and syncLyrics() called
-// act.scrollIntoView({block:'center'}) unconditionally. Opening NP mid-song
-// (or the async lyrics load finishing while NP is open) therefore centred
-// the current line at once and pushed the first lyric lines above the
-// visible area. The header sits outside the scroll container, so this jump
-// -- not the top tabs overlapping the content -- hid the top lines.
-let npLyricsRenderedAt = 0; // last time NP lyrics HTML was (re)built
-let npLyricsUserScrolledAt = 0; // last manual scroll inside #npPanel
-let npLyricsProgrammaticAt = 0; // last scrollIntoView we triggered ourselves
+
+
+let npLyricsRenderedAt = 0; 
+let npLyricsUserScrolledAt = 0; 
+let npLyricsProgrammaticAt = 0; 
 let npLyricsScrollBound = false;
 function resetNpLyricsScroll() {
-  // #npPanel persists across opens; .np-lyrics is recreated per render.
-  // Reset both so the first lines are visible when NP opens.
+  
+  
   const panel = $('#npPanel');
   if (panel) panel.scrollTop = 0;
   const inner = panel && panel.querySelector('.np-lyrics');
@@ -999,19 +959,19 @@ function bindNpLyricsScroll() {
   const panel = $('#npPanel');
   if (!panel) return;
   npLyricsScrollBound = true;
-  // capture phase: scroll events from the inner .np-lyrics don't bubble
+  
   panel.addEventListener('scroll', () => {
-    if (Date.now() - npLyricsProgrammaticAt < 800) return; // our own smooth scroll
+    if (Date.now() - npLyricsProgrammaticAt < 800) return; 
     npLyricsUserScrolledAt = Date.now();
   }, true);
 }
 function npLyricsMayAutoScroll(idx) {
-  // Don't jump on open / right after a (re)render: the user should see the
-  // top of the lyrics first.
+  
+  
   if (Date.now() - npLyricsRenderedAt < 2500) return false;
-  // Still in the first lines: they are already visible at the top.
+  
   if (idx <= 1) return false;
-  // The user scrolled by hand recently: don't yank the view away.
+  
   if (Date.now() - npLyricsUserScrolledAt < 5000) return false;
   return true;
 }
@@ -1021,7 +981,7 @@ function syncLyrics() {
   const idx = activeLyricIndex(lines);
   if (idx === lastLyricIdx) return;
   lastLyricIdx = idx;
-  // sidecar lyrics
+  
   if (state.sidecar === 'lyrics') {
     $$('#scBody .lyric-line').forEach((el, i) => {
       const d = Math.abs(i - idx);
@@ -1033,7 +993,7 @@ function syncLyrics() {
     const act = $('#scBody .lyric-line.active');
     if (act) act.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
-  // NP lyrics
+  
   if (state.npOpen && state.npTab === 'lyrics') {
     $$('#npPanel .lyric-line').forEach((el, i) => {
       const d = Math.abs(i - idx);
@@ -1050,7 +1010,7 @@ function syncLyrics() {
   }
 }
 
-/* ---------------- cover-color palette ---------------- */
+
 function extractPalette(imgSrc, cb) {
   const fallback = { dominant: '#3a3a40', dark: '#18181b', light: '#8a8a92' };
   if (!imgSrc || imgSrc.startsWith('data:')) { cb(fallback); return; }
@@ -1095,14 +1055,14 @@ function tintHero(el, imgSrc) {
   extractPalette(imgSrc, (p) => el.style.setProperty('--cover-color', p.dominant));
 }
 
-/* ---------------- track index (lookup for generated HTML) ---------------- */
+
 const trackIndex = new Map();
 function indexTracks(list) {
   (list || []).forEach((t) => { const nt = normTrack(t); trackIndex.set(nt.id, nt); });
 }
 function trackById(id) { return trackIndex.get(String(id)); }
 
-/* ---------------- routing ---------------- */
+
 function navigate(route, push = true) {
   state.route = route;
   if (push) {
@@ -1139,7 +1099,7 @@ function goForward() {
   }
 }
 window.addEventListener('popstate', () => {
-  // browser back/forward buttons walk our history stack
+  
   if (state.hIndex > 0) { state.hIndex--; state.route = state.history[state.hIndex]; markNav(state.route); renderView(); }
 });
 function markNav(route) {
@@ -1147,10 +1107,7 @@ function markNav(route) {
   $$('.rail-btn[data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === nav));
   syncAbbNav(nav);
 }
-/* ---------------- mobile AnimatedBottomBar ----------------
-   The liquid hill glides under the active icon (JS sets left; CSS animates
-   it) and a droplet rises + fades on every tab change. Desktop hides the
-   bar entirely (CSS), so all three helpers no-op there. */
+
 function syncAbbNav(navName, animate = true) {
   const nav = $('#mobileNav');
   if (!nav) return;
@@ -1160,7 +1117,7 @@ function syncAbbNav(navName, animate = true) {
 }
 function positionAbbHill() {
   const nav = $('#mobileNav'), hill = $('#abbHill');
-  if (!nav || !hill || !nav.offsetWidth) return; // hidden on desktop
+  if (!nav || !hill || !nav.offsetWidth) return; 
   const active = nav.querySelector('.abb-btn.active') || nav.querySelector('.abb-btn[data-nav="home"]');
   if (!active) return;
   const cx = active.offsetLeft + active.offsetWidth / 2;
@@ -1191,7 +1148,7 @@ function openPlaylist(id) { navigate({ type: 'playlist', id, nav: 'library' }); 
 function openRadio() { navigate({ type: 'radio', nav: 'library' }); }
 function openReplay() { navigate({ type: 'replay', nav: 'library' }); }
 
-/* ---------------- shared renderers ---------------- */
+
 function cardHTML(t, kind) {
   const nt = normTrack(t);
   if (kind === 'playlist') cachePlMeta(t);
@@ -1263,13 +1220,13 @@ function toggleFav(id) {
   if (state.sidecar) renderSidecar();
 }
 
-/* ---------------- view router ---------------- */
+
 function renderView() {
   const v = $('#view');
   const r = state.route;
   ensureDetailRowStyles();
-  // leaving search wipes the gooey host: destroy its instance first
-  if (r.type !== 'search' && gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
+  
+  if (r.type !== 'search' && gooeySearch) { try { gooeySearch.destroy(); } catch {  } gooeySearch = null; }
   if (r.type === 'home') renderHome(v);
   else if (r.type === 'explore') renderExplore(v);
   else if (r.type === 'search') renderSearch(v);
@@ -1296,8 +1253,7 @@ async function loadHome() {
   } catch (e) { console.warn('discover failed', e); }
   state.homeLoading = false;
 }
-/* Spotify Top Charts rail (verified charts only) — fetched once, then the
-   Home shelf renders from state.spotifyCharts. */
+
 async function loadSpotifyCharts() {
   if (state.spotifyCharts || state.spotifyChartsLoading) return;
   state.spotifyChartsLoading = true;
@@ -1309,11 +1265,7 @@ async function loadSpotifyCharts() {
   } catch (e) { console.warn('spotify charts failed', e); }
   state.spotifyChartsLoading = false;
 }
-/* ---------------- Apple Music: live radio + charts + browse ----------------
-   All data is live from the free iTunes RSS/Search APIs (charts, genres)
-   and TuneIn's public OPML (radio streams, resolved fresh per play).
-   No fake playlists: curated Apple playlists need a paid MusicKit token,
-   so Browse shows genres + charts only, labelled as such. */
+
 async function loadAppleRadio() {
   if (state.appleRadio || state.appleRadioLoading) return;
   state.appleRadioLoading = true;
@@ -1344,10 +1296,7 @@ async function loadAppleBrowse() {
   } catch (e) { console.warn('apple browse failed', e); }
   state.appleBrowseLoading = false;
 }
-/* Play a live Apple Music radio station. The track's play_url is our own
-   /api/apple/radio/<id>/stream endpoint, which 302s to a freshly resolved
-   signed HLS URL — the existing HLS path (loadAudioUrl + hls.js) plays it.
-   duration 0 = live stream (no seek bar meaning); title carries LIVE. */
+
 function playAppleRadio(id) {
   const st = (state.appleRadio || []).find((s) => s.id === id);
   if (!st) return;
@@ -1397,14 +1346,10 @@ function greeting() {
   return 'Good night';
 }
 const MOODS = ['All', 'Energize', 'Relax', 'Workout', 'Commute', 'Focus'];
-/* Home shelves share tracks: the same song can appear as both Trending and
-   New Release, and the API can even list it twice under different ids
-   ("Gehra Hua (From \"Dhurandhar\")" vs "Gehra Hua"). Dedupe by id AND by
-   normalised title + first artist (parentheticals like "(From …)" /
-   "[Remix]" stripped), so the same song never renders twice on Home. */
+
 function dedupeTracks(list, seen = new Set()) {
-  // Title + the full artist SET (sorted — the API lists the same artists
-  // in different orders for the same song, e.g. both Gehra Hua versions).
+  
+  
   const nameKey = (t) => 'n:' + String(t.name || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()
     + '|' + String(t.artist || '').split(',').map((a) => a.trim().toLowerCase()).filter(Boolean).sort().join('+');
   return (list || []).filter((t) => {
@@ -1445,7 +1390,7 @@ function renderHome(v) {
     indexTracks(recent);
     html += shelfHTML('Recently Played', recent.map((t) => cardHTML(t, 'song')).join(''));
   }
-  // Spotify Top Charts (only when the source includes Spotify).
+  
   if (state.source === 'spotify' || state.source === 'both') {
     loadSpotifyCharts();
     const ch = state.spotifyCharts || [];
@@ -1472,9 +1417,7 @@ function renderHome(v) {
   }
   v.innerHTML = html;
 }
-/* Daily Mix + Personal Radio hero cards, built from live /api/discover data.
-   Daily Mix plays the trending list as context; Personal Radio seeds from
-   the first trending track and keeps going via endless autoplay. */
+
 function homeHeroHTML(tr) {
   indexTracks(tr);
   const first = normTrack(tr[0]);
@@ -1557,8 +1500,8 @@ function renderExplore(v) {
   } else {
     html += `<div class="loading">${ic('music', 22)}<span>Loading…</span></div>`;
   }
-  // Apple Music (free iTunes RSS + TuneIn radio) — always shown, even
-  // before JioSaavn discover loads: live radio, US top-10 chart, genres.
+  
+  
   loadAppleRadio();
   loadAppleCharts();
   loadAppleBrowse();
@@ -1590,7 +1533,7 @@ function genreSearch(g) {
   doSearch(g);
 }
 
-/* ---------------- MSM search splash (our own feature) ---------------- */
+
 const MSM_FACTS = [
   'JioSaavn streams over 80 million songs.',
   'The first recorded song was made in 1860.',
@@ -1659,7 +1602,7 @@ function msmShowSplash(q) {
   msmFactTimer = setInterval(() => { $('#msmFact').textContent = MSM_FACTS[Math.floor(Math.random() * MSM_FACTS.length)]; }, 4000);
   let si = 0;
   msmStatusTimer = setInterval(() => { si = (si + 1) % MSM_STATUS.length; $('#msmStatus').textContent = MSM_STATUS[si]; }, 1600);
-  // fan-in from parked pose
+  
   setTimeout(() => msmApplyPose(MSM_POSES[0]), 60);
 }
 function msmHideSplash() {
@@ -1674,13 +1617,11 @@ function msmHideSplash() {
     $('#msmChip').classList.remove('show');
   }, wait);
 }
-/* In-flight search fetch — aborted by msmCancelSearch (inline Cancel
-   button / Esc) so a cancelled search stops on the wire, not just in the
-   UI. The sid check in doSearch still guards late responses. */
+
 let searchAbort = null;
 function msmCancelSearch() {
   msmSearchId++;
-  if (searchAbort) { try { searchAbort.abort(); } catch { /* already done */ } }
+  if (searchAbort) { try { searchAbort.abort(); } catch {  } }
   clearInterval(msmDeckTimer); clearInterval(msmFactTimer); clearInterval(msmStatusTimer);
   const s = $('#msmSplash');
   if (s) { s.classList.remove('show'); s.hidden = true; }
@@ -1689,14 +1630,7 @@ function msmCancelSearch() {
   toast('Search cancelled');
 }
 
-/* ---------------- search ---------------- */
-/* v3.3.1: NO blocking splash anymore — the old msmSplash overlay froze
-   the page for the whole 15-23s search. Instead the results area shows
-   inline skeleton rows + a small non-blocking progress note with a
-   Cancel button (msmCancelSearch, also on Esc) while the fetch runs, and
-   the page stays usable. msmShowSplash/msmHideSplash still exist for the
-   chip flow, but doSearch never calls them now. #msmChip is never shown
-   from search (nothing adds .show to it anymore). */
+
 async function doSearch(q, keepFilter = false) {
   q = (q || '').trim();
   if (!q) return;
@@ -1706,12 +1640,12 @@ async function doSearch(q, keepFilter = false) {
   state.search.viewAll = null;
   state.search.loading = true;
   const sid = ++msmSearchId;
-  if (searchAbort) { try { searchAbort.abort(); } catch { /* already done */ } }
+  if (searchAbort) { try { searchAbort.abort(); } catch {  } }
   searchAbort = new AbortController();
-  // Show the inline skeleton + progress note immediately (search view only).
+  
   if (state.route.type === 'search') renderView();
   try {
-    // Abortable fetch (api() has no signal param) — same JSON decoding.
+    
     const r = await fetch('/api/search?query=' + encodeURIComponent(q) + '&source=' + encodeURIComponent(state.source || 'both'), { signal: searchAbort.signal });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const res = decodeDeep(await r.json());
@@ -1725,7 +1659,7 @@ async function doSearch(q, keepFilter = false) {
       toast(`No results for “${q}”`, 'warning');
     }
   } catch (e) {
-    if (sid !== msmSearchId) return; // cancelled / superseded — stay quiet
+    if (sid !== msmSearchId) return; 
     if (e && e.name === 'AbortError') return;
     toast('Search failed — try again', 'error');
     state.search.results = { songs: [], albums: [], artists: [], playlists: [] };
@@ -1740,15 +1674,7 @@ function hideSuggest() {
   if (!pop) return;
   pop.innerHTML = ''; pop.classList.remove('show');
 }
-/* Suggest/autocomplete for the gooey search input (the ONLY search input
-   since v3.2.1 — the old standalone #searchInput was removed). Called from
-   the gooey component's onChange with the current query text.
-   v3.3.1: rich dropdown — small thumb + type label + artist name per row.
-   /api/suggest returns structured [{title, type, artist, image, id}]
-   (max 7); bare arrays of strings still work (backward compat). Song /
-   album / playlist rows run doSearch; artist rows open the artist page.
-   Hides on outside click / Esc (bound once in mountGooeySearch) and on
-   search (doSearch calls hideSuggest). */
+
 async function updateSuggest(q) {
   q = (q || '').trim();
   const pop = $('#suggestPop');
@@ -1758,11 +1684,11 @@ async function updateSuggest(q) {
   suggestTimer = setTimeout(async () => {
     try {
       const d = await api('/api/suggest?query=' + encodeURIComponent(q) + '&source=' + encodeURIComponent(state.source || 'both'));
-      // Stale guard: the user may have typed on — only render for the
-      // query that is still in the input.
+      
+      
       const gi = $('#gooeySearch .gooey-search-tabs-input');
       if (gi && gi.value.trim() !== q) return;
-      // /api/suggest returns structured objects; bare strings also work.
+      
       const items = (Array.isArray(d) ? d : (d.suggestions || d.results || [])).slice(0, 7);
       if (!items.length) { hideSuggest(); return; }
       pop.innerHTML = items.map((s) => {
@@ -1789,14 +1715,8 @@ async function updateSuggest(q) {
     } catch { hideSuggest(); }
   }, 300);
 }
-/* Scope tabs row below the search pill (v3.2.2): the gooey component no
-   longer renders tabs (see mountGooeySearch), so these plain buttons are
-   the 5 search scopes, with real result counts, wired to setSearchFilter.
-   Styled by .scope-tabs in fidelity.css (its border-bottom is the divider
-   under the tabs, so renderSearch no longer emits .search-tabs-divider). */
-/* Source switcher (3 sources): JioSaavn / Spotify / Gaana / Both.
-   Reuses the existing .chip style — no new design. Switching re-runs the
-   current search (if any) under the new source. */
+
+
 function sourceTabsHTML() {
   const src = state.source || 'both';
   const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', gaana: 'Gaana', apple: 'Apple', both: 'Both' };
@@ -1830,12 +1750,12 @@ function scopeTabsHTML() {
 }
 function renderSearch(v) {
   const s = state.search;
-  // v3.2.2: no standalone search box — the gooey component's own input
-  // inside #gooeySearch is the only search input (see mountGooeySearch).
-  // The scope tabs are a separate .scope-tabs row BELOW the pill (see
-  // scopeTabsHTML): the gooey component used to render its tabs inside the
-  // same goo-filtered wrapper as the bar, and the goo filter merged bar +
-  // tabs into one blob overlapping the input.
+  
+  
+  
+  
+  
+  
   let html = `<div class="search-head">
     <button class="search-back" onclick="goBack()" aria-label="Back">${ic('chevL', 18)}</button>
     <div class="suggest-pop" id="suggestPop"></div>
@@ -1843,15 +1763,15 @@ function renderSearch(v) {
   </div>
   ${sourceTabsHTML()}
   ${scopeTabsHTML()}`;
-  // v3.3.1: non-blocking progress — a slim note above the results with a
-  // Cancel button (no overlay; the page stays usable while searching).
+  
+  
   if (s.loading) {
     html += `<div class="search-progress" role="status"><span class="sp-dot" aria-hidden="true"></span><span>Searching ${esc(sourceLabel())} for “${esc(s.q)}”…</span><button class="sp-cancel" type="button" onclick="msmCancelSearch()">Cancel</button></div>`;
   }
   const res = s.results;
   if (!res) {
-    // While the first search for this query is in flight, show skeleton
-    // rows in place of the empty state.
+    
+    
     if (s.loading) {
       html += `<div class="sr-skel-list" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(() => `<div class="sr-row sr-skel"><span class="sk-cover"></span><span class="sk-meta"><span class="sk-line"></span><span class="sk-line short"></span></span><span class="sk-album"></span><span class="sk-dur"></span></div>`).join('')}</div>`;
     } else {
@@ -1866,9 +1786,9 @@ function renderSearch(v) {
     if (!songs.length && !albums.length && !artists.length && !playlists.length) {
       html += emptyHTML('search', 'No results', `Nothing found for “${s.q}”. Try another spelling.`);
     }
-    // Two-column results: songs + albums on the left, artists + playlists
-    // on the right. Years render only when the API provides one
-    // (srRowHTML omits the year cell entirely otherwise).
+    
+    
+    
     let left = '';
     if (show('songs') && songs.length) {
       indexTracks(songs);
@@ -1914,10 +1834,7 @@ function renderSearch(v) {
   v.innerHTML = html;
   mountGooeySearch();
 }
-/* 48px-cover song row for search results: title+artist, album, year, heart,
-   duration. The year cell is omitted entirely when the API provides no
-   year (no '—' placeholder) — the grid columns in search.css keep
-   rows aligned with or without it. */
+
 function srRowHTML(t) {
   const nt = normTrack(t);
   const playing = state.playing && state.playing.id === nt.id;
@@ -1941,30 +1858,15 @@ function setSearchViewAll(k) {
   state.search.viewAll = k;
   renderView();
 }
-/* Gooey search bar mounted in the search view; destroyed on every
-   renderSearch() because renderView() wipes the view's innerHTML.
-   v3.2.2: mounted WITHOUT tabs — the component renders bar + tabs in one
-   goo-filtered wrapper, so the goo filter merged them into a single blob
-   overlapping the input. The 5 scope tabs now live in scopeTabsHTML(), a
-   plain .scope-tabs row below the pill; the filter state lives in
-   state.search.filter (set by setSearchFilter). v3.3.1: ALWAYS EXPANDED
-   (defaultExpanded: true + lockExpanded: true) — the collapsed pill hid
-   typed text (0-width, opacity-0 input), so the bar stays open, keeps
-   its value on blur, and Esc / X never collapse it (Esc hides the
-   dropdown / cancels a running search instead; X clears the query).
-   Since v3.2.1 the gooey bar's input is the ONLY search input: its
-   onChange drives the suggest popover and its Enter (onSearch)
-   runs doSearch. */
+
 let gooeySearch = null;
-/* Focus the gooey search input (used by Ctrl+K): expand the bar first —
-   the component focuses its input itself once expanded. */
+
 function focusGooeyInput() {
-  if (gooeySearch) { try { gooeySearch.expand(); } catch { /* already open */ } return; }
+  if (gooeySearch) { try { gooeySearch.expand(); } catch {  } return; }
   const gi = $('#gooeySearch .gooey-search-tabs-input');
   if (gi) gi.focus();
 }
-/* Suggest popover hide triggers bound once (not per mount — the bar is
-   re-mounted on every renderSearch): outside click and Esc anywhere. */
+
 let suggestHideBound = false;
 function bindSuggestHideOnce() {
   if (suggestHideBound) return;
@@ -1982,10 +1884,10 @@ function mountGooeySearch() {
   const host = $('#gooeySearch');
   if (!host) return;
   bindSuggestHideOnce();
-  if (gooeySearch) { try { gooeySearch.destroy(); } catch { /* already gone */ } gooeySearch = null; }
-  // v3.2.2: NO tabs here — see the header comment above. The component
-  // renders bar + tabs in one goo-filtered wrapper; with tabs it merged
-  // them into a single blob over the input. Tabs now live in scopeTabsHTML().
+  if (gooeySearch) { try { gooeySearch.destroy(); } catch {  } gooeySearch = null; }
+  
+  
+  
   gooeySearch = GooeySearchTabs.mount(host, {
     tabs: [],
     placeholder: 'Search songs, albums, artists…',
@@ -2006,24 +1908,15 @@ function mountGooeySearch() {
       const v = (value || '').trim();
       if (v) {
         hideSuggest();
-        // filter is owned by the scope-tabs row (setSearchFilter), not by
-        // the gooey instance (it has no tabs now — getActiveTab() is '').
+        
+        
         doSearch(v, true);
       }
     },
   });
 }
 
-/* ---------------- library ---------------- */
-/* Recently Added, YesPlayMusic-style: compact 56px rows grouped by the month
-   each track was added (newest month first). Group key = history entry's
-   added date; fallback = the track's release date/year when present.
-   ROOT-CAUSE NOTE (v3.2.0 bug): the old rows reused trackTableHTML, whose
-   bare <img> inside .tt-title had no width/height and no matching CSS rule
-   (the stylesheet only sized .tt-art img), so covers rendered at their
-   natural 500px and the row-number column ("2", …) floated free. These rows
-   carry explicit 56x56 attrs + .lib-cover, and have no number column.
-   grouped=false renders a flat A–Z list (used by Songs with Title sort). */
+
 function libRowsHTML(entries, grouped = true) {
   const rowHTML = (t) => {
     const playing = state.playing && state.playing.id === t.id;
@@ -2036,8 +1929,8 @@ function libRowsHTML(entries, grouped = true) {
     </div>`;
   };
   if (!grouped) {
-    // Title A–Z: unique tracks only (history can hold the same song several
-    // times), sorted by TRACK title, locale-aware, case-insensitive.
+    
+    
     const seen = new Set();
     const items = entries.map((h) => normTrack(h.track))
       .filter((t) => { if (seen.has(t.id)) return false; seen.add(t.id); return true; })
@@ -2058,8 +1951,7 @@ function libRowsHTML(entries, grouped = true) {
   const sorted = [...groups.values()].sort((a, b) => b.sort - a.sort);
   return sorted.map((g) => `<div class="lib-month">${esc(g.label)}</div><div class="lib-rows">${g.items.map(rowHTML).join('')}</div>`).join('');
 }
-/* Counts for the Library's counted tab bar — all from real local data:
-   unique songs/albums/artists in history + user playlists. */
+
 function libCounts() {
   const songs = new Set(state.historyList.map((h) => h.track.id)).size;
   const albums = new Set(state.historyList.map((h) => h.track.albumId).filter(Boolean)).size;
@@ -2072,8 +1964,7 @@ function openCoverFlow() {
   if (state.route.type === 'library') renderView();
   else navigate({ type: 'library', nav: 'library' });
 }
-/* Record shelf: spine colors come from each album's cover dominant color
-   (extractPalette), applied to the live DOM element once computed. */
+
 const spineColors = {};
 function tintSpines() {
   $$('.lib-spine').forEach((el) => {
@@ -2087,8 +1978,7 @@ function tintSpines() {
     });
   });
 }
-/* Album detail cache for the expanded spine card (real /api/albums data:
-   year + track list for Play). */
+
 const albumDetailCache = {};
 function toggleAlbumSpine(albumId) {
   state.libExpandedAlbum = state.libExpandedAlbum === albumId ? null : albumId;
@@ -2097,8 +1987,8 @@ function toggleAlbumSpine(albumId) {
 function loadExpandedAlbum(albumId) {
   if (albumDetailCache[albumId]) { renderExpandedAlbum(albumId); return; }
   if (String(albumId).startsWith('album:')) {
-    // name-grouped album (no real album id in the API song payload):
-    // build the detail from local history tracks of that album.
+    
+    
     const name = albumId.slice(6);
     const songs = state.historyList.filter((h) => h.track.album === name).map((h) => normTrack(h.track));
     const first = songs[0] || {};
@@ -2109,7 +1999,7 @@ function loadExpandedAlbum(albumId) {
   api('/api/albums/' + encodeURIComponent(albumId)).then((d) => {
     albumDetailCache[albumId] = d;
     if (state.route.type === 'library' && state.libraryTab === 'Albums' && state.libExpandedAlbum === albumId) renderExpandedAlbum(albumId);
-  }).catch(() => { /* keep the placeholder card */ });
+  }).catch(() => {  });
 }
 function renderExpandedAlbum(albumId) {
   const host = $('#libExpanded');
@@ -2127,8 +2017,8 @@ function renderExpandedAlbum(albumId) {
         <button class="detail-round-btn" aria-label="Copy album link" title="Copy album link" onclick="copyAlbumLink('${esc(albumId)}')">${ic('more', 16)}</button>
       </div>
     </div></div>`;
-  // tint the expanded card from the album's dominant color (same palette
-  // cache as the record-shelf spines), instead of plain surface
+  
+  
   const card = host.querySelector('.lib-expanded-card');
   if (card) {
     const applyTint = (c) => { if (c) card.style.background = c; };
@@ -2150,10 +2040,7 @@ function copyAlbumLink(albumId) {
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => toast(url, 'info'));
   else toast(url, 'info');
 }
-/* Release-date timeline under the record shelf: years from real album data
-   available in the app (discover featured albums + any album detail already
-   fetched). History albums carry no year in the API song payload, so they
-   cannot contribute — nothing invented. */
+
 function libTimelineHTML() {
   const byYear = new Map();
   const add = (a) => { const y = parseInt(a && a.year, 10); if (y) byYear.set(y, (byYear.get(y) || 0) + 1); };
@@ -2162,7 +2049,7 @@ function libTimelineHTML() {
   if (!byYear.size) return '';
   const years = [...byYear.keys()].sort((a, b) => a - b);
   const max = Math.max(...byYear.values());
-  // mark the expanded album's year (fidelity.css styles .active)
+  
   const expanded = albumDetailCache[state.libExpandedAlbum];
   const expandedYear = expanded ? parseInt(expanded.year, 10) || null : null;
   return `<div class="lib-timeline">${years.map((y) => `<div class="lib-timeline-item${y === expandedYear ? ' active' : ''}"><div class="lib-timeline-bar" style="height:${Math.max(8, Math.round(byYear.get(y) / max * 48))}px"></div><div class="lib-timeline-year">${y}</div></div>`).join('')}</div>`;
@@ -2171,9 +2058,9 @@ function renderLibrary(v) {
   const tab = state.libraryTab;
   const counts = libCounts();
   const OTHER_TABS = ['Recently Added', 'Favorites', 'History', 'Radio', 'Local Media', 'Replay'];
-  // NOTE: 'Cover Flow' is deliberately NOT in OTHER_TABS — it already has
-  // its own toolbar button (.lib-cf-btn above); listing it twice showed
-  // two "Cover Flow" entries in the library toolbar.
+  
+  
+  
   let html = `<div class="lib-head"><h1 class="home-greet">Your Library</h1>
     <div class="lib-bar">
       <div class="lib-count-tabs">${[['Songs', counts.songs], ['Albums', counts.albums], ['Playlists', counts.playlists], ['Artists', counts.artists]].map(([t, n]) => `<button class="lib-count-tab${tab === t ? ' active' : ''}" onclick="setLibTab('${t}')">${t} <span class="count">${n}</span></button>`).join('')}</div>
@@ -2185,12 +2072,12 @@ function renderLibrary(v) {
     const entries = state.historyList.slice(0, 20);
     indexTracks(entries.map((h) => h.track));
     state.queue.context = entries.map((h) => normTrack(h.track));
-    // ROOT-CAUSE FIX (v3.3.1): this branch used to ignore state.libSort
-    // entirely and always rendered month-grouped (recency) rows, so the
-    // "Title A–Z" button lit up but the order never changed — and this is
-    // the DEFAULT library tab, so that is what users saw. Now Title A–Z
-    // renders the flat title-sorted list, Release Date the month groups
-    // (newest first), same as the Songs tab.
+    
+    
+    
+    
+    
+    
     html += entries.length ? libRowsHTML(entries, state.libSort !== 'title') : emptyHTML('clock', 'Nothing yet', 'Songs you play will show up here.');
   } else if (tab === 'Artists') {
     const map = new Map();
@@ -2203,13 +2090,13 @@ function renderLibrary(v) {
         <div class="lib-name">${esc(name)}</div></div>`;
     }).join('')}</div>` : emptyHTML('users', 'No artists yet', 'Play some music first.');
   } else if (tab === 'Albums') {
-    // Record shelf: vertical spines (cover dominant color bg, vertical
-    // title + artist, small cover thumb at the bottom). Click a spine to
-    // expand it into a big center card above the shelf.
+    
+    
+    
     const map = new Map();
     state.historyList.forEach((h) => { if (h.track.albumId && !map.has(h.track.albumId)) map.set(h.track.albumId, h.track); });
     let items = [...map.values()].slice(0, 12);
-    if (state.libSort === 'title') items.sort((a, b) => (a.album || a.name || '').localeCompare(b.album || b.name || '', undefined, { sensitivity: 'base' })); // album name IS the displayed title on a spine, so this is title sort for albums
+    if (state.libSort === 'title') items.sort((a, b) => (a.album || a.name || '').localeCompare(b.album || b.name || '', undefined, { sensitivity: 'base' })); 
     if (state.libExpandedAlbum) html += `<div id="libExpanded"><div class="lib-expanded-card"><div class="loading">${ic('music', 20)}<span>Loading album…</span></div></div></div>`;
     html += items.length ? `<div class="lib-shelf">${items.map((t) => {
       const nt = normTrack(t);
@@ -2264,7 +2151,7 @@ function renderLibrary(v) {
     html += replaySummaryHTML();
   } else if (tab === 'Cover Flow') {
     html += coverFlowHTML();
-    // fill the deck from live discover data if local history is thin
+    
     if (coverDeck().length < 3 && !state.discoverCache) {
       loadHome().then(() => { if (state.route.type === 'library' && state.libraryTab === 'Cover Flow') renderView(); });
     }
@@ -2281,10 +2168,7 @@ function setLibTab(t) {
   if (t !== 'Albums') state.libExpandedAlbum = null;
   renderView();
 }
-/* Coverflow deck per kind: songs from history/favorites/trending, albums
-   from history + featured albums, playlists from user + featured playlists,
-   artists from history + top artists. Each item carries deckTarget — the id
-   to open/play when the card is tapped. */
+
 function coverDeck(kind = state.cfTab) {
   const seen = new Map();
   const add = (t, target) => {
@@ -2362,18 +2246,18 @@ function cfGo(i, instant = false) {
   cfIndex = Math.max(0, Math.min(cards.length - 1, i));
   cards.forEach((el, j) => {
     const off = j - cfIndex;
-    // Cards share one centered absolute origin (see coverflow.css:
-    // left:50% + margin-left:-160px), so translateX fans them out from the
-    // middle. Step 170px leaves a readable sliver of each neighbour beside
-    // the 320px center cover. The angle is CONSTANT (±45°) for every side
-    // card — the old off*-45° accumulated, so cards at |off|=2 sat edge-on
-    // (invisible slivers) and |off|=4 faced backwards.
+    
+    
+    
+    
+    
+    
     el.style.transform = `translateX(${off * 170}px) translateZ(${-Math.abs(off) * 150}px) rotateY(${off === 0 ? 0 : (off > 0 ? -45 : 45)}deg)`;
     el.style.opacity = Math.abs(off) > 3 ? '0' : String(1 - Math.abs(off) * 0.22);
     el.style.zIndex = String(100 - Math.abs(off));
     el.classList.toggle('active', j === cfIndex);
   });
-  // caption below the center cover + play/pause icon on the center overlay
+  
   const item = cfDeck[cfIndex];
   const capT = $('#cfCapTitle'), capA = $('#cfCapArtist');
   if (item) {
@@ -2401,9 +2285,7 @@ function replaySummaryHTML() {
   </div>${top.length ? trackTableHTML(top, { context: true }) : ''}`;
 }
 
-/* ---------------- detail views ---------------- */
-/* Honest track totals: minutes only when EVERY track has a known
-   duration; otherwise '—' — never an invented number. */
+
 function totalText(list) {
   const n = list.length;
   const label = n + ' track' + (n === 1 ? '' : 's');
@@ -2412,9 +2294,7 @@ function totalText(list) {
   if (known.length !== n) return label + ' · —';
   return label + ' · ' + Math.round(known.reduce((a, t) => a + Number(t.duration), 0) / 60) + ' min';
 }
-/* Hover affordances for album rows (play triangle + heart) and the
-   playlist total line. Injected once from here so this stays
-   self-contained in app.js; fidelity.css may take these rules over. */
+
 function ensureDetailRowStyles() {
   if (document.getElementById('detailRowHoverCss')) return;
   const st = document.createElement('style');
@@ -2432,8 +2312,8 @@ async function renderRelease(v, id) {
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading album…</span></div>`;
   try {
     const d = await api('/api/albums/' + encodeURIComponent(id));
-    // NOTE: /api/albums/<id> returns a bare LIST of song objects, not
-    // {name, songs, ...} — album name/artist/cover come from the songs.
+    
+    
     const songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
     indexTracks(songs);
     state.queue.context = songs;
@@ -2466,9 +2346,7 @@ async function renderRelease(v, id) {
     </div>`;
   } catch { v.innerHTML = emptyHTML('disc', 'Album not found', 'It may have been removed.'); }
 }
-/* Album track row: number (equalizer bars + accent when playing, play
-   triangle on hover, heart on hover for favorites), title (+ feat.
-   muted), duration ('—' when unknown). */
+
 function detailRowHTML(t, i) {
   const playing = state.playing && state.playing.id === t.id;
   const names = (t.artist || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -2490,13 +2368,7 @@ function shuffleReleaseSongs() {
   const shuffled = [...list].sort(() => Math.random() - 0.5);
   playTrack(shuffled[0], shuffled, 0);
 }
-/* ---------------- artist page (YPM fidelity) ----------------
-   Layout: back button, round avatar + "Artist" + huge name, Play pill +
-   Follow/Following + "..." (copy link). Below: Latest Release card (left)
-   + Top Tracks (right, "All" expands). Then Albums tab + grid.
-   The API returns only top_songs + top_albums (+ bio, follower_count) —
-   there is NO Singles & EPs / Appears On data, so those tabs are omitted
-   rather than faked. All counts come from the real arrays only. */
+
 let artistTopSongs = [];
 let artistTopExpanded = false;
 let artistLatestTracks = null;
@@ -2517,8 +2389,8 @@ async function renderArtist(v, id) {
     state.queue.context = topSongs;
     const artistId = String(d.id || id);
     const artistName = d.name || 'Artist';
-    // NOTE: the API field is follower_count (the old code read d.followers,
-    // which the API never sends, so followers never showed).
+    
+    
     const followers = d.follower_count || d.followers || '';
     const following = state.favArtists.has(artistId);
     const latest = pickLatestAlbum(topAlbums);
@@ -2571,8 +2443,7 @@ async function renderArtist(v, id) {
 function playArtistTop() {
   if (state.queue.context.length) playTrack(state.queue.context[0], state.queue.context, 0);
 }
-/* Latest release = the album with the newest year; falls back to the first
-   album when the API gives no years at all. */
+
 function pickLatestAlbum(albums) {
   let best = null, bestYear = -1;
   (albums || []).forEach((a) => {
@@ -2594,10 +2465,7 @@ function toggleArtistTopAll() {
   const btn = $('.artist-top-all');
   if (btn) btn.textContent = artistTopExpanded ? 'Show less' : 'All';
 }
-/* Fetches the latest release's real track list (bare list from
-   /api/albums/<id>) so the card can show the true song count and the Play
-   button can play it. On failure the "Album · year" line stays as-is —
-   the count is never guessed. */
+
 async function loadArtistLatestTracks() {
   const id = artistLatestId;
   if (!id || String(id).startsWith('album:')) return;
@@ -2609,7 +2477,7 @@ async function loadArtistLatestTracks() {
     indexTracks(songs);
     const meta = $('#artistLatestMeta');
     if (meta) meta.textContent = meta.textContent + ' · ' + songs.length + (songs.length === 1 ? ' song' : ' songs');
-  } catch { /* count stays unknown */ }
+  } catch {  }
 }
 function playArtistLatest() {
   if (artistLatestTracks && artistLatestTracks.length) { playTrack(artistLatestTracks[0], artistLatestTracks, 0); return; }
@@ -2626,15 +2494,15 @@ async function renderPlaylist(v, id) {
   v.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading playlist…</span></div>`;
   try {
     const d = await api('/api/playlists/' + encodeURIComponent(id));
-    // NOTE: /api/playlists/<id> returns a bare LIST of song objects, like
-    // the album endpoint. Playlist name/creator come from plMetaCache
-    // (populated wherever a playlist is listed) or the current search
-    // results; a deep link with no cached name honestly shows 'Playlist'.
+    
+    
+    
+    
     const songs = (Array.isArray(d) ? d : (d.songs || [])).map(normTrack);
     indexTracks(songs);
     state.queue.context = songs;
     plSongs = songs;
-    plAdded = {}; // API playlists carry no per-song added date — '—' is honest
+    plAdded = {}; 
     state.plView = { q: '', sort: 'default' };
     const fromSearch = (state.search.results?.playlists || []).find((p) => String(p.id) === String(id));
     const cached = plMetaCache[String(id)];
@@ -2644,8 +2512,8 @@ async function renderPlaylist(v, id) {
     if (plName !== 'Playlist') plMetaCache[String(id)] = { name: plName, image: plImage, creator: plCreator };
     v.innerHTML = playlistDetailHTML({
       name: plName, image: plImage, kicker: 'Playlist',
-      // API description is the curator name ('Saavn Editor'), shown as
-      // creator; there is no separate description text or tags in the data.
+      
+      
       creator: plCreator, id,
     });
     renderPlRows();
@@ -2668,15 +2536,10 @@ function renderUserPlaylist(v, pid) {
   renderPlRows();
   if (p.songs.length) tintHero($('.pl-card'), imgUrl(p.songs[0]));
 }
-/* Playlist detail: left cover-color card + right search/sort + table.
-   Tag pills and description render ONLY when real data exists (the API
-   returns neither for playlists, so they are omitted). */
+
 let plSongs = [];
 let plAdded = {};
-/* Playlist metadata cache: name/image/creator recorded wherever a
-   playlist is listed (search, home heroes, cards), so opening it later —
-   even after the search results are gone — keeps the real name instead
-   of falling back to 'Playlist'. */
+
 const plMetaCache = {};
 function cachePlMeta(p) {
   if (!p || p.id == null) return;
@@ -2759,7 +2622,7 @@ function renderReplay(v) {
   v.innerHTML = `<div class="home-head"><h1 class="home-greet">Your Replay</h1><div class="shelf-sub">Built from what you actually played — nothing invented.</div></div>` + replaySummaryHTML();
 }
 
-/* ---------------- sidecar ---------------- */
+
 function openSidecar(tab) {
   state.sidecar = tab || 'lyrics';
   state.scTab = state.sidecar;
@@ -2774,8 +2637,7 @@ function updateQueueUI() {
   if (state.sidecar === 'queue') renderSidecar();
   if (state.npOpen && state.npTab === 'queue') renderNpPanel();
 }
-/* Lyrics source attribution (LiriQo first, LRCLib fallback) — shown
-   above the lines in both the sidecar and the Now Playing lyrics tab. */
+
 function lyricsSrcHTML() {
   const d = state.lyrics;
   if (!d || !d.provider) return '';
@@ -2785,8 +2647,8 @@ function lyricsSrcHTML() {
 }
 function renderSidecar() {
   const sc = $('#sidecar');
-  // drives the desktop shrink: .page / .miniplayer / .page-fade give the
-  // sidecar room instead of sliding under it (see styles.css body.sc-open)
+  
+  
   document.body.classList.toggle('sc-open', !!state.sidecar);
   if (!state.sidecar) { sc.classList.remove('open'); return; }
   sc.classList.add('open');
@@ -2818,7 +2680,7 @@ function renderSidecar() {
   }
 }
 
-/* ---------------- Now Playing ---------------- */
+
 let vizRaf = null;
 let npChromeTimer = null;
 let npChromeHover = false;
@@ -2831,25 +2693,25 @@ function openNowPlaying() {
   $('#npChrome').style.opacity = '';
   syncNpMeta();
   renderNpPanel();
-  // Video mode persisted across reloads: (re)load the video for the
-  // current track when NP opens and nothing is loaded for it yet.
+  
+  
   if (state.avMode === 'video' && mvTrackId !== state.playing.id) loadVideoForTrack(state.playing);
-  // Start at the top: the first lyric lines (and the header above them)
-  // must be visible on open, not the mid-song active line.
+  
+  
   resetNpLyricsScroll();
   bindNpLyricsScroll();
   extractPalette(imgUrl(state.playing), (p) => setCoverColor(p.dominant));
   armNpChromeHide();
   startViz();
-  // animated WebGL field behind the content (now-playing-bg.js); stops on close
+  
   if (typeof npBgStart === 'function') npBgStart();
-  // HolyArrs pixel-dither layer (np-dither.js): symbols light up under the
-  // cursor over the wave; stops on close
+  
+  
   if (typeof npDitherStart === 'function') npDitherStart();
 }
 function closeNowPlaying() {
   state.npOpen = false;
-  if (state.avMode === 'video') setAvMode('audio'); // video lives in NP; closing returns to audio
+  if (state.avMode === 'video') setAvMode('audio'); 
   const np = $('#nowPlaying');
   np.classList.remove('open');
   document.body.classList.remove('np-open');
@@ -2909,9 +2771,9 @@ function renderNpLyrics() {
   if (state.lyrics && state.lyrics.synced && state.lyrics.synced.length) {
     const lines = withDots(state.lyrics.synced);
     panel.innerHTML = lyricsSrcHTML() + `<div class="np-lyrics">${lines.map((l) => `<div class="lyric-line${l.dot ? ' lyr-dot' : ''}" data-t="${l.t}">${esc(l.text)}</div>`).join('')}</div>`;
-    // Fresh render (open / track change / lyrics just loaded): stamp it so
-    // the syncLyrics() below doesn't jump to the mid-song active line, and
-    // make sure the container starts at the very top.
+    
+    
+    
     npLyricsRenderedAt = Date.now();
     resetNpLyricsScroll();
     lastLyricIdx = -1;
@@ -2925,15 +2787,15 @@ function renderNpLyrics() {
 function armNpChromeHide() {
   clearTimeout(npChromeTimer);
   npChromeTimer = setTimeout(() => {
-    // Fade only (inline opacity): the stylesheet's .np-chrome.hidden also
-    // sets pointer-events:none, which makes the hidden bar unclickable —
-    // a hit-test deadlock for anything that clicks #npClose without first
-    // moving the mouse over the player. Opacity keeps it the hit target.
+    
+    
+    
+    
     if (!npChromeHover && state.npOpen) $('#npChrome').style.opacity = '0';
   }, 3000);
 }
 
-/* ---------------- visualizers ---------------- */
+
 const VIZ_MODES = [
   ['classic', 'Classic'],
   ['bars', 'Bars'],
@@ -3034,7 +2896,7 @@ function drawViz() {
   ctx.restore();
 }
 
-/* ---------------- context menu ---------------- */
+
 function ctxTrack(e, id) {
   e.preventDefault();
   e.stopPropagation();
@@ -3089,8 +2951,8 @@ function addToPlaylist(trackId, playlistId) {
   if (!p || !t) return;
   if (p.songs.some((s) => s.id === t.id)) { toast('Already in ' + p.name, 'warning'); return; }
   p.songs.push(t);
-  // Date Added for the playlist detail table (goes forward only; older
-  // entries show '—' — nothing invented).
+  
+  
   p.added = p.added || {};
   p.added[t.id] = Date.now();
   savePlaylists();
@@ -3102,10 +2964,10 @@ function copyTrackLink(id) {
   else toast(url);
 }
 
-/* ---------------- download ---------------- */
+
 function downloadTrack(id) {
-  // Spotify tracks have no downloadable stream (DRM) — server 404s too;
-  // stop here so the browser never saves the error JSON as an .mp3.
+  
+  
   if (String(id).startsWith('sp:')) { toast('Download is not available for Spotify tracks', 'warning'); return; }
   const t = trackById(id) || state.playing;
   if (!t) return;
@@ -3128,14 +2990,12 @@ function downloadCurrent() {
   downloadTrack(state.playing.id);
 }
 
-/* ---------------- modals: EQ / settings / playlists ---------------- */
+
 function openModal(html) {
   $('#modalRoot').innerHTML = `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
 }
 function closeModal() { $('#modalRoot').innerHTML = ''; }
-/* The stylesheet treats #eqPanel as a standalone floating panel
-   (position:fixed, display:none until .open) — so render it that way,
-   not inside a modal. */
+
 function openEq() {
   ensureAudioGraph();
   if ($('#eqPanel')) { closeEq(); return; }
@@ -3230,8 +3090,8 @@ function applyTheme() {
   if (rt) rt.innerHTML = state.settings.theme === 'dark' ? ic('sun', 20) : ic('moon', 20);
   const mt = $('#mThemeBtn');
   if (mt) mt.innerHTML = state.settings.theme === 'dark' ? ic('sun', 18) : ic('moon', 18);
-  // keep toasts + gooey search bar on the app's current theme (gooey accent
-  // follows var(--accent) in CSS, so no accent sync is needed here)
+  
+  
   if (window.sileo) window.sileo.init({ theme: state.settings.theme });
   if (gooeySearch) gooeySearch.setTheme(state.settings.theme);
 }
@@ -3280,7 +3140,7 @@ function openUserPlaylist(pid) {
   navigate({ type: 'playlist', id: String(pid).startsWith('user:') ? pid : 'user:' + pid, nav: 'library' });
 }
 
-/* ---------------- local files ---------------- */
+
 function pickLocalFiles() { $('#localFileInput').click(); }
 function handleLocalFiles(files) {
   const list = [...files].filter((f) => f.type.startsWith('audio/') || /\.(mp3|m4a|flac|ogg|wav|aac)$/i.test(f.name));
@@ -3308,7 +3168,7 @@ function handleLocalFiles(files) {
   if (state.route.type === 'library' && state.libraryTab === 'Local Media') renderView();
 }
 
-/* ---------------- volume / scrub ---------------- */
+
 function setVolume(v) {
   v = Math.max(0, Math.min(100, Math.round(v)));
   audio.volume = v / 100;
@@ -3349,7 +3209,7 @@ function bindScrub(trackEl) {
   });
 }
 
-/* ---------------- keyboard shortcuts ---------------- */
+
 function isTyping() {
   const el = document.activeElement;
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -3385,10 +3245,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'n' || e.key === 'N') { state.npOpen ? closeNowPlaying() : openNowPlaying(); return; }
 });
 
-/* ---------------- init / wiring ---------------- */
-// Rail expand/collapse toggle (floating rail, 2026-12-04). The button is
-// created here (no template change); its label lives in data-label and is
-// rendered by CSS .rail-btn::after, so icon rewrites never wipe it.
+
 function syncRailExpandBtn() {
   const ex = $('#railExpand');
   if (!ex) return;
@@ -3399,11 +3256,11 @@ function syncRailExpandBtn() {
   ex.setAttribute('aria-label', expanded ? 'Collapse menu' : 'Expand menu');
 }
 function wireChrome() {
-  // rail icons
+  
   const navIcons = { home: 'home', explore: 'compass', library: 'listMusic', search: 'search' };
   const navLabels = { home: 'Home', explore: 'Explore', library: 'Library', search: 'Search' };
   $$('.rail-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 20); b.dataset.label = navLabels[b.dataset.nav] || b.dataset.nav; });
-  // mobile AnimatedBottomBar icons (same set as the rail)
+  
   $$('.abb-btn[data-nav]').forEach((b) => { b.innerHTML = ic(navIcons[b.dataset.nav] || 'music', 22); });
   $('#railEq').innerHTML = ic('sliders', 20);
   $('#railEq').dataset.label = 'Equalizer';
@@ -3421,13 +3278,13 @@ function wireChrome() {
   $('#mSettingsBtn').innerHTML = ic('settings', 20);
   $('#railAvatar').innerHTML = ic('music', 18);
   applyTheme();
-  // mini player icons
+  
   $('#mpHeart').innerHTML = ic('heart', 16);
   $('#mpDownload').innerHTML = ic('download', 16);
   $('#mpShuffle').innerHTML = ic('shuffle', 16);
   $('#mpRepeat').innerHTML = ic('repeat', 16);
   $('#mpPrev').innerHTML = ic('prev', 16);
-  // Audio / Video toggle (Now Playing) + video player wiring.
+  
   $$('#avToggle .av-btn').forEach((b) => b.addEventListener('click', () => setAvMode(b.dataset.av)));
   $$('#avToggle .av-btn').forEach((b) => b.classList.toggle('active', b.dataset.av === state.avMode));
   if (state.avMode === 'video') $('#nowPlaying').classList.add('av-video');
@@ -3437,7 +3294,7 @@ function wireChrome() {
   $('#mpNext').innerHTML = ic('next', 16);
   $('#mpMute').innerHTML = ic('volume', 16);
   $('#mpQueue').innerHTML = ic('queue', 16);
-  // NP icons
+  
   $('#npClose').innerHTML = ic('chevD', 20);
   $('#npQueueTop').innerHTML = ic('queue', 18);
   $('#npExpand').innerHTML = ic('maximize', 18);
@@ -3458,11 +3315,11 @@ function wireChrome() {
 function wireEvents() {
   $$('.rail-btn[data-nav]').forEach((b) => b.addEventListener('click', () => {
     const nav = b.dataset.nav;
-    // top-level nav lands on the library home, not whatever sub-tab was open
+    
     if (nav === 'library') state.libraryTab = 'Recently Added';
     navigate({ type: nav, nav });
   }));
-  // mobile AnimatedBottomBar nav + iOS header theme toggle
+  
   $$('.abb-btn[data-nav]').forEach((b) => b.addEventListener('click', () => {
     const nav = b.dataset.nav;
     if (nav === 'library') state.libraryTab = 'Recently Added';
@@ -3481,7 +3338,7 @@ function wireEvents() {
   $('#railTheme').addEventListener('click', () => setTheme(state.settings.theme === 'dark' ? 'light' : 'dark'));
   $('#railSettings').addEventListener('click', openSettings);
   $('#railAvatar').addEventListener('click', () => { state.libraryTab = 'Recently Added'; navigate({ type: 'library', nav: 'library' }); });
-  // mini player
+  
   $('#mpPlay').addEventListener('click', togglePlay);
   $('#mpPrev').addEventListener('click', prevTrack);
   $('#mpNext').addEventListener('click', () => nextTrack(false));
@@ -3506,9 +3363,9 @@ function wireEvents() {
   $('#mpDownload').addEventListener('click', (e) => { e.stopPropagation(); downloadCurrent(); });
   $('#mpNow').addEventListener('click', openNowPlaying);
   $('#mpQueue').addEventListener('click', () => { state.sidecar === 'queue' ? closeSidecar() : openSidecar('queue'); });
-  // Volume: click toggles the slider popover (hover alone never worked on
-  // touch, and the old click only muted with no slider). Mute lives on the
-  // slider itself (drag to 0 = muted icon), the "m" key, and NP mute.
+  
+  
+  
   const mpVol = $('#mpVolume');
   const mpVolPop = $('#mpVolPop');
   if (mpVolPop && !mpVolPop.querySelector('.mp-vol-num')) {
@@ -3545,7 +3402,7 @@ function wireEvents() {
   });
   bindScrub($('#mpTrack'));
   bindScrub($('#npTrack'));
-  // Now Playing
+  
   $('#npClose').addEventListener('click', closeNowPlaying);
   $('#npPlay').addEventListener('click', togglePlay);
   $('#npPrev').addEventListener('click', prevTrack);
@@ -3576,40 +3433,40 @@ function wireEvents() {
   });
   $('#npChrome').addEventListener('mouseenter', () => { npChromeHover = true; });
   $('#npChrome').addEventListener('mouseleave', () => { npChromeHover = false; });
-  // sidecar
+  
   $('#scTabLyrics').addEventListener('click', () => openSidecar('lyrics'));
   $('#scTabQueue').addEventListener('click', () => openSidecar('queue'));
   $('#scClose').addEventListener('click', closeSidecar);
-  // MSM splash
+  
   $('#msmCancel').addEventListener('click', msmCancelSearch);
   $('#msmChip').addEventListener('click', () => {
     navigate({ type: 'search', nav: 'search' });
   });
-  // local files
+  
   $('#localFileInput').addEventListener('change', (e) => { handleLocalFiles(e.target.files); e.target.value = ''; });
-  // volume icon sync
+  
   audio.addEventListener('volumechange', updateMuteIcons);
   window.addEventListener('resize', () => { if (state.npOpen) drawViz(); });
 }
 function init() {
   document.body.dataset.theme = state.settings.theme;
   document.body.dataset.accent = state.settings.accent || 'lilac';
-  // Sileo toasts: bottom-center above the floating segmented player bar,
-  // theme follows the app. Gooey bar theme is set per-mount.
+  
+  
   if (window.sileo) window.sileo.init({ position: 'bottom-center', theme: state.settings.theme });
   wireChrome();
   wireEvents();
   updatePlayerUI();
   loadHome();
-  // Rehydrate the track index from stored favorite metadata, so
-  // favorited-but-never-played tracks survive a cold reload (they are in
-  // neither persisted history nor discover). Must run before first render.
+  
+  
+  
   indexTracks(state.favTracks);
   fetchAppVersion();
-  // deep link: ?track=<id>
+  
   const params = new URLSearchParams(location.search);
   const trackId = params.get('track');
-  // hash route: #type/id
+  
   const hash = location.hash.replace(/^#/, '');
   let startRoute = { type: 'home', nav: 'home' };
   if (hash) {

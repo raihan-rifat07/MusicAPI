@@ -1,16 +1,4 @@
-"""Playwright UI check for Apple Music sections (Explore: Radio + Charts +
-Browse) + radio stream wiring. Run against a local server on :5000.
-Writes screenshots + a log to shots/apple/.
 
-VM limits (honest, not hidden): this VM's Chromium cannot reach ANY
-external host (egress proxy tunnel fails for fonts/mzstatic/tunein), so
-cover images render as grey placeholders and audible in-browser radio
-playback cannot be proven headless here. The script therefore asserts
-the player wiring (audio src = our /stream endpoint, server 302s) and
-the signed HLS itself is verified live via curl in tests/test_apple.py
-(200 + #EXTM3U for all 6 stations). "Failed to load resource" console
-noise from the blocked egress is filtered out of the JS-error count.
-"""
 import json, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -34,7 +22,7 @@ def check_page(pw, width, height, tag):
     pg.on("requestfailed", lambda r: failed.append(f"{r.url[:120]} {r.failure}"))
     pg.goto(BASE + "/", wait_until="load", timeout=60000)
     pg.wait_for_selector("#view", timeout=30000)
-    # Desktop uses the icon rail; mobile (<=900px) uses the bottom bar.
+
     nav = ".abb-btn[data-nav='explore']" if width <= 900 else ".rail-btn[data-nav='explore']"
     pg.locator(nav).first.wait_for(state="visible", timeout=60000)
     pg.wait_for_timeout(1000)
@@ -45,7 +33,7 @@ def check_page(pw, width, height, tag):
             log(f"[{tag}] section found: {name}")
         except Exception:
             log(f"[{tag}] SECTION MISSING: {name}")
-    # Let the three async loaders finish + settle (each re-renders #view).
+
     pg.wait_for_timeout(5000)
     radio = pg.locator(".am-live").count()
     log(f"[{tag}] LIVE badges: {radio} (expect 6)")

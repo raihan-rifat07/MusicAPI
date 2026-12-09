@@ -1,40 +1,4 @@
-"""Gaana source for MusicAPI — search/metadata + HLS audio via the public
-Gaana web pages, ported from shnwazdev/shnwazdev-GaanaAPI (MIT; original
-project by Sumanjay, cyberboysumanjay/GaanaAPI). Only the relevant part is
-ported (search / song / album / playlist / artist / stream decrypt); the
-Flask docs app, sample payloads and proxy fallback were NOT carried over.
 
-Upstream parser FIX (verified live 2026-12-05): Gaana no longer serves
-``window.__PRELOADED_STATE__ = {...}`` inline JSON. The page now sets
-``window.__PRELOADED_STATE__ = JSON.parse(document.getElementById(
-'preloaded-state').textContent)`` and the state lives in
-``<script id="preloaded-state" type="application/json">``. The upstream
-``get_preloaded_state`` raw-decodes the ``JSON.parse(...)`` call and fails
-("Expecting value"), so upstream search/song return nothing against the
-current site. This port reads the script element first and only falls back
-to the old inline form. A second old path (``> {json} <`` regex blobs in
-``downloadAndParsePage``) is also kept as a last resort — page variants
-differ between fetches.
-
-Hard limits (do NOT work around them):
-- Stream links are AES-decrypted HLS (.m3u8, 128kbps, signed, ~4h expiry)
-  served by Gaana's CDN with ``Access-Control-Allow-Origin: *`` (verified
-  live: master playlist 200 + CORS *). Chromium/Firefox need hls.js to play
-  HLS (vendored in static/js/vendor/hls.min.js); Safari plays natively.
-- ``preview_url`` in Gaana track payloads is an ENCRYPTED message that
-  decrypts to the SAME generic ``streams.gaana.com/preview/
-  audio_website_clip.mp4`` file for every track (byte-identical first 64KB
-  for Alone and Tum Hi Ho, verified live). It is NOT a per-track preview
-  and is deliberately NOT exposed as ``preview_url`` here.
-- No Gaana API key, no account. Artist "top songs" sections are lazy
-  (apiv2 section_data_url returned count 0 live), so artist top songs /
-  albums / related artists are filled from Gaana search instead.
-- The upstream ``fate_proxy()`` public-proxy-list fallback is NOT ported
-  (it fetches a proxy list and connects to random proxies — blocked in
-  this VM and unsuitable on Render). A failed page fetch returns []/None;
-  callers degrade to the other sources.
-- No tokens/cookies are collected, stored, or sent.
-"""
 import base64
 import json
 import re
@@ -50,9 +14,9 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:49.0) Gecko/2010
 GAANA_BASE_URL = "https://gaana.com"
 REQUEST_TIMEOUT = 12
 
-# Stream-decrypt keys from the upstream repo (AES-CBC). The current key is
-# base64 'Z3kxdCNiQGpsKGIkd3RtZQ=='; the legacy key/IV are the fallback
-# when the current decrypt raises.
+
+
+
 CURRENT_STREAM_KEY = base64.b64decode("Z3kxdCNiQGpsKGIkd3RtZQ==")
 LEGACY_STREAM_KEY = "g@1n!(f1#r.0$)&%".encode("utf-8")
 LEGACY_STREAM_IV = "asd!@#!@#@!12312".encode("utf-8")
@@ -68,11 +32,11 @@ _CACHE_MAX = 200
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 
-# Client-side rate limit: Gaana's search backend throttles this egress IP
-# after bursts (verified live: two tests that pass in isolation failed in
-# the 32-test full run, then passed again after a 30s pause). Enforce a
-# minimum gap between page fetches so a burst of searches doesn't trip
-# it. Page fetches already take 2-7s each, so the gap rarely costs extra.
+
+
+
+
+
 _FETCH_MIN_GAP = 2.5
 _FETCH_LOCK = threading.Lock()
 _FETCH_LAST = [0.0]
@@ -107,15 +71,15 @@ def _cache_put(key, value):
 
 
 def available():
-    """True when the AES decrypt dependency imports (it is required)."""
+
     try:
-        import Crypto  # noqa: F401
+        import Crypto              
         return True
     except Exception:
         return False
 
 
-# --- page fetch + state parse (the fixed parser) ----------------------------
+
 
 def fetch_text(link):
     _throttle()
@@ -125,12 +89,7 @@ def fetch_text(link):
 
 
 def get_preloaded_state(response):
-    """Gaana page -> preloaded-state dict or None.
 
-    Current format first: <script id="preloaded-state"> JSON. Old format
-    fallback: window.__PRELOADED_STATE__ = {json}. Quiet on failure —
-    callers treat None as "no data" (the upstream version printed the
-    JSON error on every miss)."""
     if not response:
         return None
     m = _PRELOADED_SCRIPT.search(response)
@@ -174,7 +133,7 @@ def resolve_url_info(link):
             "path": parsed.path or "/", "host": parsed.netloc}
 
 
-# --- stream decrypt -----------------------------------------------------------
+
 
 def _pkcs7_unpad_bytes(data):
     pad = data[-1]
@@ -216,7 +175,7 @@ def decrypt_link(message):
 
 
 def select_stream(streams):
-    """(bitrate, playable HLS URL or None) — best quality first."""
+
     if not isinstance(streams, dict):
         return "", None
     first_bitrate = ""
@@ -238,10 +197,10 @@ def select_stream(streams):
     return first_bitrate, None
 
 
-# --- normalisation ------------------------------------------------------------
+
 
 def _parse_play_count(raw):
-    """'39M+' / '1.2K' / '500' -> int (approx for M/K suffixes)."""
+
     if isinstance(raw, (int, float)):
         return int(raw)
     s = str(raw or "").strip().upper().replace("+", "").replace(",", "")
@@ -291,11 +250,7 @@ def _format_duration(duration):
 
 
 def _track_to_song(track, fallback_link="", with_stream=False):
-    """Gaana track dict -> MusicAPI track dict.
 
-    with_stream=False (search results): play_url stays "" — the stream is
-    only decrypted on the detail fetch, exactly like Spotify's preview
-    enrichment (one extra call for the top hit only)."""
     if not isinstance(track, dict):
         return None
     seokey = track.get("seokey") or ""
@@ -323,8 +278,8 @@ def _track_to_song(track, fallback_link="", with_stream=False):
         "year": str(rd)[:4] if rd else "",
         "playCount": _parse_play_count(track.get("play_ct")),
         "play_url": str(play_url or ""),
-        "preview_url": "",  # Gaana's preview_url decrypts to one generic
-        # clip for every track (verified live) — never exposed as a preview.
+        "preview_url": "",                                               
+
         "audio_source": "gaana-hls" if play_url else "gaana",
         "source": "gaana",
         "downloadUrls": [],
@@ -337,7 +292,7 @@ def _track_to_song(track, fallback_link="", with_stream=False):
 
 
 def _song_from_regex_blobs(response, fallback_link):
-    """Last-resort old path: > {json} < blobs embedded in the page."""
+
     songs = []
     for raw in set(_REGEX_BLOB.findall(response or "")):
         try:
@@ -362,10 +317,10 @@ def _song_from_regex_blobs(response, fallback_link):
     return songs
 
 
-# --- song / album ---------------------------------------------------------------
+
 
 def _tracks_from_state(state, fallback_link, with_stream):
-    """Song-page state -> [MusicAPI track] via songDetail/songInfo/albumSongs."""
+
     song_state = (state or {}).get("song") or {}
     for section in ("songDetail", "songInfo", "albumSongs"):
         data = song_state.get(section) or {}
@@ -389,7 +344,7 @@ def _tracks_from_state(state, fallback_link, with_stream):
 
 
 def get_song(link, lyrics=False):
-    """One song page -> MusicAPI track dict (with decrypted HLS) or None."""
+
     response = fetch_text(link)
     state = get_preloaded_state(response)
     if state:
@@ -426,7 +381,7 @@ def get_song_by_seokey(seokey, lyrics=False):
 
 
 def get_album(link, lyrics=False):
-    """Album page -> album dict with tracks (each with HLS when exposed)."""
+
     response = fetch_text(link)
     state = get_preloaded_state(response)
     if state:
@@ -478,7 +433,7 @@ def get_album_by_seokey(seokey, lyrics=False):
 
 
 def get_lyrics(link):
-    """Lyrics page text when Gaana exposes it (plain text only)."""
+
     if "/song/" in link:
         link = link.replace("/song/", "/lyrics/")
     if "/lyrics/" not in link:
@@ -501,7 +456,7 @@ def get_lyrics(link):
     return None
 
 
-# --- search ---------------------------------------------------------------------
+
 
 def _normalize_search_item(item):
     item_type = item.get("ty") or item.get("type") or ""
@@ -524,14 +479,7 @@ def _normalize_search_item(item):
 
 
 def search(query, item_type="all", limit=None):
-    """Gaana search page -> upstream-style payload {results: [...]}.
 
-    One page fetch serves all types; groups in searchAll.data.gr carry
-    mixed Track/Album/Artist/Playlist items. Gaana's search backend
-    sometimes returns an empty ``data`` object for a query that works a
-    minute later (verified live for 'Arijit Singh'), so an empty result
-    is retried once before giving up. A bare exact artist name can still
-    come back empty server-side — see get_artist_details' fallback."""
     if not query:
         raise ValueError("Search query is required")
     from urllib.parse import quote
@@ -567,10 +515,10 @@ def search(query, item_type="all", limit=None):
     return {"status": True, "query": query, "results": results}
 
 
-# --- MusicAPI-shaped public API (mirrors spotify.py) ----------------------------
+
 
 def _ga_id(raw):
-    """Accept 'ga:<seokey>', a bare seokey, or a gaana.com URL."""
+
     s = str(raw or "").strip()
     if s.startswith("ga:"):
         s = s[3:]
@@ -590,7 +538,7 @@ def _norm_search_track(item):
         "albumId": "", "artistId": "",
         "duration": "", "year": "",
         "playCount": 0,
-        "play_url": "",  # stream only on the detail fetch (see _track_to_song)
+        "play_url": "",                                                        
         "preview_url": "",
         "audio_source": "gaana",
         "source": "gaana",
@@ -625,17 +573,17 @@ def search_tracks(query, limit=10):
         return []
     out = [t for t in (_norm_search_track(i) for i in (payload.get("results") or [])) if t]
     if out:
-        # Search payloads carry no stream/playCount — enrich ONLY the top
-        # hit (the one the user almost always plays) via the track lookup.
+
+
         try:
             detail = get_track_details(out[0]["id"])
             if detail:
                 out[0] = detail
         except Exception:
             pass
-    # Never cache an empty search: Gaana's backend intermittently returns
-    # empty groups mid-burst (throttle), and caching that would poison
-    # retries + real users for the full TTL.
+
+
+
     if out:
         _cache_put(key, out)
     return out
@@ -669,9 +617,7 @@ def search_artists(query, limit=6):
 
 
 def search_all(query):
-    """Unified Gaana search — same shape as music_api.search_all().
 
-    ONE page fetch serves all four sections."""
     key = f"ga:all:{query.strip().lower()}"
     hit = _cache_get(key)
     if hit is not None:
@@ -740,7 +686,7 @@ def suggest_items(query, limit=7):
     return deduped[:limit]
 
 
-# --- entity detail ------------------------------------------------------------
+
 
 def get_track_details(track_id):
     seokey = _ga_id(track_id)
@@ -828,11 +774,11 @@ def get_artist_details(artist_id):
         if artist:
             name = str(artist.get("name") or "Unknown Artist")
             image = _clean_image_url(artist.get("atw") or artist.get("artwork") or "")
-            # Top songs/albums/related come from search — the artist page's
-            # sections are lazy (apiv2 section_data_url returned count 0).
-            # A bare exact artist name ("Arijit Singh") can come back with
-            # empty data server-side, so fall back to the first name token
-            # ("Arijit" returns that artist's tracks).
+
+
+
+
+
             first_token = name.split()[0] if name.split() else name
             top_songs = search_tracks(name, limit=10) or search_tracks(first_token, limit=10)
             top_albums = search_albums(name, limit=10) or search_albums(first_token, limit=10)
@@ -851,17 +797,16 @@ def get_artist_details(artist_id):
             }
     except Exception as e:
         print(f"Gaana artist lookup failed ({seokey}): {e}")
-    # Only cache when the search-backed sections actually filled —
-    # an artist page with empty top songs/albums is a throttled
-    # response, not a real "no songs" answer.
+
+
+
     if out and (out.get("top_songs") or out.get("top_albums")):
         _cache_put(key, out)
     return out
 
 
 def get_recommendations(track_id, limit=20):
-    """Same-artist tracks (Gaana search on the seed artist) — no
-    Gaana recommendations endpoint is exposed on the song page."""
+
     seed = get_track_details(track_id)
     if not seed:
         return []
@@ -887,7 +832,7 @@ def get_recommendations(track_id, limit=20):
 
 
 def get_stream_info(track_id):
-    """Upstream-style /api/stream payload: availability + HLS link."""
+
     track = get_track_details(track_id)
     if not track:
         return None

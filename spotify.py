@@ -1,34 +1,4 @@
-"""Spotify source for MusicAPI — search/metadata via the public web surfaces
-verified in ~/workspace/.spotify-rea/ (API-SPEC.md).
 
-Primary path: ``spotifyscraper`` (3.9.2, httpx only) — no API key, no account.
-Live-verified 2026-12-05: search("Starboy") returns the real The Weeknd track
-first, track/album/artist/playlist lookups, 4 charts, related artists,
-discography. Preview audio is the 30s ``p.scdn.co/mp3-preview/`` URL
-(cross-checked identical to the one in the public embed page).
-
-Fallback path: the public embed page (``open.spotify.com/embed/<kind>/<id>``)
-``__NEXT_DATA__`` JSON, fetched with plain ``requests`` — same data, zero
-extra deps. Used only when the library call raises. The embed track entity
-carries ``artists`` as a list (not ``subtitle``) — ``_norm_track`` handles
-both. NOTE (2026-12-05 diagnosis): a 404 on ``/api/songs/sp:2ODvWsOgouMbaA5xf0RkJe``
-was NOT an upstream breakage — that id is the Starboy *album*, and a track
-lookup for an album id correctly reports "entity unavailable"; the raw
-KeyError 'state' from the shell page that followed is now a clear error
-with one retry.
-
-Hard limits (do NOT work around them):
-- No full-track Spotify stream exists (DRM). ``play_url`` stays "" for
-  Spotify tracks; the player uses ``preview_url`` (30s) instead.
-- Full audio is YouTube-matched audio via spotDL (``spotdl url`` subprocess),
-  labelled ``audio_source="youtube"``. It FAILED in this VM (YT-DLP error on
-  the YouTube Music match), so it is optional and always degrades to preview.
-- Lyrics stay on LRCLib (existing /api/lyrics); the Spotify lyrics endpoint
-  needs a user bearer (401 without one) and is NOT used. No sp_dc cookie is
-  ever collected, stored, or sent.
-- The anonymous token printed in embed pages is NEVER logged or stored, and
-  it is NOT used against the official API (live-verified 429 QUOTA_EXCEEDED).
-"""
 import json
 import os
 import re
@@ -40,7 +10,7 @@ import requests
 
 from music_api import _clean_image_url, _dedupe_songs, _rank_songs, detect_mood
 
-UA = {"User-Agent": "MusicAPI/3.5.0 (Spotify source; spotifyscraper/embed)"}
+UA = {"User-Agent": "MusicAPI/3.6.0 (Spotify source; spotifyscraper/embed)"}
 EMBED = "https://open.spotify.com/embed/{kind}/{sid}"
 _SP_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 
@@ -49,7 +19,7 @@ _CACHE_MAX = 200
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 
-# Verified charts only — list_charts() 2026-12-05. Anything else is not a chart.
+
 CHARTS = [
     {"key": "top-50-global", "name": "Top 50 - Global",
      "playlist_id": "37i9dQZEVXbMDoHDwVN2tF"},
@@ -85,21 +55,16 @@ def _cache_put(key, value):
 
 
 def available():
-    """True when the spotifyscraper library imports (it is optional)."""
+
     try:
-        import spotify_scraper  # noqa: F401
+        import spotify_scraper              
         return True
     except Exception:
         return False
 
 
 def _client_get():
-    """Shared SpotifyClient, built lazily.
 
-    VM-only workaround: the default NO_PROXY here contains IPv6 literals
-    (``[::1]``) which httpx fails to parse (``InvalidURL: Invalid port``).
-    Render has no such env, so this only rewrites the broken value.
-    """
     global _client
     with _client_lock:
         if _client is not None:
@@ -118,7 +83,7 @@ def _client_get():
 
 
 def _sp_id(raw):
-    """Accept 'sp:<22-char id>', a bare 22-char id, or a spotify:track:… URI."""
+
     s = str(raw or "").strip()
     s = s[3:] if s.startswith("sp:") else s
     if s.startswith("spotify:"):
@@ -139,17 +104,17 @@ def _largest_image(images):
 
 
 def _norm_track(t, album_name=""):
-    """spotifyscraper Track (or embed item) -> MusicAPI track dict."""
+
     if t is None:
         return None
     album_id = ""
     artist_id = ""
-    if isinstance(t, dict):  # embed trackList item / embed entity
+    if isinstance(t, dict):                                       
         sid = str(t.get("uri", "")).rsplit(":", 1)[-1] or str(t.get("id", ""))
         name = t.get("title") or t.get("name") or ""
-        # Embed entities carry artists as a list [{name, uri}, ...]; trackList
-        # items carry a "subtitle" string instead. Prefer the list (it also
-        # yields the artist id); fall back to the subtitle.
+
+
+
         artist = (t.get("subtitle") or "").replace("\u00a0", ", ")
         arts = t.get("artists") or []
         if arts:
@@ -165,7 +130,7 @@ def _norm_track(t, album_name=""):
         if rd:
             year = rd[:4]
         play_count = 0
-    else:  # spotifyscraper Track object
+    else:                               
         sid = getattr(t, "id", "")
         name = getattr(t, "name", "")
         artist = ", ".join(getattr(a, "name", "") for a in (getattr(t, "artists", None) or []))
@@ -194,7 +159,7 @@ def _norm_track(t, album_name=""):
         "duration": str(int(duration_ms) // 1000) if duration_ms else "",
         "year": str(year or ""),
         "playCount": int(play_count or 0),
-        "play_url": "",  # no Spotify full stream exists (DRM) — see module docstring
+        "play_url": "",                                                              
         "preview_url": str(preview or ""),
         "audio_source": "spotify-preview",
         "source": "spotify",
@@ -206,16 +171,10 @@ def _norm_track(t, album_name=""):
     }
 
 
-# --- embed fallback (plain requests, __NEXT_DATA__ only) -------------------
+
 
 def _embed_data(kind, sid):
-    """Embed page __NEXT_DATA__ -> state.data.
 
-    Spotify sometimes answers a bare shell page (no __NEXT_DATA__, or a
-    blob whose pageProps has no "state" — that is also what an unavailable
-    entity's page looks like, and it used to surface as a raw KeyError
-    'state'). Retry once after a short pause, then raise a clear error.
-    """
     last_err = None
     for attempt in range(2):
         try:
@@ -226,9 +185,9 @@ def _embed_data(kind, sid):
             if not m:
                 raise ValueError("embed page has no __NEXT_DATA__ (shell page?)")
             data = json.loads(m.group(1))
-            # NOTE: settings.session.accessToken in this blob is deliberately
-            # never read, logged, or stored (anonymous token, quota-limited,
-            # 429 on the official API — see API-SPEC.md §2).
+
+
+
             state = (data.get("props") or {}).get("pageProps", {}).get("state")
             if not isinstance(state, dict) or "data" not in state:
                 raise ValueError("embed page has no usable state (shell page or entity unavailable)")
@@ -252,10 +211,10 @@ def _embed_tracks(kind, sid):
     return ent, out
 
 
-# --- search -----------------------------------------------------------------
+
 
 def _search_once(query, limit=10):
-    """One upstream search call; returns the raw SearchResults or None."""
+
     c = _client_get()
     if c is None:
         return None
@@ -313,9 +272,9 @@ def search_tracks(query, limit=10):
     res = _search_once(query, limit=limit)
     out = [t for t in (_norm_track(t) for t in ((res.tracks or []) if res else [])) if t]
     if out and not out[0].get("preview_url"):
-        # Search payloads carry no preview/playCount; enrich ONLY the top
-        # hit (the one the user almost always plays) via the track lookup
-        # — one extra call, cached — instead of N calls for the whole list.
+
+
+
         try:
             detail = get_track_details(out[0]["id"])
             if detail:
@@ -342,10 +301,7 @@ def search_artists(query, limit=6):
 
 
 def search_all(query):
-    """Unified Spotify search — same shape as music_api.search_all().
 
-    ONE upstream search call serves all four sections (a second call per
-    section would quadruple latency)."""
     key = f"sp:all:{query.strip().lower()}"
     hit = _cache_get(key)
     if hit is not None:
@@ -354,8 +310,8 @@ def search_all(query):
     tracks = _rank_songs(_dedupe_songs(
         [t for t in (_norm_track(t) for t in ((res.tracks or []) if res else [])) if t]), query)
     if tracks and not tracks[0].get("preview_url"):
-        # See search_tracks(): search payloads carry no preview/playCount —
-        # enrich only the top hit via the (cached) track lookup.
+
+
         try:
             detail = get_track_details(tracks[0]["id"])
             if detail:
@@ -407,7 +363,7 @@ def suggest_items(query, limit=7):
     return deduped[:limit]
 
 
-# --- entity detail ------------------------------------------------------------
+
 
 def get_track_details(track_id):
     sid = _sp_id(track_id)
@@ -552,10 +508,7 @@ def get_artist_details(artist_id):
 
 
 def get_charts():
-    """The 4 live-verified charts (name + playlist id).
 
-    Cover = first track's cover (fetched once, cached with the charts) so
-    the Home rail shows real artwork instead of a placeholder."""
     hit = _cache_get("sp:charts")
     if hit is not None:
         return hit
@@ -577,17 +530,16 @@ def get_charts():
 
 
 def get_recommendations(track_id, limit=20):
-    """No /v1/recommendations (deprecated for new apps). Related artists'
-    top tracks + the seed artist's top tracks instead — all verified live."""
+
     seed = get_track_details(track_id)
     if not seed:
         return []
     sid = _sp_id(track_id)
     out, seen = [], {sid}
     artist_ids = []
-    # Seed artist id from the track's artist page is not in the track
-    # payload, so resolve via search on "artist — title" is unreliable;
-    # instead use the related-artists of the first artist found by name.
+
+
+
     c = _client_get()
     if c is not None:
         try:
@@ -620,7 +572,7 @@ def get_recommendations(track_id, limit=20):
         if len(out) >= limit:
             break
     if len(out) < 6:
-        # Fallback: same-artist top tracks via artist search.
+
         try:
             for t in search_tracks(f"{seed['artist'].split(',')[0].strip()} songs", limit=10):
                 if t["id"] not in seen:
@@ -631,16 +583,10 @@ def get_recommendations(track_id, limit=20):
     return out[:limit]
 
 
-# --- full audio (spotDL — YouTube-matched, NOT Spotify audio) ------------------
+
 
 def get_full_audio_url(track_id):
-    """Resolve a playable full-audio URL for a Spotify track via spotDL.
 
-    Returns {"audio_source": "youtube", "play_url": url} or None.
-    FAILED live in this VM (YT-DLP error on the YouTube Music match for
-    Starboy) — callers must degrade to the 30s preview on None. Never
-    returns a fabricated URL; only a URL spotDL itself printed.
-    """
     if os.environ.get("SPOTIFY_FULL_AUDIO", "1") == "0":
         return None
     sid = _sp_id(track_id)
@@ -667,8 +613,8 @@ def get_full_audio_url(track_id):
     except Exception as e:
         print(f"Spotify full audio failed ({sid}): {e}")
     if url:
-        # Best-effort reachability check — a failed HEAD does not discard a
-        # URL spotDL resolved (some hosts reject HEAD); it is only logged.
+
+
         try:
             r = requests.head(url, headers=UA, timeout=10, allow_redirects=True)
             print(f"Spotify full audio HEAD {r.status_code} for {sid}")

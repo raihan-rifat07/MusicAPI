@@ -1,30 +1,10 @@
-// Now Playing pixel-dither layer — HolyArrs hero effect, fresh implementation.
-//
-// The effect: a grid of 8x8 media symbols (film frame / music note / play)
-// lights up where the pointer moves across the player, fades with a 0.3 s
-// decay, and expands into rings on click + once when Now Playing opens.
-// It runs ABOVE the WebGL wave (#npBgCanvas) and BELOW the content.
-//
-// Values measured from the live site (holyarrs.com/hero-effects.js,
-// fetched 2026-12-05) and the app's own port of the same effect
-// (HolyArrs/app/frontend/src/lib/accounts/pixel-trail.ts):
-//   grid columns by width: >=1280 -> 36, >=992 -> 30, >=768 -> 22, else 12
-//   spray: pointer cell 1.0, 4 neighbours 0.4; path stamped in half-cell
-//   steps (max 30); decay exp(-dt/0.3), floor 0.04; symbol alpha
-//   min(0.65, energy*0.65); pixel size clamp(round(cell/10), 3, 5)
-//   click ring: amplitude 1, reach 10 cells, speed 18*cell px/s,
-//   wave exp(-d/(cell*1.05)) cut off < 0.06, gap 3.2*cell, echo 0.45x,
-//   max 6 rings; intro ring: amplitude 0.6, delay 0.5 s, reach 14
-//   symbol colour on the site: #f7f4ef
-// HolyArrs is AGPL-3.0: NO code was copied — only the measured numbers and
-// the three 8x8 symbol patterns (the symbols themselves) are reused as data.
-// MusicAPI is MIT; see README "Attribution". No equaliser-bar visualiser
-// exists in HolyArrs (repo + live site checked): the music-note symbols
-// lighting up under the cursor ARE the music visualiser here.
+
+
+
 (function () {
   'use strict';
 
-  // ---- measured values (see header) ----
+  
   var COLS_FOR_WIDTH = [[1280, 36], [992, 30], [768, 22], [0, 12]];
   var DECAY_TAU = 0.3;
   var ENERGY_FLOOR = 0.04;
@@ -43,9 +23,9 @@
   var INTRO_REACH = 14;
   var CLICK_AMP = 1;
   var CLICK_REACH = 10;
-  var SYMBOL_DARK = '#f7f4ef'; // measured site colour
-  var SYMBOL_LIGHT = '#17171c'; // MusicAPI light theme: dark symbols on the pale field
-  // 8x8 media symbols: film frame, music note, play (patterns as measured).
+  var SYMBOL_DARK = '#f7f4ef'; 
+  var SYMBOL_LIGHT = '#17171c'; 
+  
   var SYMBOLS = [
     ['11111111', '10100101', '10000001', '10011001',
      '10011001', '10000001', '10100101', '11111111'],
@@ -55,8 +35,8 @@
      '00111100', '00111000', '00110000', '00100000']
   ];
 
-  var host = null;      // #nowPlaying
-  var canvas = null;    // #npDither
+  var host = null;      
+  var canvas = null;    
   var ctx = null;
   var cols = 0, rows = 0, cell = 0;
   var energy = new Float32Array(0);
@@ -136,7 +116,7 @@
     if (value > energy[i]) energy[i] = value;
   }
 
-  // Cross-shaped spray: full on the pointer cell, 0.4 on its neighbours.
+  
   function spray(x, y) {
     ignite(x, y, SPRAY_CORE);
     ignite(x - cell, y, SPRAY_SIDE);
@@ -201,7 +181,7 @@
       if (energy[i]) active = true;
     }
 
-    // Expanding rings (click + intro): a wave band travelling outward.
+    
     var gap = cell * RING_GAP;
     for (var ri = rings.length - 1; ri >= 0; ri--) {
       var ring = rings[ri];
@@ -257,7 +237,7 @@
     if (introDone || !host || !enabled()) return;
     introDone = true;
     var art = null;
-    try { art = host.querySelector('#npArt:not([hidden])'); } catch (e) { /* no art */ }
+    try { art = host.querySelector('#npArt:not([hidden])'); } catch (e) {  }
     var rect = host.getBoundingClientRect();
     var cx = rect.width / 2, cy = rect.height / 2;
     if (art) {
@@ -325,7 +305,7 @@
     clearAll();
   }
 
-  // Exposed for app.js: openNowPlaying() -> npDitherStart(), close -> npDitherStop().
+  
   window.npDitherStart = start;
   window.npDitherStop = stop;
 })();

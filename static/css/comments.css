@@ -1,8 +1,4 @@
-/* MusicAPI v3.2.2 — Now Playing Comments (YPM comments view).
- * Loaded by the integration step alongside comments.js. All selectors are
- * scoped under .cm-wrap so nothing leaks into the lyrics/queue/similar tabs.
- * Tokens come from the app theme: --surface/--raised/--ink/--muted/--faint/
- * --accent/--accent-soft. Works in both dark and light themes. */
+
 
 .cm-wrap {
   display: flex;
@@ -12,7 +8,7 @@
   text-align: left;
 }
 
-/* ---- toolbar: Top / Latest | count | Write Comment ---- */
+
 .cm-toolbar {
   display: flex;
   align-items: center;
@@ -60,7 +56,7 @@
 .cm-write-btn:hover { opacity: 0.85; }
 .cm-write-btn:active { transform: scale(0.97); }
 
-/* ---- composer ---- */
+
 .cm-composer {
   display: flex;
   gap: 12px;
@@ -115,7 +111,7 @@
 }
 .cm-post:hover { opacity: 0.88; }
 
-/* ---- comment rows ---- */
+
 .cm-list {
   display: flex;
   flex-direction: column;
@@ -203,7 +199,7 @@
 .cm-reply-btn:hover,
 .cm-del:hover { color: var(--ink); }
 
-/* ---- replies: one level, indented with a left border ---- */
+
 .cm-replies {
   margin-left: 18px;
   padding-left: 16px;
@@ -219,7 +215,7 @@
 }
 .cm-reply-box[hidden] { display: none; }
 
-/* ---- empty state ---- */
+
 .cm-empty {
   display: flex;
   flex-direction: column;
@@ -239,7 +235,7 @@
 }
 .cm-empty-cta { margin-top: 10px; }
 
-/* ---- narrow Now Playing column: keep the toolbar on one line ---- */
+
 @media (max-width: 900px) {
   .cm-toolbar { gap: 12px; flex-wrap: wrap; }
   .cm-count { margin-left: 0; }

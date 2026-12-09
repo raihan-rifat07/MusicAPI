@@ -1,9 +1,4 @@
-"""MusicAPI Spotify-source smoke tests — live Spotify, no mocks.
 
-Covers the Starboy case (the reason Spotify was added): search must return
-the real The Weeknd track first. JioSaavn behaviour is covered by
-tests/test_api.py — this file must not break any of those tests.
-"""
 import os
 import unittest
 
@@ -88,16 +83,16 @@ class SpotifyApiTest(unittest.TestCase):
             self.assertTrue(d.get("preview_url", "").startswith("https://p.scdn.co/mp3-preview/"))
 
     def test_album_id_as_track_is_404(self):
-        # 2026-12-05 diagnosis: 2ODvWsOgouMbaA5xf0RkJe is the Starboy ALBUM
-        # id — a track lookup for it correctly reports "entity unavailable"
-        # (and the embed shell page must not leak a raw KeyError 'state').
+
+
+
         r = self.c.get("/api/songs/sp:2ODvWsOgouMbaA5xf0RkJe")
         self.assertEqual(r.status_code, 404)
         self.assertEqual(r.get_json().get("error"), "Song not found")
 
     def test_embed_fallback_norm_track_artists_list(self):
-        # Embed track entities carry artists as a list, not "subtitle" —
-        # the fallback must still return full artist info (offline dict).
+
+
         import spotify as sp
         t = sp._norm_track({
             "uri": "spotify:track:7MXVkk9YMctZqd1Srtv4MB", "title": "Starboy",

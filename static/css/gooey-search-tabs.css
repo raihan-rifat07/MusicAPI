@@ -1,11 +1,4 @@
-/* gooey-search-tabs.css — dependency-free vanilla port of gooey-search-tabs v0.2.0 (MIT, by anl331).
- *
- * Base rules are adapted from the original dist CSS; the animation rules below
- * (expand/collapse fades, sliding indicator, bridge, responsive, reduced-motion)
- * replace the Framer Motion runtime the React component uses. Pair with
- * gooey-search-tabs.js. All colors are --gst-* variables — override them on
- * the wrapper, :root, or .dark to theme the bar.
- */
+
 .gooey-search-tabs-wrapper {
   --gst-bg: #ffffff;
   --gst-text: #374151;
@@ -86,7 +79,7 @@
   gap: 2px;
   height: 44px;
   padding: 4px;
-  /* Fade in/out is driven by [data-expanded] below (replaces AnimatePresence). */
+  
   opacity: 1;
   transition: opacity 0.2s ease 0.205s;
 }
@@ -117,8 +110,7 @@
   outline: 2px solid var(--gst-focus-ring);
   outline-offset: -2px;
 }
-/* Sliding active-tab indicator (replaces Framer Motion layoutId). Positioned
-   by JS via transform/width; transition timing is set inline from the preset. */
+
 .gooey-search-tabs-tab-indicator {
   position: absolute;
   top: 4px;
@@ -220,8 +212,7 @@
   --gst-bridge-bg: #1e1e1e;
 }
 
-/* ---- Expand / collapse cross-fade (mirrors the React timings) ---- */
-/* Expanded: tabs fade out fast, close fades in after the morph settles. */
+
 .gooey-search-tabs-wrapper[data-expanded="true"] .gooey-search-tabs-tabs-content {
   opacity: 0;
   pointer-events: none;
@@ -231,13 +222,13 @@
   opacity: 1;
   pointer-events: auto;
 }
-/* Collapsed: close fades out fast, tabs fade back in after the morph settles. */
+
 .gooey-search-tabs-wrapper[data-expanded="false"] .gooey-search-tabs-close-content {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.1s ease 0s, background 0.15s ease;
 }
-/* No-tabs close slot: mounted only while expanded (JS toggles .gst-visible). */
+
 .gooey-search-tabs-close-slot {
   opacity: 0;
   width: 0;
@@ -248,7 +239,7 @@
   width: 44px;
 }
 
-/* ---- Responsive: never overflow a narrow parent; stop iOS input zoom ---- */
+
 @media only screen and (max-width: 600px) {
   .gooey-search-tabs-wrapper {
     width: 100%;

@@ -1,13 +1,4 @@
-"""Direct JioSaavn client — pure-Python port of the relevant parts of
-sumitkolhe/jiosaavn-api (MIT), so MusicAPI no longer depends on a
-third-party deployed instance.
 
-Talks straight to https://www.jiosaavn.com/api.php (the same endpoint
-that API uses) and returns payloads in the SAME shape that API returns,
-so the rest of the app does not need to change how it parses results.
-
-No API key, no account. Only stdlib + requests.
-"""
 
 import base64
 import html
@@ -19,7 +10,7 @@ import requests
 BASE_URL = "https://www.jiosaavn.com/api.php"
 TIMEOUT = 15
 
-# Same pool the jiosaavn-api project rotates through.
+
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
@@ -31,11 +22,11 @@ USER_AGENTS = [
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3.1 Safari/605.1.15",
 ]
 
-# ---------------------------------------------------------------------------
-# Pure-Python DES (FIPS 46-3) — only used to decrypt JioSaavn's
-# encrypted_media_url (DES-ECB, key "38346591", PKCS7 padded).
-# Verified live: decrypts to https://aac.saavncdn.com/..._96.mp4
-# ---------------------------------------------------------------------------
+
+
+
+
+
 
 _IP = [58, 50, 42, 34, 26, 18, 10, 2, 60, 52, 44, 36, 28, 20, 12, 4, 62, 54, 46, 38, 30, 22, 14, 6, 64, 56, 48, 40, 32, 24, 16, 8,
        57, 49, 41, 33, 25, 17, 9, 1, 59, 51, 43, 35, 27, 19, 11, 3, 61, 53, 45, 37, 29, 21, 13, 5, 63, 55, 47, 39, 31, 23, 15, 7]
@@ -97,7 +88,7 @@ def _des_block(block, subkeys):
             bits.append((b >> i) & 1)
     bits = _permute(bits, _IP)
     l, r = bits[:32], bits[32:]
-    for k in subkeys[::-1]:  # decrypt: subkeys in reverse
+    for k in subkeys[::-1]:                               
         l, r = r, [a ^ b for a, b in zip(l, _feistel(r, k))]
     out = _permute(r + l, _FP)
     res = bytearray()
@@ -121,12 +112,12 @@ def _des_ecb_decrypt(data, key=b"38346591"):
     return out
 
 
-# ---------------------------------------------------------------------------
-# Link helpers (mirrors jiosaavn-api's link.helper.ts)
-# ---------------------------------------------------------------------------
+
+
+
 
 def create_download_links(encrypted_media_url):
-    """Decrypt encrypted_media_url -> 5 quality links (12/48/96/160/320)."""
+
     if not encrypted_media_url:
         return []
     try:
@@ -145,7 +136,7 @@ def create_download_links(encrypted_media_url):
 
 
 def create_image_links(link):
-    """50x50 / 150x150 / 500x500 variants of a c.saavncdn.com image."""
+
     if not link:
         return []
     import re
@@ -155,9 +146,9 @@ def create_image_links(link):
             for q in qualities]
 
 
-# ---------------------------------------------------------------------------
-# Raw API call (mirrors jiosaavn-api's useFetch)
-# ---------------------------------------------------------------------------
+
+
+
 
 def _api(call, params, ctx="web6dot0"):
     query = {
@@ -184,9 +175,9 @@ def _to_int(value):
         return None
 
 
-# ---------------------------------------------------------------------------
-# Payload builders (mirrors jiosaavn-api's *.helper.ts)
-# ---------------------------------------------------------------------------
+
+
+
 
 def create_artist_map_payload(artist):
     if not isinstance(artist, dict):
@@ -371,9 +362,9 @@ def create_artist_payload(artist):
     }
 
 
-# ---------------------------------------------------------------------------
-# Search (mirrors jiosaavn-api search use-cases)
-# ---------------------------------------------------------------------------
+
+
+
 
 def search_songs(query, page=0, limit=5):
     data = _api("search.getResults", {"q": query, "p": page, "n": limit})
@@ -454,9 +445,7 @@ def _autocomplete_section(section):
 
 
 def search_all(query):
-    """Unified search — mirrors jiosaavn-api's createSearchPayload
-    (autocomplete.get). Items keep the raw autocomplete shape
-    (title, primaryArtists/singers strings); music_api.py parses them."""
+
     data = _api("autocomplete.get", {"query": query})
     if not data:
         raise ValueError(f"no results found for {query}")
@@ -547,12 +536,12 @@ def search_all(query):
     }
 
 
-# ---------------------------------------------------------------------------
-# Detail endpoints (mirrors jiosaavn-api detail use-cases)
-# ---------------------------------------------------------------------------
+
+
+
 
 def get_song_by_id(song_id):
-    """Returns a LIST of song payloads (same as /songs/:id on that API)."""
+
     data = _api("song.getDetails", {"pids": song_id})
     songs = data.get("songs") or []
     return [p for p in (create_song_payload(s) for s in songs) if p]
@@ -584,9 +573,9 @@ def get_artist_by_id(artist_id, page=0, song_count=10, album_count=10,
     }))
 
 
-# ---------------------------------------------------------------------------
-# Suggestions / radio (mirrors jiosaavn-api's station + suggestions flow)
-# ---------------------------------------------------------------------------
+
+
+
 
 def _create_song_station(song_id):
     data = _api("webradio.createEntityStation",
@@ -599,8 +588,7 @@ def _create_song_station(song_id):
 
 
 def get_song_suggestions(song_id, limit=20):
-    """JioSaavn radio suggestions for a song. Returns [] when the radio
-    endpoint has nothing (the caller falls back to search-based picks)."""
+
     try:
         station_id = _create_song_station(song_id)
         data = _api("webradio.getSong", {"stationid": station_id, "k": limit},

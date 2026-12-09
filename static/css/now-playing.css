@@ -1,24 +1,11 @@
-/* MusicAPI v3.2.2 — Now Playing layout fixes.
-   Root causes measured with Playwright on the local server
-   (1280x800 and 1920x1080, real track + synced lyrics):
-   - .np-body used align-items:center, so the lyrics column grew to its full
-     content height (~5000px) and was vertically centred: the head and first
-     lines sat ~2100px above the viewport, the panel never scrolled
-     (scrollHeight == clientHeight), and the last lines were unreachable.
-   - .np-cover was 560x320 (styles.css height:min(352px,40vh) beat the
-     aspect-ratio), so square artwork was cropped top/bottom and read as cut
-     off at the edges.
-   - .np-quality sat 2px below the 26px seek track, centred under it, so the
-     red pill read as sitting ON the seek bar.
-   This file loads after fidelity.css; the #nowPlaying-prefixed selectors win
-   same-specificity ties by order. Only NP rules live here. */
 
-/* ---------- Bug 1: square cover that fits inside the viewport ---------- */
+
+
 #nowPlaying .np-cover,
 .now-playing .np-cover,
 #nowPlaying .np-art,
 .now-playing .np-art {
-  height: auto; /* let aspect-ratio:1 win over height:min(352px,40vh) */
+  height: auto; 
   aspect-ratio: 1 / 1;
 }
 
@@ -27,15 +14,13 @@
   .now-playing .np-cover,
   #nowPlaying .np-art,
   .now-playing .np-art {
-    /* square, capped by viewport height so the rotated bounding box
-       (side x ~1.083 at 5deg) still fits between the tabs and the bar:
-       800px viewport -> 500px cover, 900px+ -> 560px cover */
+    
     width: min(100%, 560px, calc(100vh - 300px));
     max-width: 560px;
   }
 }
 
-/* Narrower cover column on small desktop widths so lyrics keep room */
+
 @media (min-width: 901px) and (max-width: 1150px) {
   #nowPlaying .np-right-col,
   .now-playing .np-right-col {
@@ -43,22 +28,20 @@
   }
 }
 
-/* ---------- Bugs 2 + 4: lyrics column fills the body, scrolls, clears chrome ---------- */
+
 @media (min-width: 901px) {
   #nowPlaying .np-body,
   .now-playing .np-body {
-    /* was align-items:center: the column grew to content height and centred
-       itself off-screen. Stretch pins both columns to the body height. */
+    
     align-items: stretch;
-    /* top clears the pill tabs (bottom edge 76px); right clears the tilted
-       cover's rotated corners; bottom clears the (taller) bar + a gap */
+    
     padding: 104px 88px 150px 64px;
   }
   #nowPlaying .np-left-col,
   .now-playing .np-left-col {
     height: 100%;
     min-height: 0;
-    overflow: hidden; /* head stays pinned at the top; .np-panel scrolls inside */
+    overflow: hidden; 
     display: flex;
     flex-direction: column;
   }
@@ -73,32 +56,24 @@
   }
 }
 
-/* First lyric line sits right under the divider instead of 12vh down.
-   Bottom clearance lives on #npPanel now (see scroll-container section
-   below), so the inner keeps no bottom pad of its own. */
+
 #nowPlaying .np-lyrics,
 .now-playing .np-lyrics {
   padding: 24px 8px 0 8px;
 }
 
-/* ---------- Bug 3: quality badge off the seek bar, below the time display ---------- */
+
 #nowPlaying .np-bottom-bar .np-seek,
 .now-playing .np-bottom-bar .np-seek {
-  position: relative; /* positioning context for the relocated badge */
+  position: relative; 
 }
 
 #nowPlaying .np-bottom-bar .np-times,
 .now-playing .np-bottom-bar .np-times {
-  margin-top: 8px; /* clear air between the seek track and the times row */
+  margin-top: 8px; 
 }
 
-/* Out of the times flex row entirely: centred below the time display,
-   never touching the seek track. It is a label, not a control.
-   v3.2.2 integration note: the small-fixes patch had reparented this badge
-   into .np-meta, but that line is display:none (fidelity.css:408 — the
-   title/artist live in the lyrics header now), so the reparent made the
-   badge invisible (0x0). The badge therefore stays in .np-times and this
-   unscoped rule positions it below the times row. */
+
 #nowPlaying .np-quality,
 .now-playing .np-quality {
   position: absolute;
@@ -110,7 +85,7 @@
   pointer-events: none;
 }
 
-/* Room for the relocated badge inside the bar */
+
 #nowPlaying .np-bottom-bar,
 .now-playing .np-bottom-bar {
   padding-bottom: 46px;
@@ -123,60 +98,32 @@
   }
 }
 
-/* ---------- Lyrics scroll container: #npPanel is the only scroller ----------
-   Measured failure: #npPanel clientHeight == scrollHeight (~6585px), so the
-   panel never scrolled and scrollIntoView had no scrollable ancestor to work
-   with — opening mid-song left the active line above the viewport behind a
-   wall of blurred lines. Cause: .np-lyrics sat inside the panel at
-   height:100% + overflow-y:auto, so the panel never overflowed (its child
-   was exactly its own height) while the inner scroller never got a
-   constrained height either. Fix: collapse the nested inner scroller and
-   constrain the panel itself.
-   Desktop-only: on mobile (<=900px) .np-body scrolls as a whole and
-   .np-panel is overflow:visible by design — untouched. */
+
 @media (min-width: 901px) {
   #nowPlaying .np-panel,
   .now-playing .np-panel {
-    /* viewport minus body top pad (104) minus head (~100) minus body
-       bottom pad (150): the panel itself must be the scrollable box */
+    
     max-height: calc(100vh - 354px);
     max-height: calc(100dvh - 354px);
     overflow-y: auto;
-    /* scroll-content clearance: bottom-bar height (~110) + gap, so the
-       last lyric line can rise well above the fixed bar */
+    
     padding-bottom: 140px;
   }
   #nowPlaying .np-lyrics,
   .now-playing .np-lyrics {
-    height: auto; /* was 100%: it made the panel's scrollHeight == clientHeight */
-    overflow: visible; /* collapse the nested inner scroller */
+    height: auto; 
+    overflow: visible; 
   }
 }
 
-/* ---------- Mobile NP tabs: must sit above .np-body ----------
-   Measured failure at 390x844 (reproduced with real Playwright taps):
-   .np-body is position:absolute; inset:0; z-index:2 (styles.css:453), so
-   it covers the whole viewport. On mobile (<=900px) fidelity.css:667 and
-   mobile.css make .np-top-tabs position:static, so its z-index is
-   inert and the body intercepts every tap on the pill tabs —
-   elementFromPoint at each tab centre returned DIV.np-body and real taps
-   on Comments / Queue / Similar timed out at 5s. Desktop is unaffected:
-   there the tabs are position:absolute with z-index:6.
-   Fix: keep the tabs exactly where they are in flow (relative, no offsets)
-   but give them a real stacking level above the body. Two IDs in the
-   selector beat mobile.css's #nowPlaying.open .np-top-tabs
-   (1 ID + 2 classes) regardless of <link> order, so no !important. */
+
 @media (max-width: 900px) {
   #nowPlaying.open #npTopTabs,
   .now-playing.open #npTopTabs {
-    position: relative; /* was static: z-index did nothing, body ate the taps */
-    /* The desktop rule (fidelity.css:370) also sets top:36px / left:50% /
-       translateX(-50%) for the absolute layout. Those were inert while the
-       tabs were static, but a positioned box obeys them: without these
-       resets the row shifted +195px right and +36px down, sitting on top
-       of the cover. auto puts it exactly where static placed it. */
+    position: relative; 
+    
     top: auto;
     left: auto;
-    z-index: 3; /* above .np-body (2), below chrome / bottom bar (5) */
+    z-index: 3; 
   }
 }

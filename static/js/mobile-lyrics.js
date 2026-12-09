@@ -1,18 +1,10 @@
-/* LastWave-style lyrics features for MusicAPI mobile (v3.3.0).
-   Fresh code — no code copied from LastWave-Native (GPL-3.0).
-   Additive only: wraps app.js globals, never edits them.
-   Everything here uses real data: state.lyrics from /api/lyrics (LRCLib)
-   and the real playing track. No fake timestamps, ever.
-   - Quote card: up to 5 real lyric lines + cover + palette on a canvas,
-     shared via Web Share API, downloaded as PNG otherwise.
-   - .lrc sidecar: generated from the real synced lines. The button is
-     HIDDEN (not disabled) when there are no synced lyrics. */
+
 (function () {
   'use strict';
   if (typeof window === 'undefined') return;
-  // Bail out silently if app.js is not loaded (wrong script order).
-  // NOTE: `state` is a top-level const in app.js — it lives in the
-  // global lexical scope, NOT on window, so test the bare name.
+  
+  
+  
   if (typeof state === 'undefined' || typeof renderNpLyrics !== 'function') return;
 
   var SHARE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
@@ -28,7 +20,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
 
-  /* ---------- real synced lyrics only ---------- */
+  
   function cleanSynced() {
     var l = state.lyrics;
     if (!l || !Array.isArray(l.synced)) return [];
@@ -43,7 +35,7 @@
     return l.plain.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
-  /* ---------- .lrc sidecar ---------- */
+  
   function fmtLrcTime(t) {
     var m = Math.floor(t / 60), s = t - m * 60;
     return '[' + String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0') + ']';
@@ -68,10 +60,7 @@
     toast('Lyrics (.lrc) downloaded', 'success');
   }
 
-  /* .lrc button next to the MP3 download in the NP bottom bar.
-     On mobile the bar's MP3 button is hidden by design (fidelity.css),
-     so mobile-lyrics.css hides this one there too — mobile uses the
-     lyrics-toolbar button instead. */
+  
   function ensureLrcBarButton() {
     var bar = $('#npBottomBar'), dl = $('#npDownload');
     if (!bar || !dl) return null;
@@ -97,7 +86,7 @@
     });
   }
 
-  /* ---------- lyric quote card ---------- */
+  
   function quoteLines() {
     var synced = cleanSynced();
     if (synced.length) {
@@ -168,12 +157,12 @@
     var g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, dom); g.addColorStop(1, dark);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // soft vignette so white text stays readable on any cover color
+    
     var vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 
-    // cover
+    
     var cs = 460, cx = (W - cs) / 2, cy = 110;
     var img = await loadImage(imgUrl(t));
     ctx.save();
@@ -187,7 +176,7 @@
     }
     ctx.restore();
 
-    // title + artist
+    
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 58px Archivo, sans-serif';
@@ -199,7 +188,7 @@
     var artistLines = wrapText(ctx, t.artist || 'Unknown Artist', W - 160);
     artistLines.slice(0, 1).forEach(function (ln) { ctx.fillText(ln, W / 2, y); y += 52; });
 
-    // lyric lines — active line big + bright, neighbours dimmer
+    
     y += 48;
     lines.forEach(function (ln) {
       ctx.font = ln.active ? '800 50px Archivo, sans-serif' : '500 42px Archivo, sans-serif';
@@ -209,7 +198,7 @@
       y += 14;
     });
 
-    // footer
+    
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = '700 30px Archivo, sans-serif';
     ctx.fillText('♪  MusicAPI', W / 2, H - 56);
@@ -232,14 +221,14 @@
         await navigator.share({ files: [file], title: t.name || 'Lyrics', text: 'Lyrics — ' + (t.name || '') + ' · ' + (t.artist || '') });
         return;
       } catch (e) {
-        if (e && e.name === 'AbortError') return; // user cancelled — not an error
+        if (e && e.name === 'AbortError') return; 
       }
     }
     downloadBlob(blob, fname);
     toast('Lyric card downloaded', 'success');
   }
 
-  /* ---------- NP lyrics toolbar (mobile) ---------- */
+  
   function injectLyricsToolbar() {
     var panel = $('#npPanel');
     if (!panel) return;
@@ -261,14 +250,14 @@
     panel.prepend(bar);
   }
 
-  /* ---------- additive wrappers (app.js untouched) ---------- */
+  
   function wrap(name, after) {
     var orig = window[name];
     if (typeof orig !== 'function' || orig.__lwWrapped) return;
     var fn = function () {
       var args = arguments, self = this;
       var r = orig.apply(self, args);
-      var done = function () { try { after(); } catch (e) { /* never break the player */ } };
+      var done = function () { try { after(); } catch (e) {  } };
       if (r && typeof r.then === 'function') return r.then(function (v) { done(); return v; }, function (e) { done(); throw e; });
       done();
       return r;

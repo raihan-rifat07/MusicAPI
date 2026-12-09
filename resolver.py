@@ -1,16 +1,4 @@
-"""Link resolver: Apple Music + SoundCloud + Spotify URLs -> unified
-MusicAPI response (``GET /api/resolve?url=``).
 
-- Spotify: reuses spotify.py; 30s preview only.
-- Apple Music: free iTunes Search API (no key); 30s preview only —
-  full audio needs a paid MusicKit token + subscription. Playlists
-  unsupported (no iTunes playlist endpoint) -> 501.
-- SoundCloud: public api-v2; client_id discovered live from a public
-  page (never hardcoded; ``SOUNDCLOUD_CLIENT_ID`` override). Full audio
-  via ``/api/soundcloud/stream/<id>`` (302 to a fresh signed HLS);
-  stream is unverified from this VM — re-check on a live connection.
-- No yt-dlp / YouTube in this module.
-"""
 import json
 import os
 import re
@@ -22,7 +10,7 @@ import requests
 
 from music_api import detect_mood
 
-UA = {"User-Agent": "MusicAPI/3.5.0 (AniyaMusic-style link resolver)"}
+UA = {"User-Agent": "MusicAPI/3.6.0"}
 ITUNES = "https://itunes.apple.com"
 SC_API = "https://api-v2.soundcloud.com"
 SC_PAGE = "https://soundcloud.com"
@@ -39,17 +27,15 @@ _SP_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 
 
 class UnsupportedKindError(ValueError):
-    """The URL is a supported service but a kind we honestly cannot serve
-    (e.g. an Apple Music playlist — no iTunes API endpoint exists)."""
+    pass
 
 
 class NotFoundError(ValueError):
-    """The upstream says the entity does not exist / is unavailable."""
+    pass                                                               
 
 
 class UpstreamError(ValueError):
-    """The upstream could not be reached (timeout / 5xx / client_id
-    discovery failed) — a 502, not a bad-URL 400."""
+    pass
 
 
 def _cache_get(key):
@@ -72,31 +58,20 @@ def _cache_put(key, value):
 
 
 def available():
-    """True — the resolver has no optional imports (requests only)."""
+
     try:
-        import requests  # noqa: F401
+        import requests              
         return True
     except Exception:
         return False
 
 
-# ---------------------------------------------------------------------------
-# URL parsing (offline, pure)
-# ---------------------------------------------------------------------------
+
+
+
 
 def parse_url(url):
-    """A music link -> {"source", "kind", "id"} or None.
 
-    Spotify: open.spotify.com/<kind>/<22-char id> or spotify:<kind>:<id>.
-    Apple: music.apple.com/<cc>/album/<slug>/<collectionId>[?i=<trackId>]
-    (track when ?i= is present, album otherwise),
-    music.apple.com/<cc>/artist/<slug>/<artistId>,
-    music.apple.com/<cc>/playlist/<slug>/<pl.id> (kind=playlist).
-    SoundCloud: soundcloud.com/<user>/<slug> (track),
-    soundcloud.com/<user>/sets/<slug> (playlist),
-    soundcloud.com/<user> (artist). The id for SoundCloud comes from the
-    live /resolve call, so parse returns the URL itself as "id".
-    """
     if not url or not isinstance(url, str):
         return None
     u = url.strip()
@@ -117,7 +92,7 @@ def parse_url(url):
         return None
     if u.startswith("spotify:"):
         parts = u.split(":")
-        if len(parts) == 3 and parts[1] in ("track", "album", "playlist", "artist") \
+        if len(parts) == 3 and parts[1] in ("track", "album", "playlist", "artist")\
                 and _SP_ID.match(parts[2]):
             return {"source": "spotify", "kind": parts[1], "id": parts[2]}
         return None
@@ -147,12 +122,12 @@ def parse_url(url):
     return None
 
 
-# ---------------------------------------------------------------------------
-# Apple Music — iTunes Search API (free, no key)
-# ---------------------------------------------------------------------------
+
+
+
 
 def _itunes(params):
-    """GET itunes.apple.com/search|lookup — one retry on 5xx/timeout."""
+
     last_err = None
     for attempt in range(2):
         try:
@@ -172,14 +147,14 @@ def _itunes(params):
 
 
 def _apple_artwork(url100):
-    """mzstatic 100x100 -> 600x600 (same image, bigger rendition)."""
+
     if not url100:
         return ""
     return str(url100).replace("100x100bb.jpg", "600x600bb.jpg")
 
 
 def _norm_apple_track(t):
-    """iTunes track result -> MusicAPI track dict (preview-only)."""
+
     if not isinstance(t, dict):
         return None
     tid = t.get("trackId")
@@ -197,7 +172,7 @@ def _norm_apple_track(t):
         "duration": str(int(t.get("trackTimeMillis", 0) or 0) // 1000),
         "year": rd[:4],
         "playCount": 0,
-        "play_url": "",  # full Apple Music audio needs MusicKit token + sub
+        "play_url": "",                                                     
         "preview_url": str(t.get("previewUrl", "") or ""),
         "audio_source": "apple-preview",
         "source": "apple",
@@ -298,18 +273,18 @@ def apple_get_artist(artist_id):
     return out
 
 
-# ---------------------------------------------------------------------------
-# Apple Music — iTunes RSS charts + genre browse (free, no key)
-# ---------------------------------------------------------------------------
-# RSS feed: https://itunes.apple.com/<cc>/rss/<topsongs|topalbums|
-# topmusicvideos>/limit=<n>/json — verified live 2026-12-09 (US songs,
-# albums, videos; IN songs; BD storefront returns an empty feed).
-# Genre list: .../WebObjects/MZStoreServices.woa/ws/genres?id=34 (live,
-# top-level subgenres carry their own rssUrls). Genre ids come from that
-# endpoint — never guessed. Curated Apple playlists need the MusicKit API
-# (paid developer token) — there is no free endpoint for them, so browse
-# is charts + genres only, honestly labelled.
-# ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
 
 _CHART_KINDS = {"songs": "topsongs", "albums": "topalbums", "videos": "topmusicvideos"}
 _GENRE_CACHE = {"at": 0.0, "data": None}
@@ -317,7 +292,7 @@ _GENRE_TTL = 3600
 
 
 def _rss_get(url):
-    """GET an iTunes RSS JSON feed — one retry on 5xx/timeout."""
+
     last_err = None
     for attempt in range(2):
         try:
@@ -332,7 +307,7 @@ def _rss_get(url):
 
 
 def _rss_image(images):
-    """Largest im:image rendition; mzstatic 170x170 -> 600x600 (same image)."""
+
     best = ""
     for im in (images or []):
         label = str((im or {}).get("label", "") or "")
@@ -340,12 +315,12 @@ def _rss_image(images):
             best = label
     if not best:
         return ""
-    return best.replace("170x170bb.png", "600x600bb.png") \
+    return best.replace("170x170bb.png", "600x600bb.png")\
                .replace("170x170bb.jpg", "600x600bb.jpg")
 
 
 def _links(entry):
-    """RSS link is a list for songs/videos but a single dict for albums."""
+
     link = (entry or {}).get("link")
     if isinstance(link, dict):
         return [link]
@@ -355,15 +330,14 @@ def _links(entry):
 
 
 def _label(obj):
-    """{"label": "..."} -> the label; anything else -> "" (RSS fields
-    are dicts, but a stray string must not crash the parse)."""
+
     if isinstance(obj, dict):
         return str(obj.get("label", "") or "")
     return ""
 
 
 def _rss_ids(entry):
-    """Track/collection ids from an RSS entry (im:id + album link ?i=)."""
+
     ids = {}
     im_id = ((entry.get("id") or {}).get("attributes") or {}).get("im:id", "")
     if str(im_id or "").isdigit():
@@ -382,7 +356,7 @@ def _rss_ids(entry):
 
 
 def _norm_rss_entry(entry, rank, kind):
-    """One RSS feed.entry -> chart dict (preview filled in later for songs)."""
+
     if not isinstance(entry, dict):
         return None
     name = _label(entry.get("im:name"))
@@ -430,7 +404,7 @@ def _norm_rss_entry(entry, rank, kind):
 
 
 def _enrich_song_previews(entries):
-    """One batched iTunes lookup fills previewUrl + duration for chart songs."""
+
     tids = [e["id"][3:] for e in entries if e.get("id", "").startswith("am:") and e["id"][3:].isdigit()]
     if not tids:
         return entries
@@ -455,7 +429,7 @@ def _enrich_song_previews(entries):
 
 
 def _feed_entries(feed):
-    """feed.entry is a list normally, a single dict when 1 entry."""
+
     raw = (feed.get("feed") or {}).get("entry") or []
     if isinstance(raw, dict):
         return [raw]
@@ -463,9 +437,7 @@ def _feed_entries(feed):
 
 
 def apple_charts(kind="songs", country="us", limit=10):
-    """iTunes RSS top chart. kind=songs|albums|videos; country=2-letter
-    storefront (bd returns an empty feed — reported, not faked);
-    limit=10|25|50 (RSS caps at 100, we clamp to 50)."""
+
     if kind not in _CHART_KINDS:
         raise ValueError("kind must be songs, albums or videos")
     cc = str(country or "us").strip().lower()
@@ -490,8 +462,7 @@ def apple_charts(kind="songs", country="us", limit=10):
 
 
 def apple_genres():
-    """Top-level iTunes music genres, live from the genres endpoint
-    (id + name only — subgenres are not exposed here)."""
+
     if _GENRE_CACHE["data"] and time.time() - _GENRE_CACHE["at"] < _GENRE_TTL:
         return _GENRE_CACHE["data"]
     r = requests.get(ITUNES + "/WebObjects/MZStoreServices.woa/ws/genres?id=34",
@@ -505,7 +476,7 @@ def apple_genres():
 
 
 def apple_genre_charts(genre_id, limit=10):
-    """Top songs + top albums for one genre (id must be a live genre id)."""
+
     gid = str(genre_id or "").strip()
     genres = {g["id"]: g["name"] for g in apple_genres()}
     if gid not in genres:
@@ -529,8 +500,7 @@ def apple_genre_charts(genre_id, limit=10):
 
 
 def apple_browse(limit=10):
-    """Browse = genre list + US top songs/albums (curated playlists are
-    MusicKit-only — not faked here)."""
+
     limit = max(1, min(int(limit), 25))
     key = f"am:browse:{limit}"
     hit = _cache_get(key)
@@ -550,8 +520,7 @@ def apple_browse(limit=10):
 
 
 def apple_search_all(query, limit=10):
-    """iTunes search, grouped: tracks + albums + artists in parallel.
-    Reuses apple_search_tracks for songs (no duplicate track code)."""
+
     from concurrent.futures import ThreadPoolExecutor
     q = (query or "").strip()
     if not q:
@@ -616,29 +585,29 @@ def apple_search_all(query, limit=10):
     return out
 
 
-# ---------------------------------------------------------------------------
-# Apple Music Radio — live stations via TuneIn's public OPML (no key)
-# ---------------------------------------------------------------------------
-# REA 2026-12-09, all verified live from this VM:
-# - music.apple.com/us/radio lists the 6 live stations with real ids:
-#   Apple Music 1 ra.978194965, Hits ra.1498155548, Country ra.1498157166,
-#   Música Uno ra.1740613864, Club ra.1740613859, Chill ra.1740614260.
-# - amp-api.music.apple.com without a developer token -> 401 (paid only);
-#   Apple sign-in is also required on music.apple.com itself. No token or
-#   cookie is collected or used here.
-# - TuneIn (Apple's 2025-08-27 distribution partner) carries all 6
-#   stations free, no sign-in: station ids s345732 / s345724 / s345725 /
-#   s345727 / s345726 / s345733 (verified via tunein.com search pages +
-#   api.radiotime.com profiles).
-# - GET opml.radiotime.com/Tune.ashx?id=<s-id>&partnerId=RadioTime
-#   &formats=mp3,aac,hls&render=json returns a real Apple HLS master
-#   playlist (itsliveradio.apple.com/.../index-cmaf.m3u8?accessKey=...,
-#   64kbps, verified 200 + #EXTM3U for all 6 stations). The accessKey is
-#   signed + short-lived, so the stream URL is resolved FRESH on every
-#   play (never cached, never hardcoded) — same pattern as SoundCloud.
-# - No show/episode data is available free: show info comes only from
-#   the station description + the TuneIn now-playing field (best-effort).
-# ---------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 TUNEIN_TUNE = "https://opml.radiotime.com/Tune.ashx"
 
@@ -689,8 +658,7 @@ APPLE_RADIO_STATIONS = [
 
 
 def apple_radio_stations():
-    """The 6 live Apple Music radio stations (verified metadata only —
-    stream URLs are resolved fresh per play, never stored here)."""
+
     return [dict(s, live=True, audio_kind="live",
                  stream_endpoint=f"/api/apple/radio/{s['id']}/stream",
                  note="Live radio via TuneIn (Apple's free distribution "
@@ -707,8 +675,7 @@ def apple_radio_station(station_id):
 
 
 def apple_radio_stream_url(station_id):
-    """Fresh signed HLS URL for a station, via TuneIn's public OPML.
-    Returns None when TuneIn cannot serve it right now (no fake URL)."""
+
     st = apple_radio_station(station_id)
     if not st:
         return None
@@ -722,7 +689,7 @@ def apple_radio_stream_url(station_id):
         for el in body:
             if (el or {}).get("element") == "audio" and "m3u8" in str(el.get("url", "")):
                 return str(el["url"])
-        # Fallback: any audio element that is not the notcompatible stub.
+
         for el in body:
             url = str((el or {}).get("url", "") or "")
             if url and "notcompatible" not in url:
@@ -734,8 +701,7 @@ def apple_radio_stream_url(station_id):
 
 
 def apple_radio_now_playing(station_id):
-    """Best-effort now-playing text from TuneIn's public OPML search
-    (no free Apple endpoint exposes the live schedule)."""
+
     st = apple_radio_station(station_id)
     if not st:
         return ""
@@ -754,18 +720,17 @@ def apple_radio_now_playing(station_id):
     return ""
 
 
-# ---------------------------------------------------------------------------
-# SoundCloud — public api-v2, client_id discovered live from a public page
-# ---------------------------------------------------------------------------
+
+
+
 
 _SC_CID = {"value": "", "at": 0.0}
-_SC_CID_TTL = 1800  # the page marks it isExpiring — re-discover often
+_SC_CID_TTL = 1800                                                    
 _SC_CID_LOCK = threading.Lock()
 
 
 def _extract_client_id(html):
-    """__sc_hydration JSON -> apiClient id (the id SoundCloud serves to
-    every anonymous visitor). Returns "" when the page shape changed."""
+
     if not html:
         return ""
     m = re.search(r"window\.__sc_hydration\s*=\s*(\[.*?\]);</script>",
@@ -784,13 +749,12 @@ def _extract_client_id(html):
 
 
 def _soundcloud_client_id(force_refresh=False):
-    """Public web client_id: env override first, else live discovery from
-    a public soundcloud.com page. Never hardcoded, never logged."""
+
     env_cid = os.environ.get("SOUNDCLOUD_CLIENT_ID", "").strip()
     if env_cid:
         return env_cid
     with _SC_CID_LOCK:
-        if not force_refresh and _SC_CID["value"] \
+        if not force_refresh and _SC_CID["value"]\
                 and time.time() - _SC_CID["at"] < _SC_CID_TTL:
             return _SC_CID["value"]
         cid = ""
@@ -806,7 +770,7 @@ def _soundcloud_client_id(force_refresh=False):
 
 
 def _sc_get(path, params=None, force_refresh_cid=False):
-    """GET api-v2 with client_id; one client_id refresh on 401/403."""
+
     cid = _soundcloud_client_id(force_refresh=force_refresh_cid)
     if not cid:
         raise UpstreamError("SoundCloud client_id unavailable")
@@ -836,17 +800,17 @@ def _sc_get(path, params=None, force_refresh_cid=False):
 
 
 def _sc_image(url):
-    """SoundCloud artwork -large -> -t500x500 (same image, bigger)."""
+
     if not url:
         return ""
     return str(url).replace("-large.jpg", "-t500x500.jpg")
 
 
 def _norm_sc_track(t, stream_url=None):
-    """api-v2 track object -> MusicAPI track dict (full audio via HLS)."""
+
     if not isinstance(t, dict):
         return None
-    # Playlist entries nest the track under "track" (no id/title at top).
+
     if isinstance(t.get("track"), dict):
         return _norm_sc_track(t["track"], stream_url=stream_url)
     tid = t.get("id")
@@ -864,8 +828,8 @@ def _norm_sc_track(t, stream_url=None):
         "duration": str(int(t.get("duration", 0) or 0) // 1000),
         "year": str(t.get("created_at", "") or "")[:4],
         "playCount": int(t.get("playback_count", 0) or 0),
-        # Full audio: our /api/soundcloud/stream/<id> 302s to a fresh
-        # signed m3u8. Empty only when the track is not streamable.
+
+
         "play_url": (stream_url if stream_url is not None
                      else (f"/api/soundcloud/stream/sc:{tid}"
                            if t.get("streamable") else "")),
@@ -873,7 +837,7 @@ def _norm_sc_track(t, stream_url=None):
         "audio_source": "soundcloud-hls",
         "source": "soundcloud",
         "downloadUrls": [],
-        "image": _sc_image(t.get("artwork_url", "") or user.get("avatar_url", "")) \
+        "image": _sc_image(t.get("artwork_url", "") or user.get("avatar_url", ""))\
             or "/static/default-album.png",
         "language": "",
         "url": str(t.get("permalink_url", "") or ""),
@@ -908,7 +872,7 @@ def sc_get_track(track_id):
 
 
 def sc_get_playlist_tracks(playlist_id):
-    """A set (playlist): resolve by id, or by URL via sc_resolve()."""
+
     pid = str(playlist_id or "").removeprefix("sc:").strip()
     key = f"sc:playlist:{pid}"
     hit = _cache_get(key)
@@ -921,10 +885,10 @@ def sc_get_playlist_tracks(playlist_id):
         if not isinstance(d, dict) or d.get("kind") != "playlist":
             return []
     items = d.get("tracks") or []
-    # api-v2 returns FULL track objects only for the first few playlist
-    # entries — the rest are id-only stubs {id, kind, monetization_model,
-    # policy}. Fetch the stubs by id (in parallel) so a playlist resolve
-    # returns the playlist's real tracks, not just the first 5.
+
+
+
+
     from concurrent.futures import ThreadPoolExecutor
 
     def _fetch_stub(item):
@@ -990,24 +954,17 @@ def sc_get_artist(artist_id):
 
 
 def sc_resolve(url):
-    """api-v2 /resolve for a soundcloud.com URL -> raw entity dict."""
+
     return _sc_get("/resolve", {"url": url})
 
 
 def sc_get_stream_url(track_id):
-    """Track -> fresh signed HLS (.m3u8) URL, or None.
 
-    Prefers the HLS playlist transcoding; the /media/.../stream/...
-    endpoint is flaky from some egress IPs (hangs / 403s from this VM —
-    see module docstring), so this has a short timeout + one retry and
-    returns None instead of hanging the request. The player endpoint
-    /api/soundcloud/stream/<id> calls this fresh at play time.
-    """
     tid = str(track_id or "").removeprefix("sc:").strip()
     if not tid.isdigit():
         return None
-    # Deliberately NOT cached: the returned m3u8 is signed and short-lived,
-    # so every play resolves it fresh (same as video.py's fresh-per-play).
+
+
     try:
         d = _sc_get(f"/tracks/{tid}")
     except Exception as e:
@@ -1017,9 +974,9 @@ def sc_get_stream_url(track_id):
     hls = [t for t in transcodings
            if "mpegurl" in str((t.get("format") or {}).get("mime_type", ""))]
     ordered = (hls + [t for t in transcodings if t not in hls])[:2]
-    # Tracks can carry a secret_token — the media endpoint then needs it
-    # alongside client_id (without it the transcoding 404s). It is only
-    # ever sent back to SoundCloud, never logged or stored.
+
+
+
     secret = d.get("secret_token") or ""
     for t in ordered:
         stream_endpoint = t.get("url", "")
@@ -1048,21 +1005,12 @@ def sc_get_stream_url(track_id):
     return None
 
 
-# ---------------------------------------------------------------------------
-# Unified link-resolve
-# ---------------------------------------------------------------------------
+
+
+
 
 def resolve_url(url):
-    """One link -> unified resolve response (the MusifyBot endpoint).
 
-    {"source", "type", "title", "artist", "image", "url", "tracks",
-     "audio_kind": "preview" | "full" | "mixed" | "none",
-     "play_url", "preview_url", "note", ...}
-    Single track: tracks has 1 entry + top-level play/preview_url.
-    Album/playlist/artist: tracks = its tracks (artist = top tracks).
-    Raises ValueError (bad/unsupported URL), UnsupportedKindError
-    (Apple playlist), NotFoundError (entity unavailable).
-    """
     parsed = parse_url(url)
     if not parsed:
         raise ValueError("Unsupported or invalid URL — expected an Apple Music, "
@@ -1121,8 +1069,8 @@ def resolve_url(url):
             tracks = apple_get_album_tracks(sid)
             if not tracks:
                 raise NotFoundError("Apple Music album not found")
-            # Album info is a second upstream call — best-effort only; a
-            # timeout there must not fail a resolve whose tracks are in hand.
+
+
             try:
                 info = apple_get_album_info(sid) or {}
             except Exception as e:
@@ -1148,7 +1096,7 @@ def resolve_url(url):
             t = _norm_sc_track(ent)
             if not t:
                 raise NotFoundError("SoundCloud track not found")
-            stream_ok = sc_get_stream_url(f"sc:{ent.get('id')}") is not None \
+            stream_ok = sc_get_stream_url(f"sc:{ent.get('id')}") is not None\
                 if ent.get("streamable") else False
             return _single(source, "track", t, url, audio_kind="full",
                            stream_available=stream_ok,
@@ -1157,8 +1105,8 @@ def resolve_url(url):
                                 "stream_available=false means the player "
                                 "endpoint could not verify it right now.")
         if kind == "playlist" and real_kind == "playlist":
-            # /resolve embeds only the first few playlist tracks (5 of 17
-            # for this set) — fetch the full list via /playlists/{id}.
+
+
             tracks = sc_get_playlist_tracks(f"sc:{ent.get('id')}")
             if not tracks:
                 raise NotFoundError("SoundCloud playlist not found or empty")
@@ -1198,7 +1146,7 @@ def _single(source, kind, track, url, audio_kind, note="", stream_available=None
     if stream_available is not None:
         out["stream_available"] = stream_available
     if source == "spotify":
-        out["full_audio_endpoint"] = \
+        out["full_audio_endpoint"] =\
             f"/api/spotify/full-audio/{track.get('id', '')}"
     return out
 

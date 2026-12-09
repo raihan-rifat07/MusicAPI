@@ -1,20 +1,11 @@
-/* ==========================================================================
-   MusicAPI v3.2.2 — Settings modal layout fix
-   Loaded AFTER fidelity.css. Fixes the cramped Settings modal: the X close
-   button rendered under the title (no .modal-head rule existed), and the
-   setting rows had no layout at all (.set-row / .accent-dots / .modal-note
-   were unstyled, so label + control stacked tight). Only modal-scoped
-   selectors are used here so nothing else in the app is affected.
-   NOTE: index.html must load this file after fidelity.css:
-   <link rel="stylesheet" href="/static/css/settings.css">
-   ========================================================================== */
 
-/* --- Modal shell: roomy, consistent padding ------------------------------ */
+
+
 .modal {
   padding: 24px;
 }
 
-/* --- Header: "Settings" left, X close top-right on the same row --------- */
+
 .modal-head {
   display: flex;
   align-items: center;
@@ -57,7 +48,7 @@
   display: block;
 }
 
-/* --- Setting rows: label left, control right, 18px between rows -------- */
+
 .modal .set-row {
   display: flex;
   align-items: center;
@@ -76,7 +67,7 @@
   flex: none;
 }
 
-/* --- Accent dots: 32px, clear selected ring ----------------------------- */
+
 .modal .accent-dots {
   display: flex;
   align-items: center;
@@ -94,13 +85,13 @@
   box-shadow: 0 0 0 2px var(--floating), 0 0 0 4px var(--dot, var(--accent));
 }
 
-/* --- Segmented pills inside settings (Theme / Audio quality) ------------ */
+
 .modal .seg-tabs button {
   padding: 8px 14px;
   font-size: 13px;
 }
 
-/* --- Footer note -------------------------------------------------------- */
+
 .modal .modal-note {
   margin-top: 20px;
   font-size: 13px;
@@ -108,7 +99,7 @@
   color: var(--muted);
 }
 
-/* --- Mobile (<=520px): rows stack so nothing overflows at 390px -------- */
+
 @media (max-width: 520px) {
   .modal {
     padding: 20px;

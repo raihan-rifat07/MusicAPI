@@ -13,7 +13,7 @@
 <p align="center">
   A YesPlayMusic-style web player with a LastWave-style mobile shell — discover, stream, organize, and experience music through a beautifully crafted interface.
   <br>
-  Flask backend, JioSaavn + Spotify + Gaana music, LiriQo synced lyrics, custom video player, vanilla JavaScript — no account, no API key.
+  Flask backend, JioSaavn + Spotify + Gaana music, Apple Music live radio &amp; charts, SoundCloud + Apple link resolver, LiriQo synced lyrics, custom video player, vanilla JavaScript — no account, no API key.
 </p>
 
 <p align="center">
@@ -30,12 +30,12 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-3.5.0-8B7CFF?style=for-the-badge" alt="Version 3.5.0" />
+  <img src="https://img.shields.io/badge/Version-3.6.0-8B7CFF?style=for-the-badge" alt="Version 3.6.0" />
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-2.x-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="Vanilla JavaScript" />
   <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="MIT License" />
+  <img src="https://img.shields.io/badge/License-AGPL--3.0-22C55E?style=for-the-badge" alt="AGPL-3.0 License" />
   <img src="https://img.shields.io/badge/Status-Active-22C55E?style=for-the-badge" alt="Status: Active" />
 </p>
 
@@ -69,6 +69,7 @@
 - [Current Limitations](#current-limitations)
 - [Privacy & Data](#privacy--data)
 - [Disclaimer](#disclaimer)
+- [Credits](#credits)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -82,7 +83,7 @@ On mobile (≤900px) the rail is replaced by an iOS-style floating glass header 
 
 It combines a feature-rich music player, a comprehensive discovery interface, synchronized lyrics, dynamic visualizations, and a locally managed music library into a single web application.
 
-The application uses a Flask-powered backend to talk to three music sources — JioSaavn, Spotify, and Gaana — and retrieve music metadata, artwork, streaming information, and recommendations. Search can run against one source or all three at once (`?source=jiosaavn|spotify|gaana|both`). Lyrics come from LiriQo first, with LRCLib as fallback. A custom video player (no YouTube embed) plays YouTube videos by title+artist lookup with its own controls.
+The application uses a Flask-powered backend to talk to three music sources — JioSaavn, Spotify, and Gaana — and retrieve music metadata, artwork, streaming information, and recommendations. Search can run against one source or all three at once (`?source=jiosaavn|spotify|gaana|both`). Lyrics come from LiriQo first, with LRCLib as fallback. A custom video player (no YouTube embed) plays YouTube videos by title+artist lookup with its own controls. A link resolver (`GET /api/resolve?url=`) turns one Apple Music, SoundCloud or Spotify link into a playable result for MusifyBot, and Apple Music live radio (6 stations, free via TuneIn), charts and genre browse come from the free iTunes RSS/Search APIs.
 
 Rather than focusing only on basic playback, MusicAPI aims to deliver a complete listening environment with a desktop-inspired interface and browser-native audio capabilities.
 
@@ -102,7 +103,7 @@ Rather than focusing only on basic playback, MusicAPI aims to deliver a complete
 
 Real screenshots of the running application (v3.2.2).
 
-Live demo: no verified live URL right now — the expected `musicapi.onrender.com` host returns 404. Self-host with the steps below, or deploy with the included `render.yaml`.
+Live demo: https://musicapi-raihanrifat007.vercel.app (live, verified 2026-12-09 — `/api/health` 200). The Render host `musicapiii.onrender.com` currently returns 404 — self-host with the steps below, or deploy with the included `render.yaml`.
 
 ### Desktop
 
@@ -144,7 +145,17 @@ Live demo: no verified live URL right now — the expected `musicapi.onrender.co
 
 | Feature | Details |
 |---|---|
-| Streaming | JioSaavn AAC streams up to 320kbps (selectable quality), Spotify 30s previews (optional full audio via YouTube matching), Gaana HLS streams at 128kbps |
+| Streaming | JioSaavn AAC streams up to 320kbps (selectable quality), Spotify 30s previews (optional full audio via YouTube matching), Gaana HLS streams at 128kbps, Apple Music Radio live HLS (6 stations, free via TuneIn), SoundCloud HLS via the resolver |
+| Link resolver | `GET /api/resolve?url=` — one Apple Music / SoundCloud / Spotify track, album, playlist or artist link → unified JSON with `audio_kind` (preview/full) and a playable URL; Apple = 30s preview only, SoundCloud = full HLS, Spotify = 30s preview (full audio via the spotDL endpoint) |
+
+### Apple Music Radio, Charts & Browse
+
+| Feature | Details |
+|---|---|
+| Live radio | 6 stations — Apple Music 1, Hits, Country, Música Uno, Club, Chill — free live HLS streams via TuneIn (no sign-in, no subscription); each play resolves a fresh signed HLS URL, nothing is cached or hardcoded |
+| Charts | Top Songs / Albums / Music Videos from the free iTunes RSS feed, by country (US, IN, …); the BD storefront feed is empty, shown as an empty state |
+| Browse | Live genre list (40+ genres) → top songs and albums per genre; curated Apple playlists are not available (they need a paid MusicKit token) |
+| Search | Apple search grouped into songs, albums, artists and top result, all with 30s previews |
 | Controls | Play/pause, prev/next, seek, volume, mute, shuffle, repeat all, repeat one |
 | Segmented player bar | Floating segments (Now Playing, progress with lyric line on hover, shuffle, transport, repeat, volume, queue) |
 | Three-tier queue | Yours → Context → Autoplay / Infinite Radio, so sessions continue past manual picks |
@@ -209,6 +220,10 @@ flowchart TD
     Routes --> Lyrics["lyrics.py\nLiriQo first,\nLRCLib fallback"]
     Routes --> Video["video.py\nyt-dlp direct streams\n(no embed)"]
     Video --> YT["YouTube\n(direct video+audio streams)"]
+    Routes --> Resolver["resolver.py\nApple / SoundCloud /\nSpotify link-resolve\n+ Apple radio, charts, browse"]
+    Resolver --> iTunes["iTunes Search + RSS\n(metadata, 30s previews,\ncharts, genres)"]
+    Resolver --> TuneIn["TuneIn OPML\n(Apple Radio live HLS)"]
+    Resolver --> SC["SoundCloud api-v2\n(metadata + HLS streams)"]
     Routes --> LRCLib["LRCLib\nlyrics search (fallback)"]
     Flask --> Static["Static UI\ntemplates/index.html +\nstatic/js + static/css"]
     Static --> LocalStore["Browser localStorage\nfavorites / playlists / history /\ncomments / preferences"]
@@ -249,7 +264,8 @@ flowchart TD
 - **Gaana** (`gaana.py`, no API key, no login): a port of shnwazdev/GaanaAPI (MIT, original by Sumanjay). Gaana pages are read from the `<script id="preloaded-state">` element and stream links are AES-decrypted to HLS (`.m3u8`, 128kbps, signed, ~4h expiry), played with vendored hls.js. Gaana's `preview_url` is a generic clip shared by every track, so it is never exposed as a per-track preview.
 - **Lyrics** (`lyrics.py`): LiriQo first — its hosted API (`api.liriqo-alfarrizi.my.id/v1`) across 10 providers, with word/line/plain timing — then LRCLib as fallback when LiriQo misses or fails. Every LiriQo request sends `User-Agent: MusicAPI/<version>` and a stable `X-Client-ID` (`LIRIQO_CLIENT_ID`, default `musicapi-render-1`).
 - **Video** (`video.py`): the custom player is video playback only — not a YouTube Music source. yt-dlp resolves a YouTube video by title+artist and returns direct stream URLs; YouTube serves no combined video+audio format for these videos, so the player syncs a video-only mp4 with an audio-only m4a (itag 140) in its own `<video>` element with Beeg-style custom controls. No YouTube embed, no YouTube branding.
-- **Link resolver** (`resolver.py`, `GET /api/resolve?url=` — AniyaMusic-style, for MusifyBot): resolves one Apple Music / SoundCloud / Spotify track, album, playlist or artist link into a unified MusicAPI response (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`). Apple Music uses the free iTunes Search API (no key): 30s previews only — full Apple audio needs a MusicKit developer token + subscription, and Apple playlists are not in the iTunes API at all (resolving one returns 501). SoundCloud uses the public api-v2 (the website's own API): full audio via encrypted-HLS transcodings, `play_url` is our `/api/soundcloud/stream/<id>` which 302s to a fresh signed m3u8; the `client_id` is re-discovered live from a public SoundCloud page's `__sc_hydration` (the id SoundCloud serves to every anonymous visitor — never hardcoded, never logged; `SOUNDCLOUD_CLIENT_ID` overrides it with your own app id). Spotify links reuse `spotify.py` (30s preview; full audio via the existing spotDL endpoint). The resolver adds no yt-dlp / YouTube anywhere.
+- **Link resolver** (`resolver.py`, `GET /api/resolve?url=` — for MusifyBot): resolves one Apple Music / SoundCloud / Spotify track, album, playlist or artist link into a unified MusicAPI response (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`). Apple Music uses the free iTunes Search API (no key): 30s previews only — full Apple audio needs a MusicKit developer token + subscription, and Apple playlists are not in the iTunes API at all (resolving one returns 501). SoundCloud uses the public api-v2 (the website's own API): full audio via encrypted-HLS transcodings, `play_url` is our `/api/soundcloud/stream/<id>` which 302s to a fresh signed m3u8; the `client_id` is re-discovered live from a public SoundCloud page's `__sc_hydration` (the id SoundCloud serves to every anonymous visitor — never hardcoded, never logged; `SOUNDCLOUD_CLIENT_ID` overrides it with your own app id). Spotify links reuse `spotify.py` (30s preview; full audio via the existing spotDL endpoint). The resolver adds no yt-dlp / YouTube anywhere.
+- **Apple Music radio, charts & browse** (`resolver.py`, `GET /api/apple/radio`, `/api/apple/charts`, `/api/apple/browse`): 6 live radio stations (Apple Music 1, Hits, Country, Música Uno, Club, Chill) stream free via TuneIn's public OPML — each play resolves a fresh signed HLS URL from `opml.radiotime.com` (no sign-in, no subscription, nothing cached). Charts come from the free iTunes RSS feed (top songs/albums/videos by country; songs get 30s previews via batched iTunes lookup). Browse lists the live genre catalogue and top songs/albums per genre. Full on-demand Apple audio, curated playlists, Listen Now and Library need a MusicKit token + subscription and are not available here — nothing is faked.
 
 ---
 
@@ -265,6 +281,9 @@ flowchart TD
 | JioSaavn | Music metadata and streaming source (AAC up to 320kbps) |
 | Spotify | Music metadata and 30s previews; optional full audio via YouTube matching |
 | Gaana | Music metadata and HLS audio streams (128kbps) |
+| Apple Music Radio | 6 live stations, free HLS via TuneIn (no sign-in) |
+| Apple Music (iTunes) | Charts, browse and search via the free iTunes RSS + Search APIs; 30s previews only |
+| SoundCloud | Link-resolve + search via public api-v2; full audio via encrypted-HLS transcodings |
 | LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) |
 | LRCLib | Lyrics retrieval (fallback when LiriQo misses) |
 | yt-dlp | Direct video/audio stream URLs for the custom video player |
@@ -284,10 +303,16 @@ MusicAPI/
 ├── jiosaavn.py          # JioSaavn client (DES-ECB link decryption, payload builders)
 ├── spotify.py           # Spotify client (spotifyscraper + embed fallback, 30s previews)
 ├── gaana.py             # Gaana client (preloaded-state + AES-decrypted HLS streams)
+├── resolver.py          # Apple / SoundCloud / Spotify link resolver + Apple radio, charts, browse
 ├── lyrics.py            # LiriQo lyrics first, LRCLib fallback
 ├── video.py             # yt-dlp direct video/audio streams for the custom video player
 ├── music_api.py         # Search, discover, recommendations, payload parsing
 ├── stats_logger.py      # Request stats logging
+├── api/
+│   └── index.py         # Vercel serverless adapter
+├── scripts/
+│   ├── apple_ui_check.py  # Playwright check for the Apple Radio/Charts/Browse UI
+│   └── minify.js        # Build-time JS/CSS minification (npm run minify)
 ├── requirements.txt
 ├── render.yaml
 ├── Dockerfile
@@ -319,17 +344,29 @@ MusicAPI/
 │   │   ├── gooey-search-tabs.js
 │   │   ├── toast.js
 │   │   ├── now-playing-bg.js
+│   │   ├── np-dither.js
 │   │   ├── mobile-audio.js
 │   │   ├── mobile-library.js
 │   │   ├── mobile-lyrics.js
 │   │   ├── mobile-offline.js
 │   │   ├── mobile-player.js
 │   │   └── mobile-theme.js
+│   └── vendor/
+│       └── hls.min.js   # hls.js 1.7.4 (Gaana + Apple Radio HLS playback)
 │   └── logo.svg
 ├── docs/
 │   └── screenshots/
 ├── tests/
-│   └── test_api.py
+│   ├── test_api.py
+│   ├── test_apple.py
+│   ├── test_gaana.py
+│   ├── test_liriqo.py
+│   ├── test_resolver.py
+│   ├── test_spotify.py
+│   └── test_video.py
+├── vercel.json
+├── render.yaml
+├── Dockerfile
 └── README.md
 ```
 
@@ -418,6 +455,8 @@ MusicAPI is designed to run without requiring user-provided API credentials.
 | Spotify | Music metadata, 30s previews (full audio via YouTube matching) |
 | Gaana | Music metadata and HLS audio streams (port of shnwazdev/GaanaAPI, MIT, original by Sumanjay) |
 | Apple Music (iTunes Search API) | Link-resolve + search; track/album/artist metadata, 30s previews only — no full audio without a MusicKit token; playlists unsupported |
+| Apple Music Radio (TuneIn) | 6 live stations, free HLS via TuneIn's public OPML (fresh signed URL per play) |
+| Apple Music Charts (iTunes RSS) | Top songs/albums/videos by country; BD storefront feed is empty |
 | SoundCloud (public api-v2) | Link-resolve + search; track/set/user metadata, full audio via encrypted-HLS transcodings (client_id discovered live from a public page) |
 | LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) — https://github.com/AlFarrizi-Studio/LiriQo |
 | LRCLib | Plain and synchronized lyrics (fallback when LiriQo misses) |
@@ -445,7 +484,7 @@ All endpoints are exposed through the Flask backend. Responses are JSON. Errors 
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/health` | Application health check — `{"ok": true, "app": "MusicAPI", "version": "3.5.0"}` |
+| GET | `/api/health` | Application health check — `{"ok": true, "app": "MusicAPI", "version": "3.6.0"}` |
 | GET | `/api/discover` | Discovery content: trending, new releases, albums, playlists, top artists |
 | GET | `/api/search?query=` | Unified search — songs, albums, artists, playlists, top results |
 | GET | `/api/search/songs?query=&limit=` | Song search |
@@ -459,8 +498,14 @@ All endpoints are exposed through the Flask backend. Responses are JSON. Errors 
 | GET | `/api/video/resolve?title=&artist=` | Custom video player: YouTube video's direct video-only + audio-only stream URLs (yt-dlp, no embed) |
 | GET | `/api/video/stream?id=&kind=&quality=` | Fresh 302 redirect to a direct stream URL for a known video id |
 | GET | `/api/download/<id>?quality=` | MP3 download response for a track |
-| GET | `/api/resolve?url=` | AniyaMusic-style link resolver: one Apple Music / SoundCloud / Spotify track, album, playlist or artist link → unified JSON (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`); 400 bad URL, 404 not found, 501 Apple playlist, 502 upstream unreachable |
-| GET | `/api/apple/search?query=` | Apple Music search (iTunes Search API, preview-only tracks) |
+| GET | `/api/resolve?url=` | Link resolver: one Apple Music / SoundCloud / Spotify track, album, playlist or artist link → unified JSON (`source`, `type`, `title`, `artist`, `tracks`, `audio_kind`, `play_url`, `preview_url`); 400 bad URL, 404 not found, 501 Apple playlist, 502 upstream unreachable |
+| GET | `/api/apple/search?query=` | Apple Music search (iTunes Search API, preview-only tracks; grouped songs/albums/artists) |
+| GET | `/api/apple/radio` | Apple Music live radio stations (6, metadata only) |
+| GET | `/api/apple/radio/<id>` | One radio station + now-playing |
+| GET | `/api/apple/radio/<id>/stream` | Fresh 302 to the signed HLS URL for a radio station |
+| GET | `/api/apple/charts?kind=songs\|albums\|videos&country=us&limit=10` | Apple Top Songs/Albums/Videos from the iTunes RSS feed |
+| GET | `/api/apple/browse` | Apple browse: live genre list + US top songs/albums |
+| GET | `/api/apple/browse/genre/<id>` | Top songs + albums for one genre |
 | GET | `/api/apple/track/<id>` | Apple Music track details (`am:<trackId>`) |
 | GET | `/api/apple/album/<id>` | Apple Music album tracks (`am:<collectionId>`) |
 | GET | `/api/apple/artist/<id>` | Apple Music artist + top tracks (`am:<artistId>`) |
@@ -527,7 +572,7 @@ curl "http://127.0.0.1:5000/api/health"
 ```
 
 ```json
-{ "ok": true, "app": "MusicAPI", "version": "3.5.0" }
+{ "ok": true, "app": "MusicAPI", "version": "3.6.0" }
 ```
 
 ### Status Codes
@@ -537,7 +582,7 @@ curl "http://127.0.0.1:5000/api/health"
 | `200` | Success |
 | `400` | Missing required parameters (e.g. `/api/lyrics` without `artist`/`title`) |
 | `404` | Lyrics not found, or unknown resource |
-| `500` | Upstream (JioSaavn / Spotify / Gaana / LiriQo / LRCLib) or backend failure |
+| `500` | Upstream (JioSaavn / Spotify / Gaana / Apple / SoundCloud / LiriQo / LRCLib) or backend failure |
 
 ---
 
@@ -650,6 +695,13 @@ Recommendations depend on the availability of seed-track information and matchin
 
 ## Version History
 
+### v3.6.0 — Apple Music Radio/Charts/Browse, Link Resolver & Cleanup
+
+- **Link resolver** (`resolver.py`, `GET /api/resolve?url=` — for MusifyBot): one Apple Music / SoundCloud / Spotify track, album, playlist or artist link → unified JSON. Apple = 30s preview only (free iTunes Search API; full audio needs a MusicKit token + subscription; playlists return 501). SoundCloud = full audio via public api-v2 encrypted-HLS (`/api/soundcloud/stream/<id>` 302s to a fresh signed m3u8). Spotify = 30s preview (full audio via the existing spotDL endpoint). Tests: 22/22.
+- **Apple Music radio, charts & browse** (`resolver.py`, `GET /api/apple/radio`, `/api/apple/charts`, `/api/apple/browse`): 6 live radio stations free via TuneIn (fresh signed HLS per play, no sign-in), Top Songs/Albums/Videos from the free iTunes RSS feed (US/IN; BD feed is empty), live genre list + per-genre top songs/albums, grouped Apple search. UI: Explore gets "Apple Music Radio — Live", "Apple Top Songs — US" and "Browse Apple Music by Genre". Tests: 15/15; Playwright 1920+390, 0 JS errors. Full on-demand Apple audio, curated playlists, Listen Now and Library still need a MusicKit token + subscription — not faked.
+- **Cleanup**: all code comments stripped and credits consolidated into this README (see [Credits](#credits)); the only `.md` file in the repo is this README; no unused files remain. MusicAPI is now **AGPL-3.0** (was MIT) — see [License](#license).
+- Tests: resolver + Apple 37/37 pass; full suite 75 pass / 11 fail (same 11 fail on a clean checkout — pre-existing VM egress issues in the video tests, not a regression).
+
 ### v3.5.0 — Gaana, LiriQo Lyrics, Custom Video Player & HolyArrs Dither
 
 - Third music source: **Gaana** (`gaana.py`, port of shnwazdev/GaanaAPI, MIT) — search, song/album/playlist/artist, and real AES-decrypted HLS streams at 128kbps. The source switcher is now JioSaavn / Spotify / Gaana / Both, and "Both" merges all three sources.
@@ -758,7 +810,7 @@ The browser edition focuses on web-native functionality. The following desktop-o
 - Twelve additional desktop lyric visualizers.
 - 2026 Replay Stories modal.
 - Song comments: Now Playing has a Comments tab backed by localStorage — comments you write are stored only in this browser; a song with no comments shows an empty state, never fake comments.
-- Spotify/YouTube URL playback: Spotify tracks play as 30s previews (optional full audio via YouTube matching); the custom video player plays YouTube videos by title+artist lookup. There is no YouTube Music source — pasting a YouTube Music link is not supported. JioSaavn and Gaana tracks and local files play as before.
+- Spotify/YouTube URL playback: Spotify tracks play as 30s previews (optional full audio via YouTube matching); Apple Music tracks play as 30s previews; SoundCloud tracks play full HLS audio; the custom video player plays YouTube videos by title+artist lookup. There is no YouTube Music source — pasting a YouTube Music link is not supported. JioSaavn and Gaana tracks and local files play as before.
 - Voice-chat features: this is a file/streaming player, not a voice-chat bot — pause/resume/seek-in-voice-chat and voice-chat admin controls do not apply.
 - Streams stay at 320kbps AAC for JioSaavn and 128kbps HLS for Gaana — no Hi-Res/FLAC, no USB DAC or bit-perfect output, no Spotify or YouTube Music login, no Listen Together rooms, no Discord presence.
 
@@ -780,7 +832,7 @@ Clearing browser site data may remove locally stored playlists, favorites, histo
 
 ## Disclaimer
 
-MusicAPI is an independent, unofficial music-player project. It is not affiliated with or endorsed by Apple, JioSaavn, Spotify, or Gaana.
+MusicAPI is an independent, unofficial music-player project. It is not affiliated with or endorsed by Apple, JioSaavn, Spotify, Gaana, or SoundCloud.
 
 Music metadata, audio streams, lyrics, recommendations, and download availability depend on external services and may change without notice.
 
@@ -793,6 +845,20 @@ Users are responsible for complying with applicable copyright laws, service term
 Issues and pull requests are welcome. Keep changes focused: one feature or fix per PR, no unrelated UI restyling, and no fake data — if a source provides no data for a view, show an empty state instead of inventing content. Run the app locally and verify the affected views before opening a PR.
 
 ---
+
+## Credits
+
+All third-party work MusicAPI builds on, in one place. No credit lives in the code comments anymore — this section is the single source.
+
+- **JioSaavn** — `jiosaavn.py` is a pure-Python port of [sumitkolhe/jiosaavn-api](https://github.com/sumitkolhe/jiosaavn-api) (MIT): same API shapes, hand-rolled DES-ECB decryption of `encrypted_media_url`.
+- **Spotify** — search/metadata via [spotifyscraper](https://pypi.org/project/spotifyscraper/) with the public Spotify embed page as fallback; optional full audio via [spotDL](https://github.com/spotDL/spotify-downloader) (YouTube-matched, labelled).
+- **Gaana** — `gaana.py` is a port of [shnwazdev/GaanaAPI](https://github.com/shnwazdev/shnwazdev-GaanaAPI) (MIT; original by Sumanjay, fork of cyberboysumanjay/GaanaAPI): preloaded-state parsing + AES-decrypted HLS streams.
+- **Apple Music** — free iTunes Search + RSS APIs for link-resolve, search, charts and browse; live radio streams via [TuneIn](https://tunein.com) (Apple's free distribution partner, public OPML).
+- **SoundCloud** — public `api-v2.soundcloud.com` (the website's own API) for link-resolve and search.
+- **Lyrics** — [LiriQo](https://github.com/AlFarrizi-Studio/LiriQo) (hosted API, 10 providers) first, [LRCLib](https://lrclib.net) as fallback.
+- **Now Playing animation** — pixel-dither layer (`static/js/np-dither.js`) built fresh from values measured from the live [HolyArrs](https://github.com/HolyArrs/HolyArrs) hero effect (AGPL-3.0; no code copied).
+- **UI styles** — YesPlayMusic 3.0-style interface and LastWave-style mobile shell, rebuilt fresh (no upstream code copied); Beeg-style custom video-player controls; sileo-style toasts; hls.js (vendored) for HLS playback.
+- **Music Search Mate** — the Now Playing animated background (`static/js/now-playing-bg.js`) was ported from its `bg.js`.
 
 ## License
 Copyright (C) 2026 Raihan A. (raihan-rifat07).

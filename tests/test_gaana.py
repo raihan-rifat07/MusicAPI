@@ -1,11 +1,4 @@
-"""MusicAPI Gaana-source smoke tests — live Gaana, no mocks.
 
-Covers the Gaana case: Hindi search must return the real Arijit Singh
-track, and the stream must be a real decrypted HLS URL (not the generic
-preview clip — gaana.py deliberately never exposes preview_url).
-JioSaavn/Spotify regressions are asserted in both-mode: "tum hi ho"
-stays JioSaavn-first (full audio), "Starboy" stays Spotify-first.
-"""
 import time
 import unittest
 
@@ -33,11 +26,11 @@ class GaanaApiTest(unittest.TestCase):
         self.assertTrue(first["id"].startswith("ga:"))
 
     def test_search_alone_gaana(self):
-        # Same burst-throttle retry as test_gaana_artist_arijit (see
-        # there): Gaana search intermittently returns empty mid-suite.
-        # Assertions unchanged — real songs, top hit exactly "Alone".
-        # 5 attempts x 30s: the throttle window outlasts a 45s span
-        # (seen in the 46-test runs), but clears within ~2 min of quiet.
+
+
+
+
+
         d = None
         for _ in range(5):
             r = self.c.get("/api/search", query_string={"query": "Alone", "source": "gaana"})
@@ -47,13 +40,13 @@ class GaanaApiTest(unittest.TestCase):
                 break
             time.sleep(30)
         self.assertTrue(d["songs"])
-        # Exact-title ranking works: the top hit is an "Alone".
-        # NOTE: Gaana's search backend from this VM currently omits Alan
-        # Walker's "Alone" from "Alone" results entirely (it returned it
-        # first during the probe phase, then stopped — upstream A/B /
-        # geo-degraded results; "alan walker" queries return other
-        # artists' tracks). The Alan Walker original IS verified via its
-        # direct seokey in test_gaana_track_alone_has_hls_stream.
+
+
+
+
+
+
+
         self.assertEqual(d["songs"][0]["name"], "Alone")
         self.assertTrue(d["songs"][0]["id"].startswith("ga:"))
         self.assertTrue(any(t["name"] == "Alone" for t in d["songs"]))
@@ -84,8 +77,8 @@ class GaanaApiTest(unittest.TestCase):
         self.assertIn(".m3u8", d.get("play_url", ""))
         self.assertTrue(d["play_url"].startswith("https://"))
         self.assertEqual(d.get("audio_source"), "gaana-hls")
-        # No fake preview: Gaana's preview_url is one generic clip for
-        # every track, so gaana.py never exposes it.
+
+
         self.assertEqual(d.get("preview_url", ""), "")
 
     def test_gaana_stream_route(self):
@@ -104,13 +97,13 @@ class GaanaApiTest(unittest.TestCase):
         self.assertTrue(all(t["id"].startswith("ga:") for t in d))
 
     def test_gaana_artist_arijit(self):
-        # Gaana's search backend intermittently returns empty during
-        # bursts from this VM (verified: same test passes in isolation,
-        # fails only inside the 46-test full run, then passes again).
-        # Retry the HTTP call a few times with pauses — the assertion
-        # (real top songs/albums) is NOT weakened, only the transient
-        # empty window is ridden out. 5 attempts x 30s: the throttle
-        # window outlasts a 45s span, but clears within ~2 min of quiet.
+
+
+
+
+
+
+
         d = None
         for _ in range(5):
             r = self.c.get("/api/gaana/artists/arijit-singh")
@@ -131,8 +124,8 @@ class GaanaApiTest(unittest.TestCase):
         self.assertTrue(all(t["id"].startswith("ga:") for t in d))
 
     def test_gaana_recommendations(self):
-        # Search-backed (same-artist via Gaana search) — same burst
-        # throttle retry as test_gaana_artist_arijit; assertion unchanged.
+
+
         d = None
         for _ in range(5):
             r = self.c.get("/api/gaana/recommendations/ga:alone-1435")

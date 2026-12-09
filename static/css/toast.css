@@ -1,17 +1,5 @@
-/* toast.css — vanilla port of packages/sileo/src/styles.css (MIT).
- *
- * Adapted from the React library's stylesheet. Differences from the
- * original (all deliberate):
- * - The JS drives --_h / --_ht / --_co per animation frame (rAF spring),
- *   so the CSS no longer transitions height, header transform or content
- *   opacity — entry/exit transform+opacity transitions are kept.
- * - [data-sileo-toast] gets font-family: inherit (plain pages have no
- *   framework reset).
- * - Viewport data-theme is always set (resolved light/dark), so the
- *   description-color rules below always apply.
- */
 
-/* -------------------------------- Variables ------------------------------- */
+
 
 :root {
   --sileo-spring-easing: linear(
@@ -62,7 +50,6 @@
   --sileo-state-action: oklch(0.623 0.214 259.815);
 }
 
-/* ---------------------------------- Toast --------------------------------- */
 
 [data-sileo-toast] {
   position: relative;
@@ -94,7 +81,7 @@
     opacity calc(var(--sileo-duration) * 0.66) var(--sileo-spring-easing);
 }
 
-/* Entry animation direction */
+
 [data-sileo-viewport][data-position^="top"] [data-sileo-toast]:not([data-ready="true"]) {
   transform: translateY(-6px) scale(0.95);
 }
@@ -103,13 +90,13 @@
   transform: translateY(6px) scale(0.95);
 }
 
-/* Exit */
+
 [data-sileo-toast][data-ready="true"][data-exiting="true"] {
   opacity: 0;
   pointer-events: none;
 }
 
-/* While swiping, the JS sets transform every pointermove — no transition. */
+
 [data-sileo-toast][data-swiping="true"] {
   transition: none;
 }
@@ -124,7 +111,6 @@
   transform: translateY(6px) scale(0.95);
 }
 
-/* ------------------------------- SVG Canvas ------------------------------- */
 
 [data-sileo-canvas] {
   position: absolute;
@@ -150,7 +136,6 @@
   overflow: visible;
 }
 
-/* --------------------------------- Header --------------------------------- */
 
 [data-sileo-header] {
   position: absolute;
@@ -165,7 +150,6 @@
   max-width: var(--_pw);
 }
 
-/* NOTE: no transition here — the JS drives --_ht every animation frame. */
 
 [data-sileo-header][data-edge="top"] {
   bottom: 0;
@@ -175,7 +159,7 @@
   top: 0;
 }
 
-/* Header inner morphing */
+
 [data-sileo-header-stack] {
   position: relative;
   display: inline-flex;
@@ -216,7 +200,6 @@
   animation: sileo-header-exit calc(var(--sileo-duration) * 0.7) ease forwards;
 }
 
-/* ---------------------------------- Badge --------------------------------- */
 
 [data-sileo-badge] {
   display: flex;
@@ -232,7 +215,6 @@
   background-color: var(--sileo-tone-bg, transparent);
 }
 
-/* ---------------------------------- Title --------------------------------- */
 
 [data-sileo-title] {
   font-size: 0.825rem;
@@ -242,7 +224,6 @@
   color: var(--sileo-tone, currentColor);
 }
 
-/* ------------------------------ State Colors ------------------------------ */
 
 :is([data-sileo-badge], [data-sileo-title], [data-sileo-button])[data-state] {
   --_c: var(--sileo-state-success);
@@ -273,7 +254,6 @@
   --sileo-tone-bg: color-mix(in oklch, var(--_c) 20%, transparent);
 }
 
-/* --------------------------------- Content -------------------------------- */
 
 [data-sileo-content] {
   position: absolute;
@@ -284,7 +264,6 @@
   opacity: var(--_co, 0);
 }
 
-/* NOTE: no transition here — the JS drives --_co every animation frame. */
 
 [data-sileo-content]:not([data-visible="true"]) {
   content-visibility: hidden;
@@ -312,7 +291,6 @@
   content-visibility: auto;
 }
 
-/* --------------------------------- Button --------------------------------- */
 
 [data-sileo-button] {
   display: flex;
@@ -343,7 +321,6 @@
   --sileo-btn-bg-hover: color-mix(in oklch, var(--_c) 25%, transparent);
 }
 
-/* -------------------------------- Animations ------------------------------ */
 
 [data-sileo-icon="spin"] {
   animation: sileo-spin 1s linear infinite;
@@ -377,7 +354,6 @@
   }
 }
 
-/* -------------------------------- Viewports ------------------------------- */
 
 [data-sileo-viewport] {
   position: fixed;
@@ -398,7 +374,7 @@
   margin-top: calc(-1 * (var(--sileo-height) + 0.75rem));
 }
 
-/* Vertical edge */
+
 [data-sileo-viewport][data-position^="top"] {
   top: 0;
   flex-direction: column-reverse;
@@ -409,7 +385,7 @@
   flex-direction: column;
 }
 
-/* Horizontal alignment */
+
 [data-sileo-viewport][data-position$="left"] {
   left: 0;
   align-items: flex-start;
@@ -444,9 +420,6 @@
   }
 }
 
-/* --------------------------------- Themes -------------------------------- */
-/* The library inverts: a light theme gets a dark pill, a dark theme gets a
-   light pill. Description text is the opposite tone of the pill. */
 
 [data-sileo-viewport][data-theme="dark"] [data-sileo-description] {
   color: rgba(0, 0, 0, 0.5);

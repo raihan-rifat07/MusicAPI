@@ -1,6 +1,6 @@
-// Now Playing animated background — ported from Music Search Mate's bg.js
-// (WebGL lavender field: fbm noise + glass lens around the album art + cursor glow).
-// Runs only while Now Playing is open; the canvas is #npBgCanvas inside #nowPlaying.
+
+
+
 (function () {
   'use strict';
 
@@ -173,13 +173,7 @@
   var prevNow = 0;
   var running = false;
   var glOk = false;
-  /* v3.2.2 perf guard: the FBM shader is 20x snoise per pixel. On a software
-     WebGL renderer (SwiftShader / low-end) that froze Now Playing — 550ms
-     frames, 10-20s event-loop stalls, NP tab clicks taking 4-6s. Track the
-     rAF pacing (not the draw-call time: SwiftShader queues GL work, so the
-     draw call returns fast while the frame still takes ~150ms to present).
-     If frames stay slow, degrade to the static cover-color gradient
-     (canvas hidden by suspend()) instead of freezing the UI. */
+  
   var lastDrawT = 0;
   var emaDt = 0;
   var slowFrames = 0;
@@ -196,7 +190,7 @@
     }
   }
 
-  // MusicAPI theme lives on <html class="light"> — dark unless .light is set.
+  
   function effectiveDark() {
     try {
       return !document.documentElement.classList.contains('light');
@@ -218,7 +212,7 @@
   }
 
   function setup() {
-    // Canvas already exists inside #nowPlaying (see templates/index.html).
+    
     canvas = document.getElementById('npBgCanvas');
     if (!canvas) return false;
 
@@ -272,11 +266,7 @@
     if (dpr > 2) dpr = 2;
     var w = Math.max(1, Math.round((canvas.clientWidth || window.innerWidth) * dpr));
     var h = Math.max(1, Math.round((canvas.clientHeight || window.innerHeight) * dpr));
-    /* v3.2.2: pixel budget 320x180 (was 2.1M). The field is a blurry gradient
-       at 0.22 opacity under the content — 320x180 upscaled is visually
-       identical, but ~18x fewer pixels for a software renderer to shade.
-       Even so, SwiftShader needs ~40ms/frame at this size; the pacing guard
-       below degrades to the static gradient if that is still too slow. */
+    
     var budget = 57600;
 
     if (w * h > budget) {
@@ -291,7 +281,7 @@
     }
   }
 
-  // Glass lens tracks the album art (#npArt carries data-bg-lens).
+  
   function lensUpdateRect() {
     try {
       var host = document.querySelector('[data-bg-lens]:not([hidden])');
@@ -421,17 +411,13 @@
     glowAmp += (glowTgt - glowAmp) * (1 - Math.exp(-dt / glowTau));
     if (glowAmp < 0.004) glowAmp = 0;
 
-    /* v3.2.2 pacing guard: if rAF intervals stay slow, the renderer cannot
-       keep up (software WebGL) — degrade to the static gradient instead of
-       freezing Now Playing. Runs on every frame, including throttled ones,
-       because dt is the rAF pacing, not the draw cost. */
+    
     emaDt = emaDt ? emaDt * 0.85 + dt * 0.15 : dt;
     if (emaDt > 100) {
       if (++slowFrames > 15) { degraded = true; suspend(); return; }
     } else slowFrames = 0;
 
-    /* v3.2.2: 30fps throttle — the field moves slowly, half the draws is
-       invisible. */
+    
     if (lastDrawT !== 0 && now - lastDrawT < 33) return;
     draw(timeAcc * 0.001);
     lastDrawT = now;
@@ -445,8 +431,7 @@
     glowInitPointer();
     lensInitRectHooks();
     lensUpdateRect();
-    /* v3.2.2: a degraded renderer stays degraded for this page session —
-       do not restart the loop on the next NP open (static gradient stays). */
+    
     if (degraded) return;
     running = true;
     prevNow = 0;
@@ -505,7 +490,7 @@
     }
   }
 
-  // Exposed for app.js: openNowPlaying() -> npBgStart(), closeNowPlaying() -> npBgStop().
+  
   window.npBgStart = start;
   window.npBgStop = suspend;
 

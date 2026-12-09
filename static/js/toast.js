@@ -1,44 +1,17 @@
-/* toast.js — dependency-free vanilla JS port of sileo (MIT).
- *
- * Physics-based toast for React, ported to plain JS: a 40px / 350px pill
- * that auto-expands into a card and collapses back (autopilot), with a
- * gooey SVG filter joining pill and body. No React, no motion, no build
- * step. Pair with toast.css.
- *
- * Usage:
- *   <link rel="stylesheet" href="toast.css">
- *   <script src="toast.js"></script>
- *   <script>
- *     sileo.success({ title: 'Saved', description: 'Your changes are live.' })
- *     sileo.promise(save(), {
- *       loading: { title: 'Saving…' },
- *       success: { title: 'Saved' },
- *       error: { title: 'Save failed' },
- *     })
- *   </script>
- *
- * Notes vs the React library:
- * - Theme default here is 'system' (React default is no theme -> white
- *   fill). With a theme set, fill follows the library: light -> dark pill
- *   (#1a1a1a), dark -> light pill (#f2f2f2). Per-toast `fill` wins.
- * - Descriptions are plain strings (set via textContent, HTML escaped);
- *   React accepts ReactNode descriptions.
- * - `styles` values are CSS class names, as in the React library.
- * - No sound in either version.
- */
+
 (function (global) {
   'use strict';
 
-  /* ------------------------------- Constants ------------------------------ */
-  // Ported from packages/sileo/src/constants.ts
+  
+  
   var HEIGHT = 40;
   var WIDTH = 350;
   var DEFAULT_ROUNDNESS = 16;
   var DURATION_MS = 600;
   var DEFAULT_TOAST_DURATION = 6000;
-  var EXIT_DURATION = 600; // DEFAULT_TOAST_DURATION * 0.1
-  var AUTO_EXPAND_DELAY = 150; // DEFAULT_TOAST_DURATION * 0.025
-  var AUTO_COLLAPSE_OFFSET = 2000; // collapse at duration - 2000
+  var EXIT_DURATION = 600; 
+  var AUTO_EXPAND_DELAY = 150; 
+  var AUTO_COLLAPSE_OFFSET = 2000; 
   var BLUR_RATIO = 0.5;
   var PILL_PADDING = 10;
   var MIN_EXPAND_RATIO = 2.25;
@@ -60,8 +33,8 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /* --------------------------------- Icons -------------------------------- */
-  // Exact lucide paths from packages/sileo/src/icons.tsx (16px, stroke 2).
+  
+  
   function svgIcon(inner, spin) {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' +
       (spin ? ' data-sileo-icon="spin"' : '') + ' aria-hidden="true">' + inner + '</svg>';
@@ -75,8 +48,8 @@
     action: svgIcon('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
   };
 
-  /* --------------------------- Spring (rAF, no lib) ------------------------ */
-  // Damped spring integrator; bounce 0.25 matches the library's SPRING.
+  
+  
   function spring(opts) {
     var x = opts.from == null ? 0 : opts.from;
     var to = opts.to == null ? 1 : opts.to;
@@ -112,17 +85,17 @@
     return { cancel: function () { done = true; cancelAnimationFrame(raf); } };
   }
 
-  /* ------------------------------ Global state ---------------------------- */
+  
   var config = {
     position: 'top-right',
-    theme: 'system', // 'light' | 'dark' | 'system'
+    theme: 'system', 
     offset: undefined,
     duration: DEFAULT_TOAST_DURATION,
-    autopilot: undefined, // undefined = library default behaviour
+    autopilot: undefined, 
   };
-  var toasts = []; // live items, creation order
-  var viewports = {}; // position -> section element
-  var activeIds = {}; // position -> id of the toast allowed to expand
+  var toasts = []; 
+  var viewports = {}; 
+  var activeIds = {}; 
   var idCounter = 0;
 
   function generateId() {
@@ -152,7 +125,7 @@
       });
   }
 
-  /* ------------------------------- Viewports ------------------------------ */
+  
   function pillAlign(pos) {
     return pos.indexOf('right') !== -1 ? 'right'
       : pos.indexOf('center') !== -1 ? 'center' : 'left';
@@ -202,17 +175,17 @@
     return undefined;
   }
 
-  /* ------------------------------ Toast build ----------------------------- */
+  
   function setFill(item, fill) {
     item.fill = fill;
     if (item.pillRect) item.pillRect.setAttribute('fill', fill);
     if (item.bodyRect) item.bodyRect.setAttribute('fill', fill);
   }
 
-  // The gooey filter region is sized from the SVG height; the SVG starts
-  // at 40px and grows to the measured card height, so the region must be
-  // re-sized after every measure (otherwise the body rect is clipped
-  // away below the initial 40px + blur margin).
+  
+  
+  
+  
   function updateFilterRegion(item) {
     var f = item.filterEl;
     if (!f) return;
@@ -324,7 +297,7 @@
     return btn;
   }
 
-  /* ------------------------------ Measurement ----------------------------- */
+  
   function measure(item) {
     var cs = getComputedStyle(item.headerEl);
     var pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
@@ -340,9 +313,9 @@
       c.style.visibility = 'hidden';
       c.style.opacity = '0';
       c.style.contentVisibility = 'visible';
-      // The description itself has content-visibility: auto in the CSS;
-      // while the toast is collapsed the browser skips rendering it, so
-      // it measures as padding-only (32px) unless forced visible here.
+      
+      
+      
       d.style.contentVisibility = 'visible';
       c.setAttribute('data-visible', 'true');
       item.contentH = c.scrollHeight;
@@ -354,7 +327,7 @@
     } else {
       item.contentH = 0;
     }
-    var minExpanded = HEIGHT * MIN_EXPAND_RATIO; // 90
+    var minExpanded = HEIGHT * MIN_EXPAND_RATIO; 
     item.expandedH = item.hasDesc ? Math.max(minExpanded, HEIGHT + item.contentH) : minExpanded;
     item.expandedContent = Math.max(0, item.expandedH - HEIGHT);
     item.svgH = item.hasDesc ? Math.max(item.expandedH, minExpanded) : HEIGHT;
@@ -362,7 +335,7 @@
   }
 
   function applyGeometry(item, p) {
-    // p: 0 = collapsed pill, 1 = fully expanded card.
+    
     var pillH = HEIGHT + (item.pillOpenH - HEIGHT) * p;
     var bodyH = item.expandedContent * p;
     item.pillRect.setAttribute('x', String(Math.round(item.pillX * 100) / 100));
@@ -370,8 +343,8 @@
     item.pillRect.setAttribute('height', String(Math.round(pillH * 100) / 100));
     item.bodyRect.setAttribute('height', String(Math.round(bodyH * 100) / 100));
     item.bodyRect.setAttribute('opacity', String(Math.round(p * 100) / 100));
-    // Root height / header shift / content opacity ride CSS vars; the CSS
-    // transitions them with the library's spring easing (600ms).
+    
+    
     var rootH = HEIGHT + (item.expandedH - HEIGHT) * p;
     item.el.style.setProperty('--_h', rootH + 'px');
     item.el.style.setProperty('--_pw', item.pillW + 'px');
@@ -382,7 +355,7 @@
     item.el.style.setProperty('--_co', String(Math.round(p * 100) / 100));
   }
 
-  /* --------------------------- Expand / collapse -------------------------- */
+  
   function canExpand(item) {
     if (item.state === 'loading') return false;
     if (!item.hasDesc) return false;
@@ -429,7 +402,7 @@
   }
 
   function resolveAutopilot(item) {
-    // Port of resolveAutopilot() in toast.tsx.
+    
     var ap = item.autopilot;
     if (ap === false || !item.duration || item.duration <= 0) return {};
     var cfg = typeof ap === 'object' ? ap : {};
@@ -467,8 +440,8 @@
     }
   }
 
-  // A toast that just became the latest in its viewport may still be due
-  // its autopilot expansion (the React effect re-runs on allowExpand).
+  
+  
   function maybeExpandLatest(pos) {
     var id = latestId(pos);
     if (!id) return;
@@ -481,7 +454,7 @@
     if (!item.expandTimer && !item.collapseTimer) scheduleAutopilot(item);
   }
 
-  /* ---------------------------- Dismiss timers ---------------------------- */
+  
   function scheduleDismiss(item) {
     if (item.dismissTimer) { clearTimeout(item.dismissTimer); item.dismissTimer = null; }
     if (item.duration === null) return;
@@ -495,11 +468,11 @@
     });
   }
   function resumeAll() {
-    // The React Toaster re-schedules a fresh full-duration timer on leave.
+    
     toasts.forEach(function (t) { if (!t.exiting) scheduleDismiss(t); });
   }
 
-  /* ------------------------------ Hover / swipe --------------------------- */
+  
   function onHoverEnter(item) {
     if (item.exiting) return;
     item.hovered = true;
@@ -539,10 +512,10 @@
     }
     el.addEventListener('pointermove', onMove, { passive: true });
     el.addEventListener('pointerup', onUp, { passive: true });
-    try { el.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    try { el.setPointerCapture(e.pointerId); } catch (err) {  }
   }
 
-  /* --------------------------- Create / update ---------------------------- */
+  
   function findToast(id) {
     for (var i = 0; i < toasts.length; i++) if (toasts[i].id === id) return toasts[i];
     return null;
@@ -605,7 +578,7 @@
     var vp = ensureViewport(item.position);
     vp.appendChild(buildToast(item));
     measure(item);
-    // Resize the SVG to the measured height before first paint.
+    
     item.svgEl.setAttribute('height', String(item.svgH));
     item.svgEl.setAttribute('viewBox', '0 0 ' + WIDTH + ' ' + item.svgH);
     updateFilterRegion(item);
@@ -616,9 +589,9 @@
     });
     scheduleAutopilot(item);
     scheduleDismiss(item);
-    // Only the latest toast in a viewport stays expanded (the React
-    // effect collapses a toast the moment allowExpand flips false).
-    // A hovered toast keeps its expansion: it stays the active one.
+    
+    
+    
     var hovered = toasts.some(function (t) {
       return t.position === item.position && t.hovered && t.id !== item.id;
     });
@@ -649,7 +622,7 @@
   }
 
   function applyView(item, merged) {
-    // Swap the visible view in place (used by promise resolution / update).
+    
     var state = merged.state || merged.type || item.state;
     var title = merged.title != null ? merged.title : state;
     item.state = state;
@@ -678,10 +651,10 @@
     item.badgeEl.setAttribute('data-state', state);
     if (item.styles.badge) item.badgeEl.className = item.styles.badge;
     item.badgeEl.innerHTML = badgeHTML(item);
-    // Rebuild the description/button block.
+    
     if (item.hasDesc) {
       if (!item.contentEl) {
-        // Toast previously had no description; rebuild the whole element.
+        
         var pos = item.position;
         var vp = ensureViewport(pos);
         var oldEl = item.el;
@@ -734,7 +707,7 @@
     var merged = mergeOptions(options || {});
     merged.state = options && options.state ? options.state : merged.state;
     if (existing.expanded) {
-      // Collapse first, swap the view once the pill is back (200ms).
+      
       clearAutoTimers(existing);
       collapse(existing, function () {
         if (!findToast(id)) return;
@@ -779,7 +752,7 @@
     else Object.keys(viewports).forEach(pruneViewport);
   }
 
-  /* --------------------------------- API ---------------------------------- */
+  
   function asOpts(opts) {
     return opts && typeof opts === 'object' ? opts : { title: opts };
   }
@@ -850,12 +823,12 @@
       });
       return config;
     },
-    // Exposed for tests / debugging.
+    
     _toasts: function () { return toasts.slice(); },
     _config: function () { return Object.assign({}, config); },
   };
 
-  // Config from data-* attributes on the script tag (like the goey port).
+  
   if (typeof document !== 'undefined') {
     var scripts = document.getElementsByTagName('script');
     var me = scripts[scripts.length - 1];

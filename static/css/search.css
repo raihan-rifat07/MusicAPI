@@ -1,51 +1,14 @@
-/* ==========================================================================
-   search.css — MusicAPI v3.2.2: search overlap fix (reconciled)
-   --------------------------------------------------------------------------
-   NEW DOM (gooey-mount patch): the gooey component mounts BAR-ONLY
-   (tabs: []). The 5 scope tabs are plain buttons in a `.scope-tabs` row
-   rendered BELOW `.search-head` in normal flow — they are NOT inside the
-   gooey wrapper anymore. The old version of this file was written against
-   the OLD DOM (tabs in the gooey right-slot, goo-merged into one blob);
-   every rule that targeted those elements is removed here, because the
-   elements no longer exist — and the old `.gooey-search-tabs-right-slot`
-   rule would have misfired on the close slot (see below).
 
-   What the bar-only component actually renders:
-   - `.gooey-search-tabs-wrapper` (inline `filter: url(#...)` set by JS on
-     mount + theme change — killed here with a single important flag)
-   - `.gooey-search-tabs-bar`: trigger + input wrapper. JS animates the
-     input wrapper's inline width 0 <-> 220px (DEFAULT_INPUT_WIDTH) and
-     opacity 0/1 on expand/collapse. The width override below is scoped to
-     [data-expanded="true"] ON PURPOSE: in the collapsed state the wrapper
-     must stay 0-wide, because focusing the input does NOT expand the bar
-     (only the trigger click does) — a full-width invisible input would
-     swallow clicks and eat typed text invisibly.
-   - `.gooey-search-tabs-close-slot` (also carries
-     `.gooey-search-tabs-right-slot`): mounted ONLY while expanded, holds
-     the X that collapses the bar. It is styled entirely by
-     gooey-search-tabs.css — this file deliberately leaves it alone.
-   No bridge, no tabs-content, no tab buttons, no sliding indicator are
-   ever created when tabs: [] — there are no rules for them in this file.
 
-   Only 2 important-flag declarations in this file (filter + expanded
-   input width).
-   Loaded after fidelity.css.
-   ========================================================================== */
 
-/* ---------- Row structure: back button + full-width bar ---------- */
-/* position:relative anchors .suggest-pop under the bar: without it the
-   absolutely-positioned popover anchored to #main, so suggestions rendered
-   below the fold (y≈806 at 1280x800) and the empty popover intercepted
-   clicks on result cards. (Mobile had this only inside its media query.) */
-.search-head { align-items: flex-start; margin-bottom: 0; position: relative; } /* tabs row below carries the 16px gap */
-.search-head .search-back { margin-top: 4px; flex: none; } /* centers 48px btn on the 56px bar */
+.search-head { align-items: flex-start; margin-bottom: 0; position: relative; } 
+.search-head .search-back { margin-top: 4px; flex: none; } 
 
-/* Suggest popover: hidden unless .show — an empty rendered popover is a
-   14px strip (padding + border) that blocks clicks on the results below. */
+
 .suggest-pop { display: none; }
 .suggest-pop.show { display: block; }
 
-/* Wrapper: bar (+ close slot while expanded) only. No wrap needed. */
+
 #gooeySearch .gooey-search-tabs-wrapper {
   display: flex;
   align-items: center;
@@ -53,33 +16,30 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  filter: none !important; /* kills the JS inline goo filter (mount + setTheme) */
+  filter: none !important; 
 }
 
-/* ---------- The big search pill, full-width when expanded ---------- */
+
 #gooeySearch .gooey-search-tabs-bar {
   flex: 1;
   min-width: 0;
   height: 56px;
   border-radius: 28px;
-  box-shadow: var(--gst-shadow); /* restore shadow lost with the goo filter */
+  box-shadow: var(--gst-shadow); 
 }
 #gooeySearch .gooey-search-tabs-trigger { flex: none; }
-/* Collapsed: JS inline width 0 applies, input invisible (opacity 0). */
+
 #gooeySearch .gooey-search-tabs-input-wrapper {
   flex: 1 1 auto;
   min-width: 0;
 }
-/* Expanded: override the JS inline 220px target so the input fills the
-   full-width pill. Opacity is left to the component's own fade. */
+
 #gooeySearch .gooey-search-tabs-wrapper[data-expanded="true"] .gooey-search-tabs-input-wrapper {
   width: 100% !important;
 }
 #gooeySearch .gooey-search-tabs-input { width: 100%; }
 
-/* ---------- Scope tabs row below the bar (plain buttons, YPM-style) ---------- */
-/* 16px gap below the bar (.search-head margin-bottom is 0 above);
-   border-bottom IS the divider — .search-tabs-divider is no longer emitted. */
+
 .scope-tabs {
   display: flex;
   align-items: baseline;
@@ -101,9 +61,7 @@
 }
 .scope-tabs button.active { color: var(--ink); font-weight: 700; }
 
-/* ---------- Song rows: title/artist must stack, not collide ---------- */
-/* .sr-meta is a <span> holding two inline <span>s, so title and artist
-   flowed onto one line and overlapped. Column flex stacks them. */
+
 .sr-row .sr-meta {
   display: flex;
   flex-direction: column;
@@ -115,9 +73,7 @@
 .sr-row .sr-title,
 .sr-row .sr-artist { display: block; min-width: 0; }
 
-/* ---------- Playlist rows: title/sub must stack, not collide ---------- */
-/* .sr-pl-meta held two inline spans, so a long title ran straight into
-   its description ("…HindiSaavn Editor"). Column flex stacks them. */
+
 .sr-pl-row .sr-pl-meta {
   display: flex;
   flex-direction: column;
@@ -130,12 +86,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* ---------- v3.3.1 search fix: dropdown, row grid, progress, skeleton -- */
 
-/* Suggest popover: must float above the results below it. styles.css
-   already positions it absolute with z-index 50; restated here (this
-   file loads later) with a max-height so a 7-row dropdown scrolls
-   instead of pushing content. */
 .suggest-pop {
   position: absolute;
   left: 0; right: 0;
@@ -144,7 +95,7 @@
   max-height: 340px;
   overflow-y: auto;
 }
-/* Rich suggestion rows: thumb + stacked title/artist + type label. */
+
 .suggest-pop .sug-item.sug-rich {
   display: flex;
   align-items: center;
@@ -192,10 +143,7 @@
   color: var(--muted);
 }
 
-/* Song rows as a grid with explicit columns: the year cell is omitted
-   entirely when the API has no year (srRowHTML), so a flex row would
-   shift the heart/duration left on year-less rows. Fixed grid columns
-   keep every row aligned either way. */
+
 .sr-row {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) minmax(0, 150px) 48px 32px 44px;
@@ -208,7 +156,7 @@
 .sr-row .sr-heart { grid-column: 5; justify-self: center; }
 .sr-row .sr-dur { grid-column: 6; justify-self: end; }
 
-/* Non-blocking search progress note (replaces the old blocking splash). */
+
 .search-progress {
   display: flex;
   align-items: center;
@@ -245,7 +193,7 @@
 }
 .search-progress .sp-cancel:hover { border-color: var(--accent); color: var(--accent); }
 
-/* Inline skeleton rows while the first search is in flight. */
+
 .sr-skel-list { display: flex; flex-direction: column; }
 .sr-row.sr-skel { cursor: default; pointer-events: none; }
 .sr-row.sr-skel .sk-cover {
@@ -286,12 +234,12 @@
   50% { opacity: 1; }
 }
 
-/* ---------- Mobile (<=900px, matches fidelity.css breakpoint) ---------- */
+
 @media (max-width: 900px) {
   .search-head { gap: 12px; min-width: 0; }
-  .search-head .search-back { margin-top: 0; } /* bar is 48px here, same as the button */
+  .search-head .search-back { margin-top: 0; } 
   #gooeySearch .gooey-search-tabs-bar { height: 48px; border-radius: 24px; }
-  /* Tabs scroll horizontally instead of squishing / clipping "Playlists". */
+  
   .scope-tabs {
     overflow-x: auto;
     flex-wrap: nowrap;
@@ -301,8 +249,7 @@
   .scope-tabs::-webkit-scrollbar { display: none; }
   #gooeySearch,
   #gooeySearch .gooey-search-tabs-wrapper { max-width: 100%; min-width: 0; }
-  /* v3.3.1: album + year are display:none on mobile (mobile.css),
-     so the grid drops those tracks and re-seats heart/duration. */
+  
   .sr-row { grid-template-columns: 48px minmax(0, 1fr) 32px 44px; }
   .sr-row .sr-heart { grid-column: 3; }
   .sr-row .sr-dur { grid-column: 4; }

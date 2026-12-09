@@ -1,20 +1,8 @@
-/* mobile-audio.js — LastWave-style audio features for MusicAPI mobile (v3.3.0).
- *
- * Fresh code written for MusicAPI; nothing copied from LastWave-Native
- * (GPL-3.0). Additive only: wraps window.openSettings / nextTrack /
- * playTrack, never replaces the <audio> element or the 10-band EQ chain.
- * Every feature defaults OFF. Honest ceiling: 320kbps AAC max — no Hi-Res,
- * FLAC, USB DAC or Dolby Atmos in a web player.
- *
- * Bridge (optional, added by the integrator — see wiring/audio.md):
- *   window.LWBridge = { state, graph: { actx, analyser, eqIn }, ensureAudioGraph }
- * Without it, sleep timer / tempo+ pitch / volume sheet / skip-silence still
- * work; crossfade and loudness leveling show a "needs wiring" note.
- */
+
 (function () {
   'use strict';
 
-  /* ---------- tiny helpers (app.js consts are not on window) ---------- */
+  
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var audioEl = function () { return document.getElementById('audio'); };
@@ -31,13 +19,13 @@
   var bridge = function () { return window.LWBridge || null; };
   var hasBridge = function () { var b = bridge(); return !!(b && b.state); };
 
-  /* ---------- settings (localStorage wf_lw_audio) ---------- */
+  
   var LS_KEY = 'wf_lw_audio';
   var DEF = {
-    sleepMinutes: 0, sleepEndAt: 0,   // 0 = off
-    crossfadeSecs: 0,                 // 0 = off, 1..12
+    sleepMinutes: 0, sleepEndAt: 0,   
+    crossfadeSecs: 0,                 
     skipSilence: false,
-    tempo: 1, tempoMode: 'linked',    // tempo 0.5..1.5; linked = pitch follows tempo
+    tempo: 1, tempoMode: 'linked',    
     normalize: false,
   };
   function loadSettings() {
@@ -49,11 +37,7 @@
   function saveSettings() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
   var S = loadSettings();
 
-  /* ================= sleep timer =================
-   * Presets Off/15/30/45/60 min + custom minutes. At zero the player pauses.
-   * endAt is persisted so a reload keeps the timer. While active a draggable
-   * countdown pill floats above the mini player (mobile only): tap cycles
-   * presets, drag-down (or the x) cancels. */
+  
   var SLEEP_PRESETS = [15, 30, 45, 60];
   var sleepTimerId = 0, sleepTickId = 0;
   var sleepPill = null, sleepPillDrag = null;
@@ -92,14 +76,14 @@
     sleepUpdatePill(rem);
   }
   function sleepCycle() {
-    // tap the pill: cycle 15 -> 30 -> 45 -> 60 -> Off (custom values go to 15)
+    
     var cur = S.sleepMinutes;
     var idx = SLEEP_PRESETS.indexOf(cur);
     var next = idx === -1 ? 15 : (idx + 1 < SLEEP_PRESETS.length ? SLEEP_PRESETS[idx + 1] : 0);
     sleepSet(next);
   }
   function sleepRingHTML() {
-    // 28px ring, r=12, circumference ~75.4
+    
     return '<svg class="lw-sleep-ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">'
       + '<circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5"/>'
       + '<circle id="lwSleepRingFg" cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="75.4" stroke-dashoffset="0" transform="rotate(-90 14 14)"/>'
@@ -161,15 +145,7 @@
     });
   }
 
-  /* ================= crossfade =================
-   * Dual-deck: when the current track has <= C seconds left, the next track
-   * starts early on a second <audio> element (deck B, through the same EQ
-   * graph when the bridge exposes it, otherwise direct output) while the
-   * main element fades out. When the main element ends, app.js's own
-   * 'ended' -> nextTrack(true) -> playTrack(next) runs; we then seek the
-   * main element to deck B's position and fade B out, so playback continues
-   * on the main element with queue/history/lyrics all in sync.
-   * Needs the bridge (LWBridge.state) to know the next track. Default off. */
+  
   var XF = {
     active: false, starting: false, expectHandoff: false, handedOff: false,
     seeking: false, deckB: null, deckBSrc: null, nextTrack: null,
@@ -180,12 +156,12 @@
     var b = bridge();
     if (!b || !b.state) return null;
     var st = b.state, q = st.queue || {};
-    if (st.repeat === 'one') return null; // repeat-one restarts the same track
+    if (st.repeat === 'one') return null; 
     if (q.user && q.user.length) return q.user[0];
     if (q.index >= 0 && q.context && q.index < q.context.length - 1) return q.context[q.index + 1];
     if (q.auto && q.auto.length) return q.auto[0];
     if (st.repeat === 'all' && q.context && q.context.length) return q.context[0];
-    return null; // autoplay path is async — no deterministic next, skip crossfade
+    return null; 
   }
   function xfMaybeStart() {
     if (!S.crossfadeSecs || XF.active || XF.starting) return;
@@ -210,7 +186,7 @@
         var full = await window.api('/api/songs/' + encodeURIComponent(track.id));
         track = (typeof window.normTrack === 'function') ? window.normTrack(full) : full;
       }
-    } catch (e) { /* keep the partial track; pickUrl falls back to play_url */ }
+    } catch (e) {  }
     var url = '';
     try { url = (typeof window.pickUrl === 'function') ? window.pickUrl(track) : (track.play_url || ''); } catch (e) {}
     XF.starting = false;
@@ -221,8 +197,8 @@
     B.playbackRate = S.tempo; B.preservesPitch = (S.tempoMode === 'free');
     B.src = url;
     XF.deckB = B;
-    // Route deck B through the EQ graph when the bridge exposes it; else it
-    // plays direct (un-EQ'd for the blend only). Never touch the main graph.
+    
+    
     try {
       var b2 = bridge();
       if (b2 && typeof b2.ensureAudioGraph === 'function') b2.ensureAudioGraph();
@@ -233,12 +209,12 @@
         src.connect(g.eqIn);
         XF.deckBSrc = src;
       }
-    } catch (e) { /* direct-output fallback */ }
+    } catch (e) {  }
     B.addEventListener('error', function () { if (XF.active) xfCancel('deck-error'); });
     B.play().catch(function () { if (XF.active) xfCancel('deck-play-failed'); });
     xfSetBadge(true);
     XF.raf = requestAnimationFrame(xfRamp);
-    // Safety net: if the handoff never completes, restore the main volume.
+    
     XF.safetyTimer = setTimeout(function () { if (XF.active && !XF.handedOff) xfCancel('safety-timeout'); }, (XF.rampSecs + 8) * 1000);
   }
   function xfRamp(now) {
@@ -248,13 +224,13 @@
     if (a) { try { a.volume = XF.userVol * (1 - p); } catch (e) {} }
     if (B) { try { B.volume = XF.userVol * p; } catch (e) {} }
     if (p < 1) { XF.raf = requestAnimationFrame(xfRamp); return; }
-    // Ramp done; deck B is at full volume and covers the handoff gap.
+    
   }
   function xfSetBadge(on) {
     var q = $('#npQuality');
     if (on) {
       if (q) { q.style.display = ''; q.textContent = 'CROSSFADING'; q.classList.add('lw-crossfading'); }
-      // syncNpMeta() rewrites the badge on track change; re-apply while fading.
+      
       XF.badgeTimer = XF.badgeTimer || setInterval(function () {
         if (!XF.active) return;
         var el = $('#npQuality');
@@ -269,7 +245,7 @@
     }
   }
   function xfArmHandoff() {
-    // Called from the wrapped playTrack during the expected handoff.
+    
     var a = audioEl(), B = XF.deckB;
     if (!a || !B) { xfCancel('handoff-no-deck'); return; }
     var done = false;
@@ -294,8 +270,8 @@
       }
     };
     a.addEventListener('loadedmetadata', onMeta, { once: true });
-    // If metadata never arrives (stream error), the safety timeout in
-    // xfStart still restores the volume and fades deck B out.
+    
+    
     setTimeout(function () { if (!done && XF.active) finish(); }, 6000);
   }
   function xfFadeDeckOut() {
@@ -325,7 +301,7 @@
     var a = audioEl(), B = XF.deckB;
     if (XF.raf) cancelAnimationFrame(XF.raf);
     if (XF.safetyTimer) { clearTimeout(XF.safetyTimer); XF.safetyTimer = 0; }
-    // Restore the main element's volume — it may have been faded down.
+    
     if (a && !XF.handedOff) { try { a.volume = XF.userVol; } catch (e) {} }
     if (B) {
       try { B.pause(); } catch (e) {}
@@ -335,7 +311,7 @@
     XF.raf = 0; XF.active = false; XF.starting = false; XF.expectHandoff = false;
     XF.deckB = null; XF.deckBSrc = null; XF.nextTrack = null;
     xfSetBadge(false);
-    if (reason && reason !== 'safety-timeout') { /* silent cancel; no toast spam */ }
+    if (reason && reason !== 'safety-timeout') {  }
   }
   function xfRefreshRow() {
     var st = $('#lwXfState');
@@ -346,12 +322,7 @@
     if (note) note.textContent = hasBridge() ? '' : 'Needs the v3.3.0 wiring (LWBridge) to know the next track — off until wired.';
   }
 
-  /* ================= skip silence =================
-   * Reads the app's existing analyser (via the global analyserData()) and
-   * seeks past near-silent frames: +2s steps in the first 10s of a track
-   * (leading silence), or to the end in the last 8s (trailing silence).
-   * Threshold is strict (mean frequency byte < 2 = digital silence), so
-   * quiet intros are not skipped. Stands down while crossfading. */
+  
   var SS = { silentStreak: 0, lastSeekAt: 0 };
   function ssTick() {
     if (!S.skipSilence) return;
@@ -366,7 +337,7 @@
     for (var i = 0; i < data.length; i++) sum += data[i];
     if (sum / data.length < 2) SS.silentStreak++;
     else { SS.silentStreak = 0; return; }
-    if (SS.silentStreak < 6) return; // ~1.5s of silence at 250ms ticks
+    if (SS.silentStreak < 6) return; 
     SS.silentStreak = 0;
     if (a.currentTime < 10) {
       try { a.currentTime = Math.min(a.currentTime + 2, Math.min(10, a.duration - 5)); } catch (e) {}
@@ -378,8 +349,8 @@
   }
   function ssSet(on) {
     if (on) {
-      // The analyser only exists once the audio graph is built (playTrack
-      // builds it on first play). Build it now so the toggle is honest.
+      
+      
       try { if (typeof window.ensureAudioGraph === 'function') window.ensureAudioGraph(); } catch (e) {}
       var data = null;
       try { data = (typeof window.analyserData === 'function') ? window.analyserData() : null; } catch (e) {}
@@ -393,10 +364,7 @@
     if (b) b.textContent = S.skipSilence ? 'On' : 'Off';
   }
 
-  /* ================= tempo & pitch =================
-   * playbackRate 0.5–1.5. Linked: preservesPitch=false, tempo and pitch
-   * move together (classic varispeed). Free: preservesPitch=true, the
-   * browser time-stretches so pitch stays at 1.00x (quality varies). */
+  
   function applyTempo() {
     var a = audioEl();
     if (!a) return;
@@ -427,11 +395,7 @@
     if (st) st.textContent = S.tempo.toFixed(2) + 'x · ' + (S.tempoMode === 'free' ? 'Free' : 'Linked');
   }
 
-  /* ================= loudness leveling (normalization) =================
-   * A DynamicsCompressor inserted between the analyser and the destination.
-   * Honest label: in-browser leveling, approximate — NOT true ReplayGain /
-   * LUFS metering (the browser hides the hardware path and per-track tags).
-   * Needs the bridge (analyser node access). Reversible. */
+  
   var NZ = { comp: null, on: false };
   function nzSet(on) {
     var b = bridge();
@@ -472,11 +436,7 @@
     if (note) note.textContent = hasBridge() ? '' : 'Needs the v3.3.0 wiring (LWBridge) — off until wired.';
   }
 
-  /* ================= Audio & Playback sheet (mobile bottom sheet) =================
-   * LastWave AudioControlsSheet layout: volume card, speed & pitch card,
-   * crossfade + sleep quick rows, equalizer entry. Opened from the
-   * Settings rows and from the NP Audio utility segment (bound in
-   * mobile-player.js — the segment calls LWAudio.openAudioSheet()). */
+  
   var sheetBuilt = false;
   function buildSheet() {
     if (sheetBuilt) return;
@@ -553,22 +513,18 @@
     root.hidden = false;
   }
   function closeAudioSheet() { var root = $('#lwSheetRoot'); if (root) root.hidden = true; }
-  /* EQ entry inside the sheet: same entry point the NP Audio segment used
-     to open directly. Closes the sheet first, then opens the EQ panel. */
+  
   function openEqFromSheet() {
     closeAudioSheet();
     try { if (typeof window.openEq === 'function') window.openEq(); } catch (e) {}
   }
 
-  /* ================= Settings modal rows (mobile only) =================
-   * Wraps window.openSettings: after the original renders, append the
-   * LastWave audio section. Re-injected on every open (setTheme/setQuality
-   * re-render the modal, which re-triggers the wrapper). */
+  
   function injectSettingsRows() {
     if (!isMobile()) return;
     var modal = $('#modalRoot .modal');
     if (!modal || $('#lwAudioSettings', modal)) return;
-    // Only the Settings modal — EQ / playlist / delete dialogs share .modal.
+    
     var head = $('.modal-head h2', modal);
     if (!head || head.textContent.trim() !== 'Settings') return;
     var sec = document.createElement('div');
@@ -609,10 +565,10 @@
     openAudioSheet();
   }
 
-  /* ================= init ================= */
+  
   function init() {
-    if (window.LWAudio) return; // already loaded
-    // Resume a persisted sleep timer (reload keeps it).
+    if (window.LWAudio) return; 
+    
     if (S.sleepMinutes > 0 && S.sleepEndAt > Date.now()) {
       sleepShowPill();
       sleepTickId = sleepTickId || setInterval(sleepTick, 1000);
@@ -631,15 +587,15 @@
       });
       applyTempo();
     }
-    // Wrap app functions (all are global function declarations in app.js).
+    
     if (typeof window.openSettings === 'function') {
       var _os = window.openSettings;
       window.openSettings = function () { var r = _os.apply(this, arguments); injectSettingsRows(); return r; };
     }
-    // The two settings buttons bind openSettings DIRECTLY (addEventListener
-    // 'click', openSettings), capturing the original reference — the wrapper
-    // above never sees those clicks. A MutationObserver on #modalRoot
-    // covers them (and every modal re-render) instead.
+    
+    
+    
+    
     (function observeModal() {
       var root = $('#modalRoot');
       if (!root || typeof MutationObserver === 'undefined') return;

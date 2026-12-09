@@ -1,13 +1,4 @@
-"""ApiHubStats logger — Flask before_request/after_request (stdlib only).
 
-Fire-and-forget: the POST runs in a daemon thread, never awaited.
-No-op when COLLECTOR_URL or STATS_KEY env is missing; collector down
-=> requests keep working normally.
-
-Usage (in app.py, after the app is created):
-    from stats_logger import init_stats_logging
-    init_stats_logging(app, "music")
-"""
 import json
 import os
 import re
@@ -47,14 +38,14 @@ def _send(url: str, key: str, event: dict) -> None:
         )
         urllib.request.urlopen(req, timeout=0.5).read()
     except Exception:
-        pass  # collector down/unreachable => swallow, API unaffected
+        pass                                                         
 
 
 def init_stats_logging(app, api_id: str) -> None:
     collector = os.environ.get("COLLECTOR_URL", "")
     key = os.environ.get("STATS_KEY", "")
     if not collector or not key:
-        return  # env-gated no-op: nothing registered
+        return                                       
 
     @app.before_request
     def _stats_start():
@@ -88,5 +79,5 @@ def init_stats_logging(app, api_id: str) -> None:
             }
             threading.Thread(target=_send, args=(collector, key, event), daemon=True).start()
         except Exception:
-            pass  # logging must never break a response
+            pass                                       
         return response

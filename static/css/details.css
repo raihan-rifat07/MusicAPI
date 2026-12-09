@@ -1,7 +1,4 @@
-/* MusicAPI v3.2.2 — album detail row fixes.
-   Live test: title + feat. rendered with no gap ("Tum Milefeat. Neeraj
-   Shridhar") because .detail-row-meta held two inline spans with no
-   whitespace between them in the markup. */
+
 .detail-row .detail-row-meta {
   display: flex;
   align-items: baseline;

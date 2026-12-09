@@ -1,22 +1,4 @@
-"""MusicAPI link-resolver tests (resolver.py) — live Apple Music (iTunes),
-SoundCloud (api-v2) and Spotify link-resolve, no mocks.
 
-Live-verified fixtures (2026-12-07, all real):
-- Apple: Starboy track 1440870375 / album 1440870373 (18 tracks),
-  artist The Weeknd 479756766.
-- SoundCloud: Alan Walker "Faded" 256119829
-  (soundcloud.com/alanwalker/faded-1), set "World of Walker, Season One"
-  2212625234 (17 tracks), user Alan Walker 18693253.
-- Spotify: Starboy track 7MXVkk9YMctZqd1Srtv4MB, album
-  2ODvWsOgouMbaA5xf0RkJe (18 tracks), playlist Today's Top Hits
-  37i9dQZF1DXcBWIGoYBM5M (50 tracks).
-
-Honest limits baked into the tests: Apple = preview-only (no full
-audio exists without a MusicKit token); SoundCloud stream resolution
-depends on the /media/... endpoint, which hangs/403s from this VM, so
-the stream test accepts 302 OR 404 and only asserts the endpoint
-answers instead of hanging.
-"""
 import unittest
 
 import resolver
@@ -88,7 +70,7 @@ class NormOfflineTest(unittest.TestCase):
         self.assertEqual(t["name"], "Starboy (feat. Daft Punk)")
         self.assertEqual(t["duration"], "230")
         self.assertEqual(t["year"], "2016")
-        self.assertEqual(t["play_url"], "")  # preview-only, honestly
+        self.assertEqual(t["play_url"], "")                          
         self.assertTrue(t["preview_url"].startswith("https://audio-ssl.itunes.apple.com/"))
         self.assertIn("600x600bb.jpg", t["image"])
         self.assertEqual(t["audio_source"], "apple-preview")
@@ -128,7 +110,7 @@ class ResolveLiveTest(unittest.TestCase):
     def setUpClass(cls):
         cls.c = app.test_client()
 
-    # -- Spotify link-resolve (preview) -----------------------------------
+
     def test_resolve_spotify_track(self):
         r = self.c.get("/api/resolve", query_string={
             "url": "https://open.spotify.com/track/7MXVkk9YMctZqd1Srtv4MB"})
@@ -158,7 +140,7 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertEqual((d["source"], d["type"]), ("spotify", "playlist"))
         self.assertEqual(len(d["tracks"]), 50)
 
-    # -- Apple Music link-resolve (preview-only) ---------------------------
+
     def test_resolve_apple_track(self):
         r = self.c.get("/api/resolve", query_string={
             "url": "https://music.apple.com/us/album/starboy-feat-daft-punk/1440870373?i=1440870375"})
@@ -186,7 +168,7 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         d = r.get_json()
         self.assertTrue(d)
-        # Grouped search (2026-12-09): {songs, albums, artists, topQuery}.
+
         self.assertEqual(d["songs"][0]["name"], "Starboy (feat. Daft Punk)")
         self.assertTrue(d["songs"][0]["id"].startswith("am:"))
         self.assertIn("albums", d)
@@ -204,7 +186,7 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertEqual(r.status_code, 501)
         self.assertIn("MusicKit", r.get_json()["error"])
 
-    # -- SoundCloud link-resolve (full audio via HLS) ----------------------
+
     def test_resolve_soundcloud_track(self):
         r = self.c.get("/api/resolve", query_string={
             "url": "https://soundcloud.com/alanwalker/faded-1"})
@@ -215,9 +197,9 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertEqual(d["artist"], "Alan Walker")
         self.assertEqual(d["audio_kind"], "full")
         self.assertEqual(d["play_url"], "/api/soundcloud/stream/sc:256119829")
-        # stream_available is reported honestly — the /media endpoint
-        # hangs/403s from this VM, so it may be False here; the key must
-        # exist and be a bool either way.
+
+
+
         self.assertIsInstance(d.get("stream_available"), bool)
 
     def test_resolve_soundcloud_playlist(self):
@@ -253,15 +235,15 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertTrue(r.get_json()["songs"])
 
     def test_soundcloud_stream_endpoint_answers(self):
-        # 302 to a signed m3u8 when the media endpoint cooperates, 404
-        # when it does not (it hangs/403s from this VM) — either way the
-        # endpoint must answer, not hang the request.
+
+
+
         r = self.c.get("/api/soundcloud/stream/sc:256119829")
         self.assertIn(r.status_code, (302, 404))
         if r.status_code == 302:
             self.assertTrue(r.headers["Location"].startswith("https://"))
 
-    # -- errors -------------------------------------------------------------
+
     def test_resolve_errors(self):
         r = self.c.get("/api/resolve")
         self.assertEqual(r.status_code, 400)

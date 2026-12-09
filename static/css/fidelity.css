@@ -1,27 +1,23 @@
-/* MusicAPI v3.2.1 — YPM 3.0 pixel-fidelity layer.
-   Loaded AFTER styles.css; only overrides/adds what the screenshots demand.
-   Measurements: ~/workspace/.ypm-test/fidelity-spec.md (1440x900 @1x).
-   Fresh CSS written for this app; tokens from YPM theme.dart (facts, not code).
-   No YPM code/assets copied (GPL-3.0). No fake content styled here. */
+
 
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap');
 
-/* ---------- Wide display face (ArchivoWide) ---------- */
+
 .wide, .home-greet, .hero-title, .np-lyric-active {
   font-family: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-stretch: 125%;
   font-variation-settings: 'wdth' 125;
 }
 
-/* ---------- Page geometry (desktop) ---------- */
+
 @media (min-width: 901px) {
   #main .view, .view {
     max-width: none;
-    padding: 28px 40px 150px 12px; /* content x=84 (72 rail + 12), right edge 1400 @1440w */
+    padding: 28px 40px 150px 12px; 
   }
 }
 
-/* ---------- Rail (§1) ---------- */
+
 @media (min-width: 901px) {
   #rail .rail-logo, .rail-logo { margin-top: 92px; }
   #rail .rail-nav, .rail-nav { gap: 8px; }
@@ -30,7 +26,7 @@
   #rail .rail-bottom, .rail-bottom { gap: 12px; }
 }
 
-/* ---------- Mini player (§2): exact segment widths ---------- */
+
 @media (min-width: 901px) {
   #miniPlayer .mp-now, .miniplayer .mp-now { width: 264px; flex: none; }
   #miniPlayer .mp-progress, .miniplayer .mp-progress { width: 300px; flex: none; }
@@ -40,11 +36,11 @@
   #miniPlayer .mp-controls, .miniplayer .mp-controls { width: 156px; flex: none; }
   #miniPlayer .mp-volume, .miniplayer .mp-volume { width: 52px; flex: none; }
   #miniPlayer .mp-seg, .miniplayer .mp-seg { height: 64px; border-radius: 22px; }
-  /* Now segment typography: title 15 w700, artist 13 w500 */
+  
   #miniPlayer .mp-title, .miniplayer .mp-title { font-size: 15px; font-weight: 700; }
   #miniPlayer .mp-sub, .miniplayer .mp-sub { font-size: 13px; font-weight: 500; }
   #miniPlayer .mp-art, .miniplayer .mp-art { width: 48px; height: 48px; border-radius: 14px; }
-  /* Progress: played fill + tabular times, padding 0 18px */
+  
   #miniPlayer .mp-fill, .miniplayer .mp-fill { background: var(--ink); opacity: 0.18; }
   body[data-theme="light"] #miniPlayer .mp-fill, body[data-theme="light"] .miniplayer .mp-fill,
   html.light #miniPlayer .mp-fill { background: var(--ink); opacity: 0.08; }
@@ -52,7 +48,7 @@
     font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
     padding: 0 18px;
   }
-  /* Shuffle/repeat: 4px accent dot at bottom when on */
+  
   #miniPlayer .mp-shuffle.on::after, #miniPlayer .mp-repeat.on::after,
   .miniplayer .mp-shuffle.on::after, .miniplayer .mp-repeat.on::after {
     content: ''; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
@@ -60,12 +56,11 @@
   }
   #miniPlayer .mp-shuffle, #miniPlayer .mp-repeat,
   .miniplayer .mp-shuffle, .miniplayer .mp-repeat { position: relative; }
-  /* Volume: expands upward to 160px on hover */
+  
   #miniPlayer .mp-volume:hover .mp-vol-pop, .miniplayer .mp-volume:hover .mp-vol-pop { height: 160px; }
 }
 
-/* ---------- Home (§3) ---------- */
-/* Date line 13px muted + greeting ArchivoWide 44px w800 */
+
 .home-date, .date-line {
   font-size: 13px; font-weight: 500; color: var(--muted); margin: 50px 0 6px;
 }
@@ -73,7 +68,7 @@
   font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05;
   margin-bottom: 24px;
 }
-/* Hero row: 2 cards, 200px, gap 16, radius 22 (real markup: .hero-daily / .hero-radio) */
+
 .home-hero, .hero-row {
   display: flex; gap: 16px; margin-bottom: 16px;
 }
@@ -86,7 +81,7 @@
 .hero-card .hero-kicker, .hero-daily .hero-kicker, .hero-radio .hero-kicker {
   font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px;
 }
-/* Omit-list (§11.3): "Updated daily at 6:00" is not a real claim — hide it */
+
 .hero-daily .hero-kicker { display: none; }
 .hero-radio .hero-kicker { color: var(--accent); }
 .home-hero .hero-title, .hero-card .hero-title {
@@ -100,7 +95,7 @@
 .hero-radio .hero-sub { color: rgba(255, 255, 255, 0.7); }
 .hero-radio-top { display: flex; align-items: center; gap: 8px; }
 .hero-radio-top .hero-kicker { margin-bottom: 0; }
-/* Bars next to "Personal Radio" */
+
 .hero-bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
 .hero-bars i { width: 2px; background: var(--accent); border-radius: 1px; display: block; }
 .hero-bars i:nth-child(1) { height: 6px; }
@@ -109,7 +104,7 @@
 .hero-bars i:nth-child(4) { height: 14px; }
 .hero-radio-actions { display: flex; align-items: center; margin-top: 16px; }
 .hero-radio-actions .hero-play { margin-top: 0; }
-/* White pill Play/Pause buttons on hero cards */
+
 .hero-card .btn-white, .hero-play, .hero-pause {
   display: inline-flex; align-items: center; gap: 8px; height: 40px; border-radius: 20px;
   padding: 0 20px; background: #fff; color: #0B0B0D; border: none; cursor: pointer;
@@ -121,20 +116,20 @@
   color: var(--ink); border: none; cursor: pointer; display: inline-flex;
   align-items: center; justify-content: center; margin: 16px 0 0 8px; vertical-align: top;
 }
-/* Fanned covers on Daily Mix (~110px; rotation/offset come from inline styles) */
+
 .hero-fan { position: absolute; right: 24px; top: 50%; transform: translateY(-50%); width: 210px; height: 130px; pointer-events: none; }
 .hero-fan img, .hero-fan .fan-cover {
   position: absolute; left: 0; top: 10px; width: 110px; height: 110px;
   border-radius: 12px; object-fit: cover; box-shadow: var(--shadow-card);
 }
-/* Personal Radio: cover full-bleed (inline background-image) + dark gradient from left */
+
 .hero-radio { background-size: cover; background-position: center; }
 .hero-radio::before {
   content: ''; position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(90deg, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.55) 45%, rgba(11,11,13,0.05) 100%);
 }
 .hero-radio > * { position: relative; z-index: 2; }
-/* Small cards row: 3 cards, 70px, gap 16, radius 16 (real markup: .hero-minis > .hero-mini) */
+
 .hero-minis, .home-mini, .mini-cards { display: flex; gap: 16px; margin-bottom: 28px; }
 .hero-mini, .mini-card, .home-mini-card {
   flex: 1 1 0; min-width: 0; height: 70px; background: var(--surface); border-radius: 16px;
@@ -155,7 +150,7 @@
   border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none;
 }
 .hero-mini-play svg, .mini-card .mini-play svg, .home-mini-card .mini-play svg { width: 15px; height: 15px; }
-/* Shelves: heading 20px w700, < > 36px circles top-right, covers ~170px, horizontal scroll + peek */
+
 .shelf { position: relative; }
 .shelf .shelf-head h2, .shelf .shelf-title { font-size: 20px; font-weight: 700; }
 .shelf-arrows, .shelf-nav { display: flex; gap: 8px; }
@@ -176,9 +171,7 @@
 .shelf > .card-grid .card-cover, .shelf-row .card-cover { width: 170px; height: 170px; border-radius: 16px; }
 .shelf > .card-grid .card-title, .shelf-row .card-title { font-size: 15px; font-weight: 600; margin-top: 10px; }
 
-/* ---------- Library (§4) ---------- */
-/* Top tab row: text tabs 20px, gap 28px; counts are plain text inside the button
-   (e.g. "Songs 1284") — no separate count element exists to shrink to 13px. */
+
 .lib-count-tabs, .lib-tabs { display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; }
 .lib-count-tab, .lib-tabs .chip, .lib-tab {
   background: none; border: none; padding: 0; cursor: pointer;
@@ -186,17 +179,16 @@
 }
 .lib-count-tab.active, .lib-tabs .chip.active, .lib-tab.active { color: var(--ink); font-weight: 700; }
 .lib-count-tab:hover, .lib-tabs .chip:hover, .lib-tab:hover { color: var(--ink); }
-/* Extras (Recently Added/Favorites/History/Radio/Local Media/Replay/Cover Flow)
-   live in a SECOND row — never in the top YPM tab row */
+
 .lib-subtabs, .lib-extras { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
 .lib-subtabs .chip, .lib-extras .chip {
   font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--line); color: var(--muted);
 }
 .lib-subtabs .chip.active, .lib-extras .chip.active { background: var(--raised); color: var(--ink); }
-/* Tab bar row: count tabs left, sort + coverflow button right */
+
 .lib-bar { display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
-/* Sort right: active underlined 2px */
+
 .lib-sort { display: flex; gap: 20px; align-items: center; margin-left: auto; }
 .lib-sort button, .lib-sort .lib-sort-btn {
   background: none; border: none; cursor: pointer; padding: 0 0 4px;
@@ -205,14 +197,14 @@
 }
 .lib-sort button.active, .lib-sort .lib-sort-btn.active { color: var(--ink); border-bottom-color: var(--ink); }
 .lib-sort-sep { color: var(--faint); }
-/* Coverflow icon button top-right: 40px circle, raised bg */
+
 .lib-cf-btn, .lib-head .cf-open {
   width: 40px; height: 40px; border-radius: 50%; background: var(--raised);
   color: var(--ink); border: 1px solid var(--line); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 .lib-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-/* Record shelf: spines ~64px wide, ~500px tall, radius 12, bg = cover color (inline style) */
+
 .lib-shelf { display: flex; gap: 8px; align-items: stretch; min-height: 500px; }
 .lib-spine {
   width: 64px; min-height: 500px; border-radius: 12px; position: relative; overflow: hidden;
@@ -230,7 +222,7 @@
 .lib-spine-artist { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.75); margin-top: 10px; }
 .lib-spine-thumb { margin-top: 12px; flex: none; }
 .lib-spine-thumb img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; display: block; }
-/* Expanded center card above the shelf: ~380x530, radius 22, padding 24 */
+
 .lib-expanded-card {
   width: 380px; min-height: 530px; border-radius: 22px; padding: 24px;
   background: var(--cover-color, var(--raised)); color: #fff; margin-bottom: 16px;
@@ -249,7 +241,7 @@
   width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.12);
   color: #fff; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
-/* Timeline below shelf: dotted line, bars + year labels 12px muted */
+
 .lib-timeline {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
   border-top: 2px dotted var(--line-strong); margin: 28px 0 8px; padding-top: 10px;
@@ -257,7 +249,7 @@
 .lib-timeline-item { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
 .lib-timeline-bar { width: 3px; background: var(--faint); border-radius: 2px; }
 .lib-timeline-year { font-size: 12px; color: var(--muted); }
-/* Triangle marker for the expanded album's year (JS must add .active to that item) */
+
 .lib-timeline-item.active::before {
   content: ''; position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
   border-left: 6px solid transparent; border-right: 6px solid transparent;
@@ -265,22 +257,21 @@
 }
 .lib-timeline-item.active .lib-timeline-year { color: var(--ink); font-weight: 700; }
 .lib-timeline-item.active .lib-timeline-bar { background: var(--accent); }
-/* Library rows: month headers + compact 56px rows (keep v3.2.1 behavior, YPM type) */
+
 .lib-month { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 28px 0 8px; }
 .lib-row .lib-title { font-size: 15px; font-weight: 600; }
 .lib-row .lib-artist { font-size: 13px; }
-/* Artist bubbles: circular cover + name */
+
 .artist-bubble .lib-cover img { border-radius: 50%; }
 
-/* ---------- Search (§5) ---------- */
-/* Back button: 48px circle, raised bg, top-left */
+
 .search-back, .back-btn {
   width: 48px; height: 48px; border-radius: 50%; background: var(--raised);
   color: var(--ink); border: 1px solid var(--line); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 .search-back svg, .back-btn svg { width: 20px; height: 20px; }
-/* Gooey bar = THE search bar: full width, 56px pill, raised bg */
+
 .search-head { margin-bottom: 8px; display: flex; align-items: center; gap: 16px; }
 #gooeySearch { width: 100%; flex: 1; min-width: 0; }
 #gooeySearch .gooey-search-tabs-bar {
@@ -288,7 +279,7 @@
 }
 #gooeySearch .gooey-search-tabs-input { font-size: 18px; font-weight: 600; }
 #gooeySearch .gooey-search-tabs-input::placeholder { color: var(--faint); }
-/* Scope tabs row (gooey tabs): 18px, gap 28; divider below (real .search-tabs-divider) */
+
 .search-tabs-divider { border-bottom: 1px solid var(--line); margin: 18px 0 20px; }
 #gooeySearch .gooey-search-tabs-tab {
   font-size: 18px; font-weight: 600; color: var(--muted); padding: 10px 0;
@@ -300,7 +291,7 @@
   font: 600 18px 'Archivo', sans-serif; color: var(--muted);
 }
 .scope-tabs button.active { color: var(--ink); font-weight: 700; }
-/* Two-column results: main (songs + albums) / side (artists + playlists) */
+
 @media (min-width: 901px) {
   .search-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 }
@@ -313,7 +304,7 @@
 .sr-all:hover, .sr-viewall:hover { color: var(--ink); }
 .sr-viewall { display: block; margin: 12px 0 28px; }
 .sr-songs, .sr-albums, .sr-artists, .sr-playlists { margin-bottom: 28px; }
-/* Song rows: ~56px, cover 48 radius 10, title 15 w600 + artist 13 muted, album/year cols, heart 20, dur 13 tabular */
+
 .sr-row {
   display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 12px;
   border-radius: 12px; cursor: pointer;
@@ -333,12 +324,12 @@
 .sr-row .sr-year { font-size: 14px; color: var(--muted); flex: 0 0 48px; }
 .sr-row .sr-dur { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sr-row.playing .sr-title { color: var(--accent); }
-/* Albums grid in search: 4 cols, covers ~140 radius 14, title 15 w600, year 13 muted */
+
 .sr-albums .card-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .sr-albums .card-grid .card-cover { width: 100%; aspect-ratio: 1; border-radius: 14px; }
 .sr-albums .card-grid .card-title { font-size: 15px; font-weight: 600; margin-top: 8px; }
 .sr-albums .card-grid .card-sub { font-size: 13px; color: var(--muted); }
-/* Artist row: round avatar 56px + name 15 w600 + Follow pill */
+
 .sr-artist-row {
   display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 0; cursor: pointer;
 }
@@ -349,27 +340,22 @@
   color: var(--ink); border: 1px solid var(--line); cursor: pointer; font: 600 14px 'Archivo', sans-serif; flex: none;
 }
 .sr-follow.following, .follow-btn.following { background: var(--surface); color: var(--muted); }
-/* Playlist rows: cover 56 radius 12 + title 15 w600 + creator 13 muted */
+
 .sr-pl-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 0; cursor: pointer; }
 .sr-pl-row .sr-cover, .sr-pl-row img.sr-cover { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; }
 .sr-pl-row .sr-pl-meta { min-width: 0; flex: 1; }
 .sr-pl-row .sr-pl-title { font-size: 15px; font-weight: 600; }
 .sr-pl-row .sr-pl-sub { font-size: 13px; color: var(--muted); }
 
-/* ---------- Now Playing (§6) ---------- */
-/* Flat solid cover dominant color bg — no gradient visible */
+
 #nowPlaying, .now-playing { background: var(--cover-color); }
 #nowPlaying .np-bg, .now-playing .np-bg { background: var(--cover-color); }
-/* Animated np-bg canvas: HolyArrs-measured wave opacity 0.65 (hero symbol
-   alpha cap, holyarrs.com/hero-effects.js) — was 0.22, a deliberate
-   deviation that kept the field under the flat cover colour. The wave is
-   now clearly visible over the flat colour; revert to 0.22 to restore. */
+
 #nowPlaying #npBgCanvas, .now-playing #npBgCanvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
   opacity: 0.65; pointer-events: none; z-index: 1;
 }
-/* Top-center pill tabs (Now Playing / Queue / Similar — NO Comments tab).
-   Real markup: .np-top-tabs#npTopTabs > button.np-tab (sibling of .np-body). */
+
 #nowPlaying .np-top-tabs, .now-playing .np-top-tabs {
   position: absolute; top: 36px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 8px; z-index: 6; background: none; padding: 0;
@@ -382,9 +368,7 @@
 #nowPlaying .np-tab.active, .now-playing .np-tab.active {
   background: #F7F7F8; color: #0B0B0D;
 }
-/* Columns (DOM order is already lyrics-LEFT / cover-RIGHT):
-   .np-left-col = lyrics, .np-right-col = cover. Clear room for the absolute
-   tabs (top) and bottom bar (bottom). */
+
 @media (min-width: 901px) {
   #nowPlaying .np-body, .now-playing .np-body {
     display: flex; flex-direction: row; align-items: center;
@@ -398,7 +382,7 @@
     order: 2; flex: none; width: 560px; align-items: center; justify-content: center;
   }
 }
-/* Lyrics header (real markup: .np-lyrics-head > .np-from/.np-lt/.np-la/.np-div) */
+
 .np-lyrics-head, .np-head { margin-bottom: 8px; }
 .np-lyrics-head .np-from, .np-head .np-from { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
 .np-lyrics-head .np-lt, .np-head .np-big-title {
@@ -407,9 +391,9 @@
 }
 .np-lyrics-head .np-la, .np-head .np-artist { font-size: 14px; color: rgba(255, 255, 255, 0.7); margin-top: 4px; }
 .np-lyrics-head .np-div, .np-head .np-divider { width: 48px; height: 2px; background: rgba(255, 255, 255, 0.3); margin-top: 16px; }
-/* Lyrics head carries title/artist — hide the duplicate meta under the cover */
+
 #nowPlaying .np-right-col .np-meta, .now-playing .np-right-col .np-meta { display: none; }
-/* Lyrics: inactive 20px w700 white 40%; active 48px w800 white, lh 1.15, gap ~28px */
+
 #nowPlaying .lyric-line, .now-playing .lyric-line {
   font-size: 20px; font-weight: 700; color: rgba(255, 255, 255, 0.4);
   line-height: 1.3; margin: 14px 0; transition: font-size 200ms, color 200ms, opacity 200ms;
@@ -424,15 +408,13 @@
 #nowPlaying .lyric-line.far, .now-playing .lyric-line.far,
 #nowPlaying .lyric-line.d1, #nowPlaying .lyric-line.d2, #nowPlaying .lyric-line.d3 { color: rgba(255, 255, 255, 0.25); }
 #nowPlaying .lyric-line.lyr-dot, .now-playing .lyric-line.lyr-dot { letter-spacing: 0.2em; }
-/* Cover RIGHT: ~560px, radius 24, tilted ~5deg, big soft shadow */
+
 #nowPlaying .np-art, .now-playing .np-art, #nowPlaying .np-cover, .now-playing .np-cover {
   width: 100%; max-width: 560px; aspect-ratio: 1; border-radius: 24px;
   transform: rotate(5deg);
   box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
-/* Full-width bottom bar (real markup: .np-bottom-bar#npBottomBar, sibling of .np-body,
-   unstyled anywhere else): collapse chevron + wide seek + shuffle + white transport
-   pill + repeat + heart + mute + volume + EQ + download, left to right. */
+
 #nowPlaying .np-bottom-bar, .now-playing .np-bottom-bar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; align-items: center; gap: 12px; padding: 0 40px 24px;
@@ -453,7 +435,7 @@
 }
 #nowPlaying .np-bottom-bar .np-heart.liked, .now-playing .np-bottom-bar .np-heart.liked { color: #FF5C7A; }
 #nowPlaying .np-bottom-bar .np-heart.liked svg, .now-playing .np-bottom-bar .np-heart.liked svg { fill: #FF5C7A; }
-/* White-pill transport (156px) + white-fill progress */
+
 #nowPlaying .np-transport, .now-playing .np-transport {
   background: #fff; border-radius: 22px; width: 156px; height: 64px; padding: 0 6px; gap: 0;
   justify-content: center; margin-top: 0; flex: none;
@@ -467,27 +449,25 @@
 #nowPlaying #npFill, .now-playing #npFill { background: #fff; }
 #nowPlaying .np-seek .np-track::before, .now-playing .np-seek .np-track::before { background: rgba(0, 0, 0, 0.25); }
 #nowPlaying .np-times, .now-playing .np-times { color: rgba(255, 255, 255, 0.7); }
-/* NP chrome: collapse chevron = 52px dark circle; keep viz picker + extras subtle */
+
 #nowPlaying #npClose, .now-playing #npClose {
   width: 52px; height: 52px; border-radius: 50%; background: rgba(0, 0, 0, 0.35);
   color: #fff; flex: none;
 }
-/* Queue/Similar rows in NP panel: same 56px geometry as search song rows */
+
 #nowPlaying .q-row, .now-playing .q-row { min-height: 56px; }
 #nowPlaying .q-row img, .now-playing .q-row img { width: 48px; height: 48px; border-radius: 10px; }
 
-/* ---------- Album (§7) ---------- */
-/* Real markup: .detail-cols > .detail-left + .detail-right (album + playlist share it).
-   Artist view still uses .page-hero — its rules below are the fallback for that view. */
+
 @media (min-width: 901px) {
   .detail-cols { display: grid; grid-template-columns: 410px minmax(0, 1fr); column-gap: 48px; align-items: start; }
 }
-/* Detail page bg: near-black with cover tint at top fading to ground */
+
 #view:has(.detail-cols) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--cover-color) 32%, transparent), var(--ground) 45%);
   border-radius: 24px;
 }
-/* Left column: cover 300x300 radius 16; "Album · YYYY" 13 muted; title 64px w900 */
+
 .detail-left { display: flex; flex-direction: column; align-items: flex-start; }
 .detail-cover { width: 300px; height: 300px; border-radius: 16px; object-fit: cover; flex: none; }
 .detail-kicker { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 20px; }
@@ -508,7 +488,7 @@
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 .detail-actions .detail-round-btn.liked { color: var(--heart); }
-/* Artist view fallback (still .page-hero): same geometry */
+
 .page-hero .hero-cover { width: 300px; height: 300px; border-radius: 16px; object-fit: cover; flex: none; }
 .page-hero .hero-kicker { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 20px; }
 .page-hero .hero-title {
@@ -528,11 +508,11 @@
   width: 48px; height: 48px; border-radius: 50%; background: var(--raised);
   color: var(--ink); border: 1px solid var(--line);
 }
-/* Tracks header: "Tracks" 20px w700 + "N tracks · M min" 13 muted right */
+
 .detail-tracks-head, .tracks-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 6px; }
 .detail-tracks-head h2, .tracks-head h2, .tracks-head .tracks-title { font-size: 20px; font-weight: 700; }
 .detail-tracks-head span, .tracks-head .tracks-meta { font-size: 13px; color: var(--muted); }
-/* Track rows ~52px; number 14 muted w32; title 15 w600 + feat 13 muted; dur right */
+
 .detail-row, .track-table .tt-row { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px; cursor: pointer; }
 .detail-row .detail-num, .track-table .tt-num { font-size: 14px; color: var(--muted); width: 32px; flex: none; }
 .detail-row .detail-row-meta, .track-table .tt-name { min-width: 0; flex: 1; }
@@ -542,11 +522,10 @@
 .detail-row:hover, .track-table .tt-row:hover { background: var(--surface); border-radius: 10px; }
 .detail-row.playing .detail-row-title, .track-table .tt-row.playing .tt-name { color: var(--accent); }
 .detail-row .eq-bars i, .track-table .eq-bars i { background: var(--accent); }
-/* Rows below fold fade out */
+
 .detail-right { -webkit-mask-image: linear-gradient(180deg, #000 88%, transparent 100%); mask-image: linear-gradient(180deg, #000 88%, transparent 100%); }
 
-/* ---------- Playlist (§8) ---------- */
-/* Left color card (.pl-card): radius 28, bg cover color, padding 20 */
+
 .detail-left.pl-card, .playlist-layout .page-hero, .page-hero.playlist-layout {
   background: var(--cover-color); border-radius: 28px; padding: 20px;
   display: flex; flex-direction: column; align-items: flex-start; color: #fff;
@@ -569,7 +548,7 @@
   font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.12); color: #fff;
 }
-/* Playlist right: search pill + sort; table header + 64px rows */
+
 .pl-toolbar { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
 .pl-search {
   height: 40px; border-radius: 20px; background: var(--raised); border: 1px solid var(--line);
@@ -601,7 +580,7 @@
 .pl-row .pl-dur { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pl-row.playing .pl-title { color: var(--accent); }
 
-/* ---------- Coverflow (§9) ---------- */
+
 .cf-stage, #cfStage {
   background: linear-gradient(180deg, var(--cover-color), var(--ground) 60%);
   border-radius: 24px; perspective: 1200px;
@@ -617,14 +596,14 @@
 }
 .cf-tabs button.active { background: #F7F7F8; color: #0B0B0D; }
 .cf-tabs button .count { font-size: 13px; font-weight: 500; opacity: 0.7; margin-left: 6px; }
-/* Center cover ~380px; side covers darker + smaller; reflections below */
+
 .cf-card { width: 380px; position: relative; }
 .cf-card img {
   width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px;
   -webkit-box-reflect: below 10px linear-gradient(transparent 62%, rgba(0, 0, 0, 0.4));
 }
 .cf-card.active img { box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55); }
-/* Center cover: white circle play/pause 72px overlay (real button, icon swapped by JS) */
+
 .cf-card .cf-center-play { display: none; }
 .cf-card.active .cf-center-play {
   display: flex; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
@@ -633,23 +612,22 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 .cf-card.active .cf-center-play svg { width: 28px; height: 28px; }
-/* Caption below the stage (real markup: .cf-caption, not per-card title) */
+
 .cf-caption { text-align: center; }
 .cf-caption-title { font-size: 28px; font-weight: 800; text-align: center; margin-top: 24px; }
 .cf-caption-artist { font-size: 14px; color: var(--muted); text-align: center; margin-top: 4px; }
 .cf-floor { height: 80px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent); }
 .cf-hint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
 
-/* ---------- Mobile (§10) ---------- */
+
 @media (max-width: 900px) {
-  /* Home: hero stacks 1 col, greeting 32px, small cards 1 col */
+  
   .home-greet, h1.home-greet { font-size: 32px; }
   .home-hero, .hero-row { flex-direction: column; }
   .hero-card, .daily-mix, .personal-radio, .hero-daily, .hero-radio { flex: none; width: 100%; height: auto; min-height: 180px; }
   .home-mini, .mini-cards, .hero-minis { flex-direction: column; }
   .mini-card, .home-mini-card, .hero-mini { flex: none; width: 100%; }
-  /* Library: tabs scroll, timeline hidden, spines scroll horizontally (real markup
-     is spines in .lib-shelf — no 2-col grid of spines), expanded card full width */
+  
   .lib-count-tabs, .lib-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .lib-count-tabs::-webkit-scrollbar, .lib-tabs::-webkit-scrollbar { display: none; }
   .lib-timeline { display: none; }
@@ -657,11 +635,11 @@
   .lib-spine { flex: 0 0 64px; min-height: 380px; }
   .lib-expanded-card { width: 100%; min-height: 0; }
   .lib-expanded-card .lib-cover { width: 100%; height: auto; aspect-ratio: 1; }
-  /* Search: bar 48px, single column, albums grid 2 cols */
+  
   #gooeySearch .gooey-search-tabs-bar { height: 48px; border-radius: 24px; }
   .search-cols, .res-two-col { grid-template-columns: minmax(0, 1fr); }
   .sr-albums .card-grid, .res-albums-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* NP: cover (right col) above lyrics (left col), cover ~300px tilt 3deg, active lyric 28px */
+  
   #nowPlaying .np-body, .now-playing .np-body { flex-direction: column; overflow-y: auto; padding: 70px 20px 150px; }
   #nowPlaying .np-right-col, .now-playing .np-right-col { order: 1; width: 100%; max-width: 340px; margin: 0 auto; }
   #nowPlaying .np-left-col, .now-playing .np-left-col { order: 2; width: 100%; flex: none; padding-top: 0; }
@@ -678,7 +656,7 @@
   #nowPlaying .np-bottom-bar #npDownload, .now-playing .np-bottom-bar #npDownload,
   #nowPlaying .np-bottom-bar #npShuffle, .now-playing .np-bottom-bar #npShuffle,
   #nowPlaying .np-bottom-bar #npRepeat, .now-playing .np-bottom-bar #npRepeat { display: none; }
-  /* Album/Playlist: left column stacks above track list */
+  
   .detail-cols { display: block; }
   .detail-left { margin-bottom: 24px; }
   .detail-cover { width: 100%; max-width: 300px; height: auto; aspect-ratio: 1; }
@@ -687,12 +665,12 @@
   .page-hero .hero-cover { width: 100%; max-width: 300px; height: auto; aspect-ratio: 1; }
   .page-hero .hero-title { font-size: 40px; }
   .playlist-layout .page-hero, .page-hero.playlist-layout { width: 100%; border-radius: 24px; }
-  /* Coverflow: center ~280px */
+  
   .cf-card { width: 280px; }
   .cf-caption-title { font-size: 22px; }
 }
 @media (max-width: 420px) {
-  /* Mini player: Now 148 + Progress 96 + Controls 120 + gaps 12 = <=376px */
+  
   #miniPlayer .mp-now, .miniplayer .mp-now { width: 148px; }
   #miniPlayer .mp-progress, .miniplayer .mp-progress { width: 96px; }
   #miniPlayer .mp-controls, .miniplayer .mp-controls { width: 120px; }
