@@ -186,8 +186,11 @@ class ResolveLiveTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         d = r.get_json()
         self.assertTrue(d)
-        self.assertEqual(d[0]["name"], "Starboy (feat. Daft Punk)")
-        self.assertTrue(d[0]["id"].startswith("am:"))
+        # Grouped search (2026-12-09): {songs, albums, artists, topQuery}.
+        self.assertEqual(d["songs"][0]["name"], "Starboy (feat. Daft Punk)")
+        self.assertTrue(d["songs"][0]["id"].startswith("am:"))
+        self.assertIn("albums", d)
+        self.assertIn("artists", d)
         r = self.c.get("/api/songs/am:1440870375")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json()["name"], "Starboy (feat. Daft Punk)")

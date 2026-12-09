@@ -299,6 +299,462 @@ def apple_get_artist(artist_id):
 
 
 # ---------------------------------------------------------------------------
+# Apple Music — iTunes RSS charts + genre browse (free, no key)
+# ---------------------------------------------------------------------------
+# RSS feed: https://itunes.apple.com/<cc>/rss/<topsongs|topalbums|
+# topmusicvideos>/limit=<n>/json — verified live 2026-12-09 (US songs,
+# albums, videos; IN songs; BD storefront returns an empty feed).
+# Genre list: .../WebObjects/MZStoreServices.woa/ws/genres?id=34 (live,
+# top-level subgenres carry their own rssUrls). Genre ids come from that
+# endpoint — never guessed. Curated Apple playlists need the MusicKit API
+# (paid developer token) — there is no free endpoint for them, so browse
+# is charts + genres only, honestly labelled.
+# ---------------------------------------------------------------------------
+
+_CHART_KINDS = {"songs": "topsongs", "albums": "topalbums", "videos": "topmusicvideos"}
+_GENRE_CACHE = {"at": 0.0, "data": None}
+_GENRE_TTL = 3600
+
+
+def _rss_get(url):
+    """GET an iTunes RSS JSON feed — one retry on 5xx/timeout."""
+    last_err = None
+    for attempt in range(2):
+        try:
+            r = requests.get(url, headers=UA, timeout=15)
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:
+            last_err = e
+            print(f"iTunes RSS failed (attempt {attempt + 1}): {e}")
+            time.sleep(1)
+    raise UpstreamError(f"iTunes RSS request failed: {last_err}")
+
+
+def _rss_image(images):
+    """Largest im:image rendition; mzstatic 170x170 -> 600x600 (same image)."""
+    best = ""
+    for im in (images or []):
+        label = str((im or {}).get("label", "") or "")
+        if label:
+            best = label
+    if not best:
+        return ""
+    return best.replace("170x170bb.png", "600x600bb.png") \
+               .replace("170x170bb.jpg", "600x600bb.jpg")
+
+
+def _links(entry):
+    """RSS link is a list for songs/videos but a single dict for albums."""
+    link = (entry or {}).get("link")
+    if isinstance(link, dict):
+        return [link]
+    if isinstance(link, list):
+        return [x for x in link if isinstance(x, dict)]
+    return []
+
+
+def _label(obj):
+    """{"label": "..."} -> the label; anything else -> "" (RSS fields
+    are dicts, but a stray string must not crash the parse)."""
+    if isinstance(obj, dict):
+        return str(obj.get("label", "") or "")
+    return ""
+
+
+def _rss_ids(entry):
+    """Track/collection ids from an RSS entry (im:id + album link ?i=)."""
+    ids = {}
+    im_id = ((entry.get("id") or {}).get("attributes") or {}).get("im:id", "")
+    if str(im_id or "").isdigit():
+        ids["im_id"] = str(im_id)
+    for link in _links(entry):
+        href = str(((link or {}).get("attributes") or {}).get("href", "") or "")
+        if not href:
+            continue
+        m = re.search(r"/album/[^/]+/(\d+)", href)
+        if m:
+            ids.setdefault("collection_id", m.group(1))
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+        if q.get("i", [None])[0] and str(q["i"][0]).isdigit():
+            ids.setdefault("track_id", str(q["i"][0]))
+    return ids
+
+
+def _norm_rss_entry(entry, rank, kind):
+    """One RSS feed.entry -> chart dict (preview filled in later for songs)."""
+    if not isinstance(entry, dict):
+        return None
+    name = _label(entry.get("im:name"))
+    if not name:
+        return None
+    artist = _label(entry.get("im:artist"))
+    if not artist:
+        title = _label(entry.get("title"))
+        if " - " in title:
+            artist = title.split(" - ", 1)[1].strip()
+    ids = _rss_ids(entry)
+    coll = entry.get("im:collection") or {}
+    coll_name = _label(coll.get("im:name")) if isinstance(coll, dict) else ""
+    item_count = _label(entry.get("im:itemCount"))
+    url = ""
+    for link in _links(entry):
+        attrs = (link or {}).get("attributes") or {}
+        if attrs.get("rel") == "alternate":
+            url = str(attrs.get("href", "") or "")
+            break
+    if kind == "albums":
+        cid = ids.get("collection_id") or ids.get("im_id")
+        eid = f"am:{cid}" if cid else ""
+    else:
+        tid = ids.get("track_id") or ids.get("im_id")
+        eid = f"am:{tid}" if tid else ""
+    return {
+        "rank": rank,
+        "id": eid,
+        "name": name,
+        "artist": artist or "Unknown Artist",
+        "album": coll_name if kind == "songs" else name,
+        "albumId": f"am:{ids['collection_id']}" if ids.get("collection_id") else "",
+        "artistId": "",
+        "duration": "",
+        "year": "",
+        "play_url": "",
+        "preview_url": "",
+        "audio_source": "apple-preview" if kind == "songs" else "",
+        "source": "apple",
+        "image": _rss_image(entry.get("im:image")) or "/static/default-album.png",
+        "url": url,
+        "track_count": int(item_count) if str(item_count).isdigit() else 0,
+    }
+
+
+def _enrich_song_previews(entries):
+    """One batched iTunes lookup fills previewUrl + duration for chart songs."""
+    tids = [e["id"][3:] for e in entries if e.get("id", "").startswith("am:") and e["id"][3:].isdigit()]
+    if not tids:
+        return entries
+    try:
+        d = _itunes(("/lookup", {"id": ",".join(tids), "entity": "song"}))
+    except Exception as e:
+        print(f"Apple chart preview enrichment failed: {e}")
+        return entries
+    by_id = {}
+    for r in (d.get("results") or []):
+        if r.get("wrapperType") == "track" and r.get("trackId"):
+            by_id[str(r["trackId"])] = r
+    for e in entries:
+        r = by_id.get(e["id"][3:])
+        if r:
+            e["preview_url"] = str(r.get("previewUrl", "") or "")
+            e["duration"] = str(int(r.get("trackTimeMillis", 0) or 0) // 1000)
+            rd = str(r.get("releaseDate", "") or "")
+            e["year"] = rd[:4]
+            e["artistId"] = f"am:{r['artistId']}" if r.get("artistId") else ""
+    return entries
+
+
+def _feed_entries(feed):
+    """feed.entry is a list normally, a single dict when 1 entry."""
+    raw = (feed.get("feed") or {}).get("entry") or []
+    if isinstance(raw, dict):
+        return [raw]
+    return [x for x in raw if isinstance(x, dict)]
+
+
+def apple_charts(kind="songs", country="us", limit=10):
+    """iTunes RSS top chart. kind=songs|albums|videos; country=2-letter
+    storefront (bd returns an empty feed — reported, not faked);
+    limit=10|25|50 (RSS caps at 100, we clamp to 50)."""
+    if kind not in _CHART_KINDS:
+        raise ValueError("kind must be songs, albums or videos")
+    cc = str(country or "us").strip().lower()
+    if not re.fullmatch(r"[a-z]{2}", cc):
+        raise ValueError("country must be a 2-letter storefront code")
+    limit = max(1, min(int(limit), 50))
+    key = f"am:chart:{kind}:{cc}:{limit}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    feed = _rss_get(f"{ITUNES}/{cc}/rss/{_CHART_KINDS[kind]}/limit={limit}/json")
+    raw = _feed_entries(feed)
+    entries = [e for e in (_norm_rss_entry(x, i + 1, kind) for i, x in enumerate(raw)) if e]
+    if kind == "songs":
+        entries = _enrich_song_previews(entries)
+    out = {"kind": kind, "country": cc, "limit": limit, "entries": entries,
+           "source": "itunes-rss",
+           "note": ("No iTunes chart for this storefront — try country=us."
+                    if not entries else "")}
+    _cache_put(key, out)
+    return out
+
+
+def apple_genres():
+    """Top-level iTunes music genres, live from the genres endpoint
+    (id + name only — subgenres are not exposed here)."""
+    if _GENRE_CACHE["data"] and time.time() - _GENRE_CACHE["at"] < _GENRE_TTL:
+        return _GENRE_CACHE["data"]
+    r = requests.get(ITUNES + "/WebObjects/MZStoreServices.woa/ws/genres?id=34",
+                     headers=UA, timeout=15)
+    r.raise_for_status()
+    subs = (r.json().get("34") or {}).get("subgenres") or {}
+    out = [{"id": str(v.get("id", "")), "name": str(v.get("name", ""))}
+           for v in subs.values() if v.get("id") and v.get("name")]
+    _GENRE_CACHE["data"], _GENRE_CACHE["at"] = out, time.time()
+    return out
+
+
+def apple_genre_charts(genre_id, limit=10):
+    """Top songs + top albums for one genre (id must be a live genre id)."""
+    gid = str(genre_id or "").strip()
+    genres = {g["id"]: g["name"] for g in apple_genres()}
+    if gid not in genres:
+        return None
+    limit = max(1, min(int(limit), 50))
+    key = f"am:genre:{gid}:{limit}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    songs = _rss_get(f"{ITUNES}/us/rss/topsongs/limit={limit}/genre={gid}/json")
+    albums = _rss_get(f"{ITUNES}/us/rss/topalbums/limit={limit}/genre={gid}/json")
+    s_raw = _feed_entries(songs)
+    a_raw = _feed_entries(albums)
+    s_entries = [e for e in (_norm_rss_entry(x, i + 1, "songs") for i, x in enumerate(s_raw)) if e]
+    a_entries = [e for e in (_norm_rss_entry(x, i + 1, "albums") for i, x in enumerate(a_raw)) if e]
+    out = {"genre": {"id": gid, "name": genres[gid]}, "country": "us",
+           "songs": _enrich_song_previews(s_entries), "albums": a_entries,
+           "source": "itunes-rss"}
+    _cache_put(key, out)
+    return out
+
+
+def apple_browse(limit=10):
+    """Browse = genre list + US top songs/albums (curated playlists are
+    MusicKit-only — not faked here)."""
+    limit = max(1, min(int(limit), 25))
+    key = f"am:browse:{limit}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    charts = apple_charts("songs", "us", limit)
+    albums = apple_charts("albums", "us", limit)
+    out = {"genres": apple_genres(),
+           "top_songs": charts.get("entries") or [],
+           "top_albums": albums.get("entries") or [],
+           "country": "us",
+           "playlists_available": False,
+           "note": ("Apple Music curated playlists need the MusicKit API "
+                    "(paid developer token) — no free endpoint returns them.")}
+    _cache_put(key, out)
+    return out
+
+
+def apple_search_all(query, limit=10):
+    """iTunes search, grouped: tracks + albums + artists in parallel.
+    Reuses apple_search_tracks for songs (no duplicate track code)."""
+    from concurrent.futures import ThreadPoolExecutor
+    q = (query or "").strip()
+    if not q:
+        return {"songs": [], "albums": [], "artists": [], "topQuery": []}
+    key = f"am:searchall:{q.lower()}:{limit}"
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+
+    def _albums():
+        try:
+            d = _itunes(("/search", {"term": q, "media": "music",
+                                     "entity": "album", "limit": limit}))
+        except Exception as e:
+            print(f"Apple album search failed: {e}")
+            return []
+        out = []
+        for r in (d.get("results") or []):
+            cid = r.get("collectionId")
+            if not cid:
+                continue
+            rd = str(r.get("releaseDate", "") or "")
+            out.append({"id": f"am:{cid}", "name": str(r.get("collectionName", "")),
+                        "artist": str(r.get("artistName", "") or "Unknown Artist"),
+                        "image": _apple_artwork(r.get("artworkUrl100", "")),
+                        "year": rd[:4],
+                        "track_count": int(r.get("trackCount", 0) or 0),
+                        "url": str(r.get("collectionViewUrl", "") or ""),
+                        "source": "apple"})
+        return out
+
+    def _artists():
+        try:
+            d = _itunes(("/search", {"term": q, "media": "music",
+                                     "entity": "musicArtist", "limit": limit}))
+        except Exception as e:
+            print(f"Apple artist search failed: {e}")
+            return []
+        out = []
+        for r in (d.get("results") or []):
+            aid = r.get("artistId")
+            if not aid:
+                continue
+            out.append({"id": f"am:{aid}", "name": str(r.get("artistName", "")),
+                        "artist": str(r.get("artistName", "")),
+                        "image": "", "genre": str(r.get("primaryGenreName", "") or ""),
+                        "url": str(r.get("artistLinkUrl", "") or ""),
+                        "source": "apple"})
+        return out
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        f_songs = ex.submit(apple_search_tracks, q, limit)
+        f_albums = ex.submit(_albums)
+        f_artists = ex.submit(_artists)
+        songs = f_songs.result() or []
+        albums = f_albums.result() or []
+        artists = f_artists.result() or []
+    out = {"songs": songs, "albums": albums, "artists": artists,
+           "topQuery": [dict(songs[0], type="song")] if songs else [],
+           "sectionsOrder": ["topQuery", "songs", "albums", "artists"]}
+    _cache_put(key, out)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Apple Music Radio — live stations via TuneIn's public OPML (no key)
+# ---------------------------------------------------------------------------
+# REA 2026-12-09, all verified live from this VM:
+# - music.apple.com/us/radio lists the 6 live stations with real ids:
+#   Apple Music 1 ra.978194965, Hits ra.1498155548, Country ra.1498157166,
+#   Música Uno ra.1740613864, Club ra.1740613859, Chill ra.1740614260.
+# - amp-api.music.apple.com without a developer token -> 401 (paid only);
+#   Apple sign-in is also required on music.apple.com itself. No token or
+#   cookie is collected or used here.
+# - TuneIn (Apple's 2025-08-27 distribution partner) carries all 6
+#   stations free, no sign-in: station ids s345732 / s345724 / s345725 /
+#   s345727 / s345726 / s345733 (verified via tunein.com search pages +
+#   api.radiotime.com profiles).
+# - GET opml.radiotime.com/Tune.ashx?id=<s-id>&partnerId=RadioTime
+#   &formats=mp3,aac,hls&render=json returns a real Apple HLS master
+#   playlist (itsliveradio.apple.com/.../index-cmaf.m3u8?accessKey=...,
+#   64kbps, verified 200 + #EXTM3U for all 6 stations). The accessKey is
+#   signed + short-lived, so the stream URL is resolved FRESH on every
+#   play (never cached, never hardcoded) — same pattern as SoundCloud.
+# - No show/episode data is available free: show info comes only from
+#   the station description + the TuneIn now-playing field (best-effort).
+# ---------------------------------------------------------------------------
+
+TUNEIN_TUNE = "https://opml.radiotime.com/Tune.ashx"
+
+APPLE_RADIO_STATIONS = [
+    {"id": "apple-music-1", "name": "Apple Music 1",
+     "tagline": "The new music that matters.",
+     "description": ("Apple Music 1 is the center for pop culture conversation and "
+                     "artist-led programming — a global destination for artists to "
+                     "release new music, break news, and speak directly to fans."),
+     "apple_station_id": "ra.978194965", "tunein_id": "s345732",
+     "image": "https://cdn-profiles.tunein.com/s345732/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-music-1/ra.978194965"},
+    {"id": "apple-music-hits", "name": "Apple Music Hits",
+     "tagline": "The sounds of the season.",
+     "description": ("Apple Music Hits offers a full catalog of music that fans know "
+                     "and love from the '80s, '90s and 2000s."),
+     "apple_station_id": "ra.1498155548", "tunein_id": "s345724",
+     "image": "https://cdn-profiles.tunein.com/s345724/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-music-hits/ra.1498155548"},
+    {"id": "apple-music-country", "name": "Apple Music Country",
+     "tagline": "Where it sounds like home.",
+     "description": ("As country music grows into a diverse, global force, Apple "
+                     "Music Country is its definitive home."),
+     "apple_station_id": "ra.1498157166", "tunein_id": "s345725",
+     "image": "https://cdn-profiles.tunein.com/s345725/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-music-country/ra.1498157166"},
+    {"id": "apple-musica-uno", "name": "Apple Música Uno",
+     "tagline": "Latin music's new home.",
+     "description": ("A celebration of Latin music's diversity, from reggaetón to "
+                     "Música Mexicana."),
+     "apple_station_id": "ra.1740613864", "tunein_id": "s345727",
+     "image": "https://cdn-profiles.tunein.com/s345727/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-m%C3%BAsica-uno/ra.1740613864"},
+    {"id": "apple-music-club", "name": "Apple Music Club",
+     "tagline": "Where the mix never ends.",
+     "description": ("Apple Music Club is a sonic space for anyone who loves dance "
+                     "and electronic music, curating global DJ mixes and club culture."),
+     "apple_station_id": "ra.1740613859", "tunein_id": "s345726",
+     "image": "https://cdn-profiles.tunein.com/s345726/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-music-club/ra.1740613859"},
+    {"id": "apple-music-chill", "name": "Apple Music Chill",
+     "tagline": "Listen and let go.",
+     "description": ("Apple Music Chill is an escape, a refuge, a sanctuary in sound."),
+     "apple_station_id": "ra.1740614260", "tunein_id": "s345733",
+     "image": "https://cdn-profiles.tunein.com/s345733/images/logod.png",
+     "url": "https://music.apple.com/us/station/apple-music-chill/ra.1740614260"},
+]
+
+
+def apple_radio_stations():
+    """The 6 live Apple Music radio stations (verified metadata only —
+    stream URLs are resolved fresh per play, never stored here)."""
+    return [dict(s, live=True, audio_kind="live",
+                 stream_endpoint=f"/api/apple/radio/{s['id']}/stream",
+                 note="Live radio via TuneIn (Apple's free distribution "
+                      "partner) — no Apple Music subscription needed.")
+            for s in APPLE_RADIO_STATIONS]
+
+
+def apple_radio_station(station_id):
+    for s in APPLE_RADIO_STATIONS:
+        if s["id"] == str(station_id or "").strip().lower():
+            return dict(s, live=True, audio_kind="live",
+                        stream_endpoint=f"/api/apple/radio/{s['id']}/stream")
+    return None
+
+
+def apple_radio_stream_url(station_id):
+    """Fresh signed HLS URL for a station, via TuneIn's public OPML.
+    Returns None when TuneIn cannot serve it right now (no fake URL)."""
+    st = apple_radio_station(station_id)
+    if not st:
+        return None
+    try:
+        r = requests.get(TUNEIN_TUNE,
+                         params={"id": st["tunein_id"], "partnerId": "RadioTime",
+                                 "formats": "mp3,aac,hls", "render": "json"},
+                         headers=UA, timeout=15)
+        r.raise_for_status()
+        body = (r.json() or {}).get("body") or []
+        for el in body:
+            if (el or {}).get("element") == "audio" and "m3u8" in str(el.get("url", "")):
+                return str(el["url"])
+        # Fallback: any audio element that is not the notcompatible stub.
+        for el in body:
+            url = str((el or {}).get("url", "") or "")
+            if url and "notcompatible" not in url:
+                return url
+        return None
+    except Exception as e:
+        print(f"Apple radio stream resolve failed ({station_id}): {e}")
+        return None
+
+
+def apple_radio_now_playing(station_id):
+    """Best-effort now-playing text from TuneIn's public OPML search
+    (no free Apple endpoint exposes the live schedule)."""
+    st = apple_radio_station(station_id)
+    if not st:
+        return ""
+    try:
+        r = requests.get("https://opml.radiotime.com/Search.ashx",
+                         params={"query": st["name"]}, headers=UA, timeout=15)
+        if r.status_code != 200:
+            return ""
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(r.text)
+        for el in root.iter("outline"):
+            if el.get("guide_id") == st["tunein_id"]:
+                return str(el.get("playing") or el.get("subtext") or "")
+    except Exception as e:
+        print(f"Apple radio now-playing failed ({station_id}): {e}")
+    return ""
+
+
+# ---------------------------------------------------------------------------
 # SoundCloud — public api-v2, client_id discovered live from a public page
 # ---------------------------------------------------------------------------
 

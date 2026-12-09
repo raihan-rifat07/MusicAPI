@@ -1392,3 +1392,19 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
   .abb-hill, .abb-btn { transition: none; }
   .abb-droplet.droplet-go { animation: none; }
 }
+
+/* Apple Music radio / charts / browse (Explore) — reuses .track-card /
+   .chip / .shelf; only the LIVE badge + note are new. */
+.card-cover { position: relative; }
+.am-live {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  background: #e5484d; color: #fff; font-size: 10px; font-weight: 800;
+  letter-spacing: .08em; padding: 3px 7px; border-radius: 999px;
+  pointer-events: none;
+}
+.am-note {
+  color: var(--muted); font-size: 12px; line-height: 1.5;
+  padding: 4px 4px 18px; max-width: 640px;
+}
+.am-genre-head { margin: 14px 0 4px; }
+.am-genre-head .shelf-title { font-size: 16px; }

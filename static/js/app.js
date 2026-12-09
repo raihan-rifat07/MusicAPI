@@ -1309,6 +1309,86 @@ async function loadSpotifyCharts() {
   } catch (e) { console.warn('spotify charts failed', e); }
   state.spotifyChartsLoading = false;
 }
+/* ---------------- Apple Music: live radio + charts + browse ----------------
+   All data is live from the free iTunes RSS/Search APIs (charts, genres)
+   and TuneIn's public OPML (radio streams, resolved fresh per play).
+   No fake playlists: curated Apple playlists need a paid MusicKit token,
+   so Browse shows genres + charts only, labelled as such. */
+async function loadAppleRadio() {
+  if (state.appleRadio || state.appleRadioLoading) return;
+  state.appleRadioLoading = true;
+  try {
+    const d = await api('/api/apple/radio');
+    state.appleRadio = Array.isArray(d) ? d : [];
+    if (state.route.type === 'explore') renderView();
+  } catch (e) { console.warn('apple radio failed', e); }
+  state.appleRadioLoading = false;
+}
+async function loadAppleCharts() {
+  if (state.appleCharts || state.appleChartsLoading) return;
+  state.appleChartsLoading = true;
+  try {
+    const d = await api('/api/apple/charts?kind=songs&country=us&limit=10');
+    state.appleCharts = d && Array.isArray(d.entries) ? d.entries : [];
+    if (state.route.type === 'explore') renderView();
+  } catch (e) { console.warn('apple charts failed', e); }
+  state.appleChartsLoading = false;
+}
+async function loadAppleBrowse() {
+  if (state.appleBrowse || state.appleBrowseLoading) return;
+  state.appleBrowseLoading = true;
+  try {
+    const d = await api('/api/apple/browse?limit=10');
+    state.appleBrowse = d || null;
+    if (state.route.type === 'explore') renderView();
+  } catch (e) { console.warn('apple browse failed', e); }
+  state.appleBrowseLoading = false;
+}
+/* Play a live Apple Music radio station. The track's play_url is our own
+   /api/apple/radio/<id>/stream endpoint, which 302s to a freshly resolved
+   signed HLS URL — the existing HLS path (loadAudioUrl + hls.js) plays it.
+   duration 0 = live stream (no seek bar meaning); title carries LIVE. */
+function playAppleRadio(id) {
+  const st = (state.appleRadio || []).find((s) => s.id === id);
+  if (!st) return;
+  const t = { id: 'amr:' + st.id, name: st.name, artist: (st.tagline || 'Apple Music Radio') + ' • LIVE',
+    album: '', image: st.image, duration: 0, play_url: st.stream_endpoint,
+    preview_url: '', audio_source: 'apple-radio-live', source: 'apple' };
+  indexTracks([t]);
+  playTrack(t, [t], 0);
+  toast('Playing ' + st.name + ' — live radio', 'success');
+}
+function appleRadioCardsHTML() {
+  const list = state.appleRadio || [];
+  return list.map((st) => {
+    const playing = state.playing && state.playing.id === 'amr:' + st.id;
+    return `<div class="track-card card${playing ? ' playing' : ''}" onclick="playAppleRadio('${esc(st.id)}')" role="button" tabindex="0">
+      <div class="card-cover"><img src="${esc(st.image || '')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${PH}'"><span class="am-live">LIVE</span><button class="card-play" aria-label="Play ${esc(st.name)}" onclick="event.stopPropagation();playAppleRadio('${esc(st.id)}')">${ic(playing && state.isPlaying ? 'pause' : 'play', 18)}</button></div>
+      <div class="card-title">${esc(st.name)}</div>
+      <div class="card-sub">${esc(st.tagline || 'Apple Music Radio')}</div>
+    </div>`;
+  }).join('');
+}
+async function loadAppleGenre(id, name) {
+  const box = $('#appleGenreBox');
+  if (box) box.innerHTML = `<div class="loading">${ic('music', 22)}<span>Loading ${esc(name)}…</span></div>`;
+  try {
+    const d = await api('/api/apple/browse/genre/' + encodeURIComponent(id) + '?limit=10');
+    state.appleGenre = d;
+    state.appleGenreName = name;
+    if (state.route.type === 'explore') renderView();
+  } catch (e) { if (box) box.innerHTML = ''; toast('Could not load genre', 'error'); }
+}
+function appleGenreBoxHTML() {
+  const d = state.appleGenre;
+  if (!d) return '';
+  const songs = (d.songs || []).map(normTrack);
+  if (songs.length) indexTracks(songs);
+  const albums = d.albums || [];
+  return `<div class="am-genre-head"><h3 class="shelf-title">${esc(state.appleGenreName || d.genre.name)} — Top Songs</h3></div>
+    ${songs.length ? trackTableHTML(songs, { context: true }) : '<div class="empty-s">No songs in this genre chart.</div>'}
+    ${albums.length ? shelfHTML('Top Albums', albums.map((t) => cardHTML(t, 'album')).join('')) : ''}`;
+}
 function greeting() {
   const h = new Date().getHours();
   if (h < 12) return 'Good morning';
@@ -1476,6 +1556,29 @@ function renderExplore(v) {
     if (nr.length) html += shelfHTML('Fresh releases', nr.map((t) => cardHTML(t, 'song')).join(''));
   } else {
     html += `<div class="loading">${ic('music', 22)}<span>Loading…</span></div>`;
+  }
+  // Apple Music (free iTunes RSS + TuneIn radio) — always shown, even
+  // before JioSaavn discover loads: live radio, US top-10 chart, genres.
+  loadAppleRadio();
+  loadAppleCharts();
+  loadAppleBrowse();
+  if ((state.appleRadio || []).length) {
+    html += shelfHTML('Apple Music Radio — Live', appleRadioCardsHTML(), 'Free · no subscription · via TuneIn');
+  }
+  if ((state.appleCharts || []).length) {
+    const ch = state.appleCharts.map(normTrack);
+    indexTracks(ch);
+    html += `<section class="shelf"><div class="shelf-head"><h2 class="shelf-title">Apple Top Songs — US</h2><span class="shelf-sub">iTunes chart · 30s previews</span></div>${trackTableHTML(ch, { context: true })}</section>`;
+  }
+  const br = state.appleBrowse;
+  if (br && (br.genres || []).length) {
+    const show = br.genres.filter((g) => ['Pop', 'Rock', 'Hip-Hop/Rap', 'R&B/Soul', 'Country', 'Electronic', 'Dance', 'Latin', 'Jazz', 'Classical', 'Alternative', 'Korean'].includes(g.name));
+    html += `<section class="shelf"><div class="shelf-head"><h2 class="shelf-title">Browse Apple Music by Genre</h2><span class="shelf-sub">iTunes genre charts</span></div>
+      <div class="mood-chips">${show.map((g) => `<button class="chip${state.appleGenre && state.appleGenre.genre.id === g.id ? ' active' : ''}" onclick="loadAppleGenre('${esc(g.id)}','${esc(g.name.replace(/'/g, "\\'"))}')">${esc(g.name)}</button>`).join('')}</div>
+      <div id="appleGenreBox">${appleGenreBoxHTML()}</div></section>`;
+  }
+  if (br) {
+    html += `<div class="am-note">Apple Music curated playlists need a paid MusicKit developer token — no free endpoint returns them, so Browse shows genre charts + radio instead.</div>`;
   }
   v.innerHTML = html;
 }
@@ -1696,18 +1799,18 @@ async function updateSuggest(q) {
    current search (if any) under the new source. */
 function sourceTabsHTML() {
   const src = state.source || 'both';
-  const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', gaana: 'Gaana', both: 'Both' };
-  return `<div class="mood-chips source-tabs" role="tablist" aria-label="Music source">${['jiosaavn', 'spotify', 'gaana', 'both'].map((s) => `<button class="chip${src === s ? ' active' : ''}" data-source="${s}" onclick="setSource('${s}')">${label[s]}</button>`).join('')}</div>`;
+  const label = { jiosaavn: 'JioSaavn', spotify: 'Spotify', gaana: 'Gaana', apple: 'Apple', both: 'Both' };
+  return `<div class="mood-chips source-tabs" role="tablist" aria-label="Music source">${['jiosaavn', 'spotify', 'gaana', 'apple', 'both'].map((s) => `<button class="chip${src === s ? ' active' : ''}" data-source="${s}" onclick="setSource('${s}')">${label[s]}</button>`).join('')}</div>`;
 }
 function setSource(s) {
-  if (!['jiosaavn', 'spotify', 'gaana', 'both'].includes(s)) return;
+  if (!['jiosaavn', 'spotify', 'gaana', 'apple', 'both'].includes(s)) return;
   state.source = s;
   try { store.set('source', s); } catch { }
   if (state.search.q) doSearch(state.search.q, true);
   else renderView();
 }
 function sourceLabel() {
-  return state.source === 'spotify' ? 'Spotify' : state.source === 'jiosaavn' ? 'JioSaavn' : state.source === 'gaana' ? 'Gaana' : 'JioSaavn + Spotify + Gaana';
+  return state.source === 'spotify' ? 'Spotify' : state.source === 'jiosaavn' ? 'JioSaavn' : state.source === 'gaana' ? 'Gaana' : state.source === 'apple' ? 'Apple Music' : 'JioSaavn + Spotify + Gaana';
 }
 function scopeTabsHTML() {
   const r = state.search.results;

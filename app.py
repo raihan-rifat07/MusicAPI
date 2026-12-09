@@ -136,10 +136,7 @@ def search_all():
         if source == "gaana":
             return jsonify(gaana_api.search_all(query))
         if source == "apple":
-            tracks = resolver_api.apple_search_tracks(query, limit=10)
-            return jsonify({"songs": tracks, "albums": [], "playlists": [],
-                            "artists": [], "topQuery": [dict(tracks[0], type="song")] if tracks else [],
-                            "sectionsOrder": ["topQuery", "songs"] if tracks else []})
+            return jsonify(resolver_api.apple_search_all(query, limit=10))
         if source == "soundcloud":
             tracks = resolver_api.sc_search_tracks(query, limit=10)
             return jsonify({"songs": tracks, "albums": [], "playlists": [],
@@ -569,13 +566,88 @@ def resolve_link():
 
 @app.route("/api/apple/search")
 def apple_search():
+    """Grouped Apple search: {songs, albums, artists, topQuery} — iTunes
+    Search API, free, no key (tracks + albums + artists in one call)."""
     query = request.args.get("query", "")
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     try:
-        return jsonify(resolver_api.apple_search_tracks(query, limit=10))
+        limit = min(int(request.args.get("limit", 10)), 25)
+        return jsonify(resolver_api.apple_search_all(query, limit=limit))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/apple/charts")
+def apple_charts():
+    """iTunes RSS top chart: ?kind=songs|albums|videos&country=us&limit=10.
+    Free, no key. Songs carry a 30s preview_url (one batched lookup)."""
+    kind = request.args.get("kind", "songs")
+    country = request.args.get("country", "us")
+    try:
+        limit = int(request.args.get("limit", 10))
+    except ValueError:
+        return jsonify({"error": "limit must be a number"}), 400
+    if limit not in (10, 25, 50):
+        limit = 10 if limit < 18 else (25 if limit < 38 else 50)
+    try:
+        return jsonify(resolver_api.apple_charts(kind, country, limit))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
+@app.route("/api/apple/browse")
+def apple_browse():
+    """Apple browse: live genre list + US top songs/albums (iTunes RSS).
+    Curated playlists are MusicKit-only — playlists_available=false,
+    no fake playlists."""
+    try:
+        limit = min(int(request.args.get("limit", 10)), 25)
+        return jsonify(resolver_api.apple_browse(limit=limit))
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
+@app.route("/api/apple/browse/genre/<genre_id>")
+def apple_browse_genre(genre_id):
+    """Top songs + top albums for one iTunes genre id (live genre list)."""
+    try:
+        limit = min(int(request.args.get("limit", 10)), 50)
+        data = resolver_api.apple_genre_charts(genre_id, limit=limit)
+        if data is None:
+            return jsonify({"error": "Unknown genre id — see /api/apple/browse"}), 404
+        return jsonify(data)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
+@app.route("/api/apple/radio")
+def apple_radio():
+    """The 6 live Apple Music radio stations (verified metadata; stream
+    URLs are resolved fresh per play, never stored). Free via TuneIn —
+    no Apple Music subscription, no token."""
+    return jsonify(resolver_api.apple_radio_stations())
+
+
+@app.route("/api/apple/radio/<station_id>")
+def apple_radio_one(station_id):
+    st = resolver_api.apple_radio_station(station_id)
+    if not st:
+        return jsonify({"error": "Unknown radio station"}), 404
+    st["now_playing"] = resolver_api.apple_radio_now_playing(station_id)
+    return jsonify(st)
+
+
+@app.route("/api/apple/radio/<station_id>/stream")
+def apple_radio_stream(station_id):
+    """302 to a freshly resolved signed HLS URL (TuneIn OPML, public,
+    no key). Resolved on every play — the accessKey is short-lived."""
+    url = resolver_api.apple_radio_stream_url(station_id)
+    if url:
+        return redirect(url, code=302)
+    return jsonify({"error": "Live radio stream unavailable right now"}), 404
 
 
 @app.route("/api/apple/track/<track_id>")
