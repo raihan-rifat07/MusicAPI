@@ -421,7 +421,7 @@ MusicAPI is designed to run without requiring user-provided API credentials.
 | SoundCloud (public api-v2) | Link-resolve + search; track/set/user metadata, full audio via encrypted-HLS transcodings (client_id discovered live from a public page) |
 | LiriQo | Synced lyrics, first source (10 providers, word/line/plain timing) — https://github.com/AlFarrizi-Studio/LiriQo |
 | LRCLib | Plain and synchronized lyrics (fallback when LiriQo misses) |
-| HolyArrs | Now Playing pixel-dither animation (pointer-lit film/music/play symbols + click rings) — values measured from the live hero effect at holyarrs.com/hero-effects.js and HolyArrs/app/frontend/src/lib/accounts/pixel-trail.ts; fresh implementation in `static/js/np-dither.js`, no code copied (HolyArrs is AGPL-3.0; MusicAPI is MIT) |
+| HolyArrs | Now Playing pixel-dither animation (pointer-lit film/music/play symbols + click rings) — values measured from the live hero effect at holyarrs.com/hero-effects.js and HolyArrs/app/frontend/src/lib/accounts/pixel-trail.ts; fresh implementation in `static/js/np-dither.js`, no code copied (HolyArrs is AGPL-3.0; MusicAPI is AGPL-3.0) |
 
 ### Environment Variables
 
@@ -795,8 +795,8 @@ Issues and pull requests are welcome. Keep changes focused: one feature or fix p
 ---
 
 ## License
-
-See the repository's `LICENSE` file for the applicable license terms.
+Copyright (C) 2026 Raihan A. (raihan-rifat07).
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See LICENSE for the full text.
 
 Third-party dependencies and included assets may be subject to their own license conditions.
 
