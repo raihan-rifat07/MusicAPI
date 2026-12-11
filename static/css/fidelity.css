@@ -95,6 +95,11 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 .hero-radio .hero-sub { color: rgba(255, 255, 255, 0.7); }
+/* Keep Daily Mix text clear of the fanned covers on the right
+   (mobile already reserves space via padding-right). */
+@media (min-width: 901px) {
+  .hero-daily .hero-title, .hero-daily .hero-sub { max-width: calc(100% - 225px); }
+}
 .hero-radio-top { display: flex; align-items: center; gap: 8px; }
 .hero-radio-top .hero-kicker { margin-bottom: 0; }
 
@@ -152,11 +157,13 @@
 .hero-mini-cover, .mini-card img, .home-mini-card img, .mini-card .mini-cover, .home-mini-card .mini-cover {
   width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none;
 }
-.hero-mini-meta, .mini-card .mini-meta, .home-mini-card .mini-meta { min-width: 0; flex: 1; }
+.hero-mini-meta, .mini-card .mini-meta, .home-mini-card .mini-meta { min-width: 0; flex: 1; display: block; }
 .hero-mini-title, .mini-card .mini-title, .home-mini-card .mini-title {
+  display: block;
   font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hero-mini-sub, .mini-card .mini-sub, .home-mini-card .mini-sub {
+  display: block;
   font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hero-mini-play, .mini-card .mini-play, .home-mini-card .mini-play {

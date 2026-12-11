@@ -202,6 +202,9 @@
     height: 72px;
     border-radius: 0;
     box-shadow: none;
+    /* Frost alone (10% white) let scrolling text bleed through the
+       floating player and collide with its own labels. */
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
   }
   #miniPlayer .mp-now {
     border-radius: 100px 0 0 100px;

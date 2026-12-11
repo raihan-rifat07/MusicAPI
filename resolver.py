@@ -978,7 +978,10 @@ def sc_get_track(track_id):
     hit = _cache_get(key)
     if hit is not None:
         return hit
-    d = _sc_get(f"/tracks/{tid}")
+    try:
+        d = _sc_get(f"/tracks/{tid}")
+    except NotFoundError:
+        return None
     out = _norm_sc_track(d)
     if out:
         _cache_put(key, out)
@@ -992,12 +995,15 @@ def sc_get_playlist_tracks(playlist_id):
     hit = _cache_get(key)
     if hit is not None:
         return hit
-    if pid.isdigit():
-        d = _sc_get(f"/playlists/{pid}")
-    else:
-        d = sc_resolve(playlist_id)
-        if not isinstance(d, dict) or d.get("kind") != "playlist":
-            return []
+    try:
+        if pid.isdigit():
+            d = _sc_get(f"/playlists/{pid}")
+        else:
+            d = sc_resolve(playlist_id)
+    except NotFoundError:
+        return []
+    if not isinstance(d, dict) or d.get("kind") != "playlist":
+        return []
     items = d.get("tracks") or []
 
 
@@ -1029,10 +1035,13 @@ def sc_get_playlist_tracks(playlist_id):
 
 def sc_get_playlist_info(playlist_id):
     pid = str(playlist_id or "").removeprefix("sc:").strip()
-    if pid.isdigit():
-        d = _sc_get(f"/playlists/{pid}")
-    else:
-        d = sc_resolve(playlist_id)
+    try:
+        if pid.isdigit():
+            d = _sc_get(f"/playlists/{pid}")
+        else:
+            d = sc_resolve(playlist_id)
+    except NotFoundError:
+        return None
     if not isinstance(d, dict) or d.get("kind") != "playlist":
         return None
     user = d.get("user") or {}
@@ -1050,7 +1059,10 @@ def sc_get_artist(artist_id):
     hit = _cache_get(key)
     if hit is not None:
         return hit
-    user = _sc_get(f"/users/{aid}")
+    try:
+        user = _sc_get(f"/users/{aid}")
+    except NotFoundError:
+        return None
     tracks = []
     try:
         d = _sc_get(f"/users/{aid}/tracks", {"limit": 10})

@@ -82,6 +82,23 @@ def _client_get():
         return _client or None
 
 
+_CLIENT_TIMEOUT = 12
+
+
+def _client_call(fn, *args, **kwargs):
+    """spotifyscraper has no timeout knob and can hang for minutes on a
+    slow/blocked upstream; bound every call so the embed fallback (or an
+    empty result) still gets a chance instead of hanging the request."""
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
+    ex = ThreadPoolExecutor(max_workers=1)
+    try:
+        return ex.submit(fn, *args, **kwargs).result(timeout=_CLIENT_TIMEOUT)
+    except FutTimeout:
+        raise TimeoutError(f"Spotify client call timed out after {_CLIENT_TIMEOUT}s")
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+
 def _sp_id(raw):
 
     s = str(raw or "").strip()
@@ -219,7 +236,7 @@ def _search_once(query, limit=10):
     if c is None:
         return None
     try:
-        return c.search(query, limit=limit)
+        return _client_call(c.search, query, limit=limit)
     except Exception as e:
         print(f"Spotify search failed ({query!r}): {e}")
         return None
@@ -281,7 +298,8 @@ def search_tracks(query, limit=10):
                 out[0] = detail
         except Exception:
             pass
-    _cache_put(key, out)
+    if out:
+        _cache_put(key, out)
     return out
 
 
@@ -332,7 +350,8 @@ def search_all(query):
               "artists": artists, "topQuery": top,
               "sectionsOrder": [k for k in ("topQuery", "songs", "albums", "artists", "playlists")
                                 if sections[k]]}
-    _cache_put(key, result)
+    if any(result[k] for k in ("songs", "albums", "playlists", "artists")):
+        _cache_put(key, result)
     return result
 
 
@@ -377,7 +396,7 @@ def get_track_details(track_id):
     c = _client_get()
     if c is not None:
         try:
-            out = _norm_track(c.get_track(f"https://open.spotify.com/track/{sid}"))
+            out = _norm_track(_client_call(c.get_track, f"https://open.spotify.com/track/{sid}"))
         except Exception as e:
             print(f"Spotify track lookup failed ({sid}): {e}")
     if out is None:
@@ -403,7 +422,7 @@ def get_album_tracks(album_id):
     c = _client_get()
     if c is not None:
         try:
-            al = c.get_album(f"https://open.spotify.com/album/{sid}")
+            al = _client_call(c.get_album, f"https://open.spotify.com/album/{sid}")
             out = [t for t in (_norm_track(t, album_name=getattr(al, "name", ""))
                                for t in (getattr(al, "tracks", None) or [])) if t]
         except Exception as e:
@@ -413,7 +432,8 @@ def get_album_tracks(album_id):
             _, out = _embed_tracks("album", sid)
         except Exception as e:
             print(f"Spotify embed album fallback failed ({sid}): {e}")
-    _cache_put(key, out)
+    if out:
+        _cache_put(key, out)
     return out
 
 
@@ -429,7 +449,7 @@ def get_playlist(playlist_id):
     c = _client_get()
     if c is not None:
         try:
-            pl = c.get_playlist(f"https://open.spotify.com/playlist/{sid}")
+            pl = _client_call(c.get_playlist, f"https://open.spotify.com/playlist/{sid}")
             name = str(getattr(pl, "name", "") or "")
             desc = str(getattr(pl, "description", "") or "")
             image = _largest_image(getattr(pl, "images", None) or [])
@@ -467,7 +487,7 @@ def get_playlist_tracks(playlist_id):
     c = _client_get()
     if c is not None:
         try:
-            pl = c.get_playlist(f"https://open.spotify.com/playlist/{sid}")
+            pl = _client_call(c.get_playlist, f"https://open.spotify.com/playlist/{sid}")
             out = [t for t in (_norm_track(t) for t in (getattr(pl, "tracks", None) or [])) if t]
         except Exception as e:
             print(f"Spotify playlist lookup failed ({sid}): {e}")
@@ -493,11 +513,11 @@ def get_artist_details(artist_id):
     c = _client_get()
     if c is not None:
         try:
-            ar = c.get_artist(f"https://open.spotify.com/artist/{sid}")
+            ar = _client_call(c.get_artist, f"https://open.spotify.com/artist/{sid}")
             top_songs = [t for t in (_norm_track(t) for t in (getattr(ar, "top_tracks", None) or [])) if t]
             top_albums = []
             try:
-                for alb in c.get_discography(f"https://open.spotify.com/artist/{sid}") or []:
+                for alb in _client_call(c.get_discography, f"https://open.spotify.com/artist/{sid}") or []:
                     top_albums.append({
                         "id": f"sp:{getattr(alb, 'id', '')}",
                         "name": str(getattr(alb, "name", "") or "Unknown Album"),
@@ -509,7 +529,7 @@ def get_artist_details(artist_id):
                 print(f"Spotify discography failed ({sid}): {e}")
             related = []
             try:
-                for ra in c.get_related_artists(f"https://open.spotify.com/artist/{sid}") or []:
+                for ra in _client_call(c.get_related_artists, f"https://open.spotify.com/artist/{sid}") or []:
                     related.append({
                         "id": f"sp:{getattr(ra, 'id', '')}",
                         "name": str(getattr(ra, "name", "")),
@@ -551,20 +571,29 @@ def get_charts():
     hit = _cache_get("sp:charts")
     if hit is not None:
         return hit
-    out = []
-    for c in CHARTS:
-        image = ""
-        try:
-            tracks = get_playlist_tracks(c["playlist_id"])
-            if tracks:
-                image = tracks[0].get("image", "") or ""
-        except Exception:
-            pass
-        out.append({"key": c["key"], "name": c["name"],
-                    "id": f"sp:{c['playlist_id']}", "playlist_id": c["playlist_id"],
-                    "type": "playlist", "source": "spotify",
-                    "image": image})
-    _cache_put("sp:charts", out)
+    # Fetch cover images in parallel with a hard wait: sequentially this
+    # was 4x(client timeout + embed retries) and hung /api/discover.
+    from concurrent.futures import ThreadPoolExecutor, wait
+    ex = ThreadPoolExecutor(max_workers=len(CHARTS))
+    try:
+        futs = {c["key"]: ex.submit(get_playlist_tracks, c["playlist_id"])
+                for c in CHARTS}
+        wait(futs.values(), timeout=10)
+        images = {}
+        for key, fut in futs.items():
+            try:
+                tracks = fut.result(timeout=0) or []
+                images[key] = tracks[0].get("image", "") if tracks else ""
+            except Exception:
+                images[key] = ""
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    out = [{"key": c["key"], "name": c["name"],
+            "id": f"sp:{c['playlist_id']}", "playlist_id": c["playlist_id"],
+            "type": "playlist", "source": "spotify",
+            "image": images.get(c["key"], "")} for c in CHARTS]
+    if any(o["image"] for o in out):
+        _cache_put("sp:charts", out)
     return out
 
 
@@ -582,7 +611,7 @@ def get_recommendations(track_id, limit=20):
     c = _client_get()
     if c is not None:
         try:
-            res = c.search(seed["artist"].split(",")[0].strip(), limit=3)
+            res = _client_call(c.search, seed["artist"].split(",")[0].strip(), limit=3)
             for a in res.artists or []:
                 if a.name.lower() == seed["artist"].split(",")[0].strip().lower():
                     artist_ids.append(getattr(a, "id", ""))
@@ -591,12 +620,12 @@ def get_recommendations(track_id, limit=20):
             print(f"Spotify recs artist resolve failed: {e}")
     for aid in artist_ids:
         try:
-            for ra in c.get_related_artists(f"https://open.spotify.com/artist/{aid}") or []:
+            for ra in _client_call(c.get_related_artists, f"https://open.spotify.com/artist/{aid}") or []:
                 rid = getattr(ra, "id", "")
                 if not rid:
                     continue
                 try:
-                    rart = c.get_artist(f"https://open.spotify.com/artist/{rid}")
+                    rart = _client_call(c.get_artist, f"https://open.spotify.com/artist/{rid}")
                     for t in (getattr(rart, "top_tracks", None) or [])[:2]:
                         nt = _norm_track(t)
                         if nt and nt["id"] not in seen:

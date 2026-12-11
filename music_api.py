@@ -783,7 +783,8 @@ def get_artist_details(artist_id):
     try:
         data = jiosaavn.get_artist_by_id(artist_id)
 
-        if data:
+        # Unknown ids come back as a shell payload with no name.
+        if data and str(data.get('name') or '').strip():
 
 
             image_url = _clean_image_url(next((img['url'] for img in reversed(data.get('image') or [])
@@ -814,7 +815,7 @@ def get_artist_details(artist_id):
                 'id': str(data.get('id', artist_id)),
                 'name': str(data.get('name', 'Unknown Artist')),
                 'image': str(image_url),
-                'follower_count': str(data.get('followerCount', data.get('fanCount', '0'))),
+                'follower_count': str(data.get('followerCount') or data.get('fanCount') or '0'),
                 'bio': _parse_bio(data.get('bio')),
                 'top_songs': top_songs,
                 'top_albums': top_albums

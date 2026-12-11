@@ -103,6 +103,9 @@ def _pick_audio(info):
 
 
 def _norm(info):
+    if not isinstance(info, dict):
+        # yt-dlp with ignoreerrors returns None for unavailable videos.
+        return None
     video, combined = _pick_video_formats(info)
     audio = _pick_audio(info)
     if not video and combined:
@@ -183,5 +186,6 @@ def resolve_video_by_id(video_id):
         _cache_put(key, _MISS, ttl=_MISS_TTL)
         return None
     result = _norm(info)
-    _cache_put(key, result if result is not None else _MISS)
+    _cache_put(key, result if result is not None else _MISS,
+               ttl=_MISS_TTL if result is None else _CACHE_TTL)
     return result

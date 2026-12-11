@@ -84,6 +84,31 @@ def _pool_wait(futs, timeout=10):
         pass
 
 
+_SOURCES = ("jiosaavn", "spotify", "gaana", "apple", "soundcloud", "both")
+
+
+def _parse_limit(default, maximum):
+    """Clamped ?limit= value, or None when it is not a number."""
+    try:
+        return max(1, min(int(request.args.get("limit", default)), maximum))
+    except (TypeError, ValueError):
+        return None
+
+
+def _query_arg():
+    return request.args.get("query", "").strip()
+
+
+@app.errorhandler(404)
+@app.errorhandler(405)
+@app.errorhandler(500)
+def _api_error(e):
+    # API clients always get the JSON error shape; pages keep Flask's HTML.
+    if request.path.startswith("/api/"):
+        return jsonify({"error": e.name}), e.code
+    return e.get_response()
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -100,16 +125,24 @@ def health():
 
 @app.route("/api/discover")
 def discover():
+    source = request.args.get("source", "both")
+    if source not in _SOURCES:
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
     try:
         language = request.args.get("language", "")
         data = music_api.get_discover_data(language)
 
-
-        if request.args.get("source", "both") in ("spotify", "both"):
+        if source in ("spotify", "both"):
+            # Charts are decoration on this payload: never let a slow
+            # Spotify upstream hold the whole home screen hostage.
+            from concurrent.futures import ThreadPoolExecutor
+            ex = ThreadPoolExecutor(max_workers=1)
             try:
-                data["spotify_charts"] = spotify_api.get_charts()
-            except Exception:
-                data["spotify_charts"] = []
+                fut = ex.submit(spotify_api.get_charts)
+                _pool_wait([fut], timeout=5)
+                data["spotify_charts"] = _pool_result(fut, []) or []
+            finally:
+                ex.shutdown(wait=False, cancel_futures=True)
         return jsonify(data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -117,11 +150,11 @@ def discover():
 
 @app.route("/api/search")
 def search_all():
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "gaana", "apple", "soundcloud", "both"):
+    if source not in _SOURCES:
         return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
     try:
         if source == "spotify":
@@ -164,14 +197,16 @@ def search_all():
 
 @app.route("/api/search/songs")
 def search_songs():
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     source = request.args.get("source", "both")
-    if source not in ("jiosaavn", "spotify", "gaana", "apple", "soundcloud", "both"):
+    if source not in _SOURCES:
         return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
+    limit = _parse_limit(10, 20)
+    if limit is None:
+        return jsonify({"error": "limit must be a number"}), 400
     try:
-        limit = min(int(request.args.get("limit", 10)), 20)
         if source == "spotify":
             return jsonify(spotify_api.search_tracks(query, limit=limit))
         if source == "gaana":
@@ -202,15 +237,24 @@ def search_songs():
 @app.route("/api/suggest")
 def suggest():
 
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify([])
     source = request.args.get("source", "both")
+    if source not in _SOURCES:
+        return jsonify({"error": "source must be jiosaavn, spotify, gaana, apple, soundcloud or both"}), 400
     try:
         if source == "spotify":
             return jsonify(spotify_api.suggest_items(query, limit=7))
         if source == "gaana":
             return jsonify(gaana_api.suggest_items(query, limit=7))
+        if source in ("apple", "soundcloud"):
+            fn = (resolver_api.apple_search_tracks if source == "apple"
+                  else resolver_api.sc_search_tracks)
+            return jsonify([{"title": t.get("name", ""), "type": "song",
+                             "artist": t.get("artist", ""),
+                             "image": t.get("image", ""), "id": t.get("id", "")}
+                            for t in fn(query, limit=7)])
         if source == "both":
             from concurrent.futures import ThreadPoolExecutor
             ex = ThreadPoolExecutor(max_workers=3)
@@ -270,6 +314,8 @@ def album_tracks(album_id):
             return jsonify(gaana_api.get_album_tracks(album_id))
         if _is_apple_id(album_id):
             return jsonify(resolver_api.apple_get_album_tracks(album_id))
+        if _is_soundcloud_id(album_id):
+            return jsonify([])
         return jsonify(music_api.get_album_tracks(album_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -331,6 +377,8 @@ def recommendations(track_id):
             return jsonify(spotify_api.get_recommendations(track_id))
         if _is_gaana_id(track_id):
             return jsonify(gaana_api.get_recommendations(track_id))
+        if _is_apple_id(track_id) or _is_soundcloud_id(track_id):
+            return jsonify([])
         return jsonify(music_api.get_recommendations(track_id))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -340,7 +388,7 @@ def recommendations(track_id):
 
 @app.route("/api/gaana/search")
 def gaana_search():
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     try:
@@ -415,12 +463,15 @@ def gaana_stream(track_id):
 
 @app.route("/api/video/resolve")
 def video_resolve():
-    title = request.args.get("title", "")
-    artist = request.args.get("artist", "")
+    title = request.args.get("title", "").strip()
+    artist = request.args.get("artist", "").strip()
     if not title:
         return jsonify({"error": "title parameter is required"}), 400
     import video as video_api
-    data = video_api.resolve_video(title, artist)
+    try:
+        data = video_api.resolve_video(title, artist)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
     if not data:
         return jsonify({"error": "No playable video found"}), 404
     return jsonify(data)
@@ -429,11 +480,18 @@ def video_resolve():
 @app.route("/api/video/stream")
 def video_stream():
 
-    vid = request.args.get("id", "")
+    vid = request.args.get("id", "").strip()
     kind = request.args.get("kind", "video")
+    if kind not in ("video", "audio"):
+        return jsonify({"error": "kind must be video or audio"}), 400
+    if vid and not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", vid):
+        return jsonify({"error": "Video not found"}), 404
     quality = request.args.get("quality", type=int)
     import video as video_api
-    data = video_api.resolve_video_by_id(vid) if vid else None
+    try:
+        data = video_api.resolve_video_by_id(vid) if vid else None
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
     if not data:
         return jsonify({"error": "Video not found"}), 404
     if kind == "audio":
@@ -447,7 +505,7 @@ def video_stream():
 
 @app.route("/api/spotify/search")
 def spotify_search():
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     try:
@@ -496,7 +554,10 @@ def spotify_artist(artist_id):
 
 @app.route("/api/spotify/charts")
 def spotify_charts():
-    return jsonify(spotify_api.get_charts())
+    try:
+        return jsonify(spotify_api.get_charts())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
 
 
 @app.route("/api/spotify/recommendations/<track_id>")
@@ -565,11 +626,13 @@ def resolve_link():
 @app.route("/api/apple/search")
 def apple_search():
 
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
+    limit = _parse_limit(10, 25)
+    if limit is None:
+        return jsonify({"error": "limit must be a number"}), 400
     try:
-        limit = min(int(request.args.get("limit", 10)), 25)
         return jsonify(resolver_api.apple_search_all(query, limit=limit))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -597,8 +660,10 @@ def apple_charts():
 @app.route("/api/apple/browse")
 def apple_browse():
 
+    limit = _parse_limit(10, 25)
+    if limit is None:
+        return jsonify({"error": "limit must be a number"}), 400
     try:
-        limit = min(int(request.args.get("limit", 10)), 25)
         return jsonify(resolver_api.apple_browse(limit=limit))
     except Exception as e:
         return jsonify({"error": str(e)}), 502
@@ -607,8 +672,10 @@ def apple_browse():
 @app.route("/api/apple/browse/genre/<genre_id>")
 def apple_browse_genre(genre_id):
 
+    limit = _parse_limit(10, 50)
+    if limit is None:
+        return jsonify({"error": "limit must be a number"}), 400
     try:
-        limit = min(int(request.args.get("limit", 10)), 50)
         data = resolver_api.apple_genre_charts(genre_id, limit=limit)
         if data is None:
             return jsonify({"error": "Unknown genre id — see /api/apple/browse"}), 404
@@ -673,7 +740,7 @@ def apple_artist(artist_id):
 
 @app.route("/api/soundcloud/search")
 def soundcloud_search():
-    query = request.args.get("query", "")
+    query = _query_arg()
     if not query:
         return jsonify({"error": "Query parameter is required"}), 400
     try:
@@ -791,6 +858,10 @@ def download_track(track_id):
         return jsonify({"error": "Download not available for Spotify tracks"}), 404
     if _is_gaana_id(track_id):
         return jsonify({"error": "Download not available for Gaana tracks (HLS stream only)"}), 404
+    if _is_apple_id(track_id):
+        return jsonify({"error": "Download not available for Apple Music tracks (preview only)"}), 404
+    if _is_soundcloud_id(track_id):
+        return jsonify({"error": "Download not available for SoundCloud tracks (HLS stream only)"}), 404
     try:
         track_data = music_api.get_song_details(track_id)
         if not track_data:
@@ -835,4 +906,8 @@ def download_track(track_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, threaded=True)
+    # Never default to the Werkzeug debugger (remote code execution if
+    # this port is ever exposed); opt in locally with FLASK_DEBUG=1.
+    app.run(host=os.environ.get("HOST", "127.0.0.1"),
+            port=int(os.environ.get("PORT", "5000")),
+            debug=os.environ.get("FLASK_DEBUG") == "1", threaded=True)
