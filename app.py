@@ -182,6 +182,11 @@ def frontend_assets(filename):
                                filename)
 
 
+@app.route("/api/debug")
+def _debug():
+    return jsonify({"path": request.path, "args": dict(request.args), "headers": {k: v for k, v in request.headers.items() if k.lower().startswith("x-")}})
+
+
 @app.route("/manifest.webmanifest")
 def pwa_manifest():
     return jsonify({
