@@ -1,0 +1,134 @@
+/* Update banner + blocking modal: deep matte frost, same vars as
+   frost.css so Settings' glass sliders drive it too. */
+
+.update-banner-wrap {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  width: min(560px, calc(100vw - 24px));
+  animation: update-in 0.45s var(--ease-spring, ease) both;
+}
+
+@keyframes update-in {
+  from { opacity: 0; transform: translate(-50%, -12px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.update-blocking-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 5, 7, 0.66);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.update-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: calc(var(--radius, 16px) + 4px);
+  background: var(--frost-bg-strong);
+  backdrop-filter: var(--frost-blur);
+  -webkit-backdrop-filter: var(--frost-blur);
+  border: 1px solid var(--frost-border);
+  box-shadow: var(--shadow-dock), var(--frost-highlight);
+  color: var(--ink);
+}
+
+.update-card-blocking { width: min(460px, 100%); }
+
+.update-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.update-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.update-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.update-sub { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+.update-notes {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  white-space: pre-line;
+  max-height: 132px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.update-progress {
+  display: block;
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--rail-hover, rgba(255, 255, 255, 0.10));
+  overflow: hidden;
+}
+
+.update-progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.update-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.update-btn { white-space: nowrap; }
+.update-btn:disabled { opacity: 0.65; cursor: default; }
+
+.update-dismiss {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.update-dismiss:hover {
+  background: var(--rail-hover, rgba(255, 255, 255, 0.08));
+  color: var(--ink);
+}
+
+@media (max-width: 768px) {
+  /* Sit below the floating mobile header pill. */
+  .update-banner-wrap {
+    top: calc(74px + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (max-width: 560px) {
+  .update-card { flex-wrap: wrap; }
+  .update-actions { width: 100%; }
+  .update-btn { flex: 1; }
+}

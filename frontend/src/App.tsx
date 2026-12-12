@@ -12,6 +12,8 @@ import NowPlaying from './features/player/NowPlaying';
 import QueuePanel from './features/player/QueuePanel';
 import RoomsPanel from './features/rooms/RoomsPanel';
 import SettingsModal from './features/settings/SettingsModal';
+import UpdateBanner from './features/update/UpdateBanner';
+import { API_BASE, apiUrl, isTauri } from './lib/config';
 import { store } from './lib/format';
 import { useApp } from './lib/store';
 import DetailPage from './pages/DetailPage';
@@ -52,7 +54,7 @@ function Onboarding() {
   const s = steps[step];
   return (
     <div className="onboarding">
-      <img src="/static/logo.png" alt="" className="auth-logo" />
+      <img src={apiUrl('/static/logo.png')} alt="" className="auth-logo" />
       <h2>{s.title}</h2>
       <p className="modal-note">{s.body}</p>
       <div className="onboard-dots">
@@ -104,15 +106,15 @@ export default function App() {
       openModal(<AuthModal initial="reset" />);
       return;
     }
-    if (!store.get('onboarded', false)) {
+    if (!params.get('demoUpdate') && !store.get('onboarded', false)) {
       store.set('onboarded', true);
       openModal(<Onboarding />);
     }
   }, []); // eslint-disable-line
 
-  // PWA service worker.
+  // PWA service worker (web only — native shells bundle their assets).
   useEffect(() => {
-    if ('serviceWorker' in navigator) {
+    if (!API_BASE && !isTauri() && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
   }, []);
@@ -126,7 +128,7 @@ export default function App() {
         <button className="rail-logo" title="MusicAPI — Home"
           aria-label="MusicAPI home"
           onClick={() => navigate({ type: 'home' })}>
-          <img src="/static/logo.png" alt="" className="rail-logo-img" />
+          <img src={apiUrl('/static/logo.png')} alt="" className="rail-logo-img" />
         </button>
         <div className="rail-nav">
           {NAV.map((n) => (
@@ -177,7 +179,7 @@ export default function App() {
 
       <header className="ios-header">
         <span className="ios-logo" aria-hidden="true">
-          <img src="/static/logo.png" alt="" />
+          <img src={apiUrl('/static/logo.png')} alt="" />
         </span>
         <span className="ios-title">MusicAPI</span>
         <button title="Listen together" aria-label="Listen together"
@@ -251,6 +253,7 @@ export default function App() {
         </aside>
       )}
 
+      <UpdateBanner />
       <MiniPlayer />
       <NowPlaying />
 

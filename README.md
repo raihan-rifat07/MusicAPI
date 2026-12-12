@@ -62,6 +62,7 @@
 - [Installation](#installation)
 - [Environment Variables](#environment-variables)
 - [Deployment](#deployment)
+- [Desktop & Android Apps](#desktop--android-apps)
 - [Project Structure](#project-structure)
 - [License](#license)
 
@@ -269,6 +270,46 @@ docker run -p 8000:8000 -e SECRET_KEY=... -e DATABASE_URL=... musicapi
 
 ---
 
+## Desktop & Android Apps
+
+Native shells wrap the same React frontend and talk to the deployed
+backend (`VITE_API_BASE`, default
+`https://musicapi-theta-inky.vercel.app`):
+
+- **Desktop (Tauri 2)** — `apps/desktop/`: Windows, macOS and Linux.
+- **Android (Capacitor)** — `apps/mobile/`: APK from the same build.
+
+Download installers/APK from
+[GitHub Releases](https://github.com/raihan-rifat07/MusicAPI/releases).
+
+### Auto-update
+
+- **Desktop:** checks GitHub Releases on launch (and from
+  Settings → About → Check for updates). A banner shows the new
+  version and changelog; "Update now" downloads the signed update,
+  installs it and restarts the app.
+- **Android:** checks the latest GitHub release on launch; the banner
+  opens the new APK download. (OTA web-bundle updates via Capgo are a
+  documented option in `docs/RELEASE.md`.)
+- **Force update:** if the installed version falls below `minVersion`
+  in [`version.json`](version.json), the app blocks with an update
+  prompt until updated.
+
+### Releasing (maintainer)
+
+```bash
+node scripts/bump-version.mjs minor   # updates every version field
+git commit -am "release: vX.Y.Z" && git tag vX.Y.Z && git push --tags
+```
+
+The tag triggers `.github/workflows/release.yml`, which builds all
+desktop platforms + the Android APK and publishes the GitHub Release
+with signed updater artifacts. Required/optional secrets
+(`TAURI_SIGNING_PRIVATE_KEY`, Android keystore) and signing notes:
+see [`docs/RELEASE.md`](docs/RELEASE.md).
+
+---
+
 ## Project Structure
 
 ```
@@ -290,7 +331,10 @@ MusicAPI/
 │       ├── services/       API client
 │       └── styles/         legacy sheets + app.css (same look)
 ├── templates/ static/      legacy vanilla UI fallback + logo/icons/OG
-├── docs/screenshots/
+├── apps/desktop/           Tauri 2 desktop app (auto-update)
+├── apps/mobile/            Capacitor Android app
+├── docs/screenshots/  docs/RELEASE.md
+├── version.json            app version + minVersion (force update)
 ├── tests/
 ├── Dockerfile  render.yaml  vercel.json
 └── README.md

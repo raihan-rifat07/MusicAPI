@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": null
+    },
+    "windows": [
+      {
+        "center": true,
+        "decorations": true,
+        "height": 800,
+        "label": "main",
+        "minHeight": 600,
+        "minWidth": 900,
+        "resizable": true,
+        "title": "MusicAPI",
+        "width": 1280
+      }
+    ]
+  },
+  "build": {
+    "beforeBuildCommand": "npm run build:frontend",
+    "beforeDevCommand": "npm run dev:frontend",
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../../frontend/dist"
+  },
+  "bundle": {
+    "active": true,
+    "category": "Music",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "longDescription": "Native desktop shell for MusicAPI: search, play and download music from the hosted MusicAPI backend, with in-app updates from GitHub Releases.",
+    "shortDescription": "MusicAPI desktop app",
+    "targets": "all"
+  },
+  "identifier": "app.musicapi.desktop",
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/raihan-rifat07/MusicAPI/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU5MjZFMjI0QjBBQjE0OTEKUldTUkZLdXdKT0ltNlZwNm1KQkZMQXJZSExlWDJzeHRKcHoyNE9GdGM2RlpBbTltMzI5c3N6UlYK",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
+  "productName": "MusicAPI",
+  "version": "4.0.0"
+}

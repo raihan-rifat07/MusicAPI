@@ -1,5 +1,8 @@
 // API client: every Flask endpoint the UI uses, in one place.
+// Paths go through apiUrl() so native builds (VITE_API_BASE set) hit
+// the production origin while the web build stays same-origin.
 
+import { API_BASE, apiUrl } from '../lib/config';
 import { store } from '../lib/format';
 
 export async function api<T = unknown>(
@@ -7,8 +10,8 @@ export async function api<T = unknown>(
   init: RequestInit = {},
 ): Promise<T> {
   const token = store.get<string>('auth_token', '');
-  const res = await fetch(path, {
-    credentials: 'same-origin',
+  const res = await fetch(apiUrl(path), {
+    credentials: API_BASE ? 'include' : 'same-origin',
     ...init,
     headers: {
       'Content-Type': 'application/json',

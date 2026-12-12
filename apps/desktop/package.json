@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-process": "^2.0.0",
+    "@tauri-apps/plugin-updater": "^2.0.0"
+  },
+  "description": "MusicAPI desktop app (Tauri 2 shell around the React frontend)",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  },
+  "license": "GPL-3.0-only",
+  "name": "musicapi-desktop",
+  "private": true,
+  "scripts": {
+    "build": "tauri build",
+    "build:frontend": "node scripts/frontend.mjs build",
+    "dev": "tauri dev",
+    "dev:frontend": "node scripts/frontend.mjs dev",
+    "icons": "tauri icon ../../static/icon-512.png",
+    "tauri": "tauri"
+  },
+  "type": "module",
+  "version": "4.0.0"
+}

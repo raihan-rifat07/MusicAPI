@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"Main window permissions: core defaults, in-app updater (check/download/install), and process relaunch after an update.","identifier":"default","permissions":["core:default","updater:default","process:allow-restart"],"windows":["main"]}

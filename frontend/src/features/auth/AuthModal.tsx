@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import Icon from '../../components/Icon';
+import { apiUrl } from '../../lib/config';
 import { useApp } from '../../lib/store';
 import type { User } from '../../lib/types';
 import { api, del, patch, post } from '../../services/api';
@@ -210,7 +211,7 @@ export default function AuthModal({ initial = 'login' }: { initial?: Mode }) {
       </button>
 
       <div className="sa-head">
-        <img src="/static/logo.png" alt="" className="sa-logo" />
+        <img src={apiUrl('/static/logo.png')} alt="" className="sa-logo" />
         <h1 className="sa-title">{title}</h1>
         <p className="sa-subtitle">{subtitle}</p>
       </div>
@@ -266,7 +267,7 @@ export default function AuthModal({ initial = 'login' }: { initial?: Mode }) {
             {googleEnabled && (
               <>
                 <div className="sa-divider"><span>or</span></div>
-                <a className="sa-google" href="/api/auth/google">
+                <a className="sa-google" href={apiUrl('/api/auth/google')}>
                   <GoogleG /><span>Continue with Google</span>
                 </a>
               </>

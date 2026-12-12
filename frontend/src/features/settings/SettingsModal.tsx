@@ -5,12 +5,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/Icon';
+import { APP_VERSION } from '../../lib/config';
 import { store } from '../../lib/format';
 import { DEFAULT_SETTINGS, useApp, type Settings } from '../../lib/store';
 import { api, post, put } from '../../services/api';
 import { LyricStylePicker } from '../lyrics/LyricsView';
 import ImportPanel from '../library/ImportPanel';
 import { AudioEngine, EQ_PRESETS } from '../player/engine';
+import { runUpdateCheck } from '../update/useUpdateCheck';
 
 const ACCENTS = [
   { key: 'neutral', name: 'Neutral', color: '#F5F5F4' },
@@ -100,6 +102,7 @@ export default function SettingsModal() {
   const [lfm, setLfm] = useState({ key: '', secret: '', session: '' });
   const [configured, setConfigured] = useState(
     { lastfm: false, listenbrainz: false });
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<Settings>) => setSettings(patch);
 
@@ -482,6 +485,26 @@ export default function SettingsModal() {
             store.set('source', 'both');
             toast('Settings reset to defaults', 'success');
           }}>Reset</button>
+        </Row>
+      </Section>
+
+      <Section title="About">
+        <Row label="Version" sub={`MusicAPI ${APP_VERSION}`}>
+          <button className="btn-ghost" disabled={checkingUpdate}
+            onClick={async () => {
+              setCheckingUpdate(true);
+              const status = await runUpdateCheck(true);
+              setCheckingUpdate(false);
+              if (status === 'up-to-date') {
+                toast('MusicAPI is up to date', 'success');
+              } else if (status === 'available') {
+                closeModal();
+              } else if (status === 'error') {
+                toast('Could not check for updates', 'error');
+              }
+            }}>
+            {checkingUpdate ? 'Checking…' : 'Check for updates'}
+          </button>
         </Row>
       </Section>
     </div>

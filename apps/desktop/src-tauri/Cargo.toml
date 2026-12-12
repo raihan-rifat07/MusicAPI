@@ -1,0 +1,30 @@
+[package]
+name = "musicapi-desktop"
+version = "4.0.0"
+description = "MusicAPI desktop shell"
+license = "GPL-3.0-only"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "musicapi_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-process = "2"
+# Desktop-only crate (Android lives in apps/mobile as Capacitor), so the
+# updater plugin needs no target cfg gate here.
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

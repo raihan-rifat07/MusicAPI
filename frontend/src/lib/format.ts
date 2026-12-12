@@ -1,5 +1,6 @@
 // Formatting + track normalisation helpers (ported from the vanilla UI).
 
+import { apiUrl } from './config';
 import type { Track } from './types';
 
 export const PLACEHOLDER =
@@ -39,7 +40,7 @@ export function imgUrl(t: Partial<Track> | null | undefined): string {
   if (!u || u.includes('default-album')) return PLACEHOLDER;
   // Route known music-CDN covers through the Flask proxy (hotlink-safe).
   if (/^https:\/\/[^/]*(saavncdn\.com|scdn\.co|mzstatic\.com|sndcdn\.com|ytimg\.com|googleusercontent\.com)\//.test(u)) {
-    return '/api/img?url=' + encodeURIComponent(u);
+    return apiUrl('/api/img?url=' + encodeURIComponent(u));
   }
   return u;
 }
@@ -56,11 +57,15 @@ export function normTrack(t: any): Track {
     image: imgUrl(t),
     duration: Number(t?.duration) || 0,
     year: String(t?.year || ''),
-    play_url: t?.play_url || '',
-    preview_url: t?.preview_url || '',
+    // Backend stream URLs can be root-relative (/api/apple/.../stream);
+    // prefix them so native builds reach the production origin.
+    play_url: t?.play_url ? apiUrl(t.play_url) : '',
+    preview_url: t?.preview_url ? apiUrl(t.preview_url) : '',
     source: t?.source || '',
     audio_source: t?.audio_source || '',
-    downloadUrls: t?.downloadUrls || [],
+    downloadUrls: (t?.downloadUrls || []).map(
+      (d: { quality: string; url: string }) =>
+        ({ ...d, url: d?.url ? apiUrl(d.url) : d?.url })),
     explicit: !!(t?.explicitContent ?? t?.explicit),
     local: !!t?.local,
     localUrl: t?.localUrl || '',

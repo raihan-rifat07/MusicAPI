@@ -47,6 +47,31 @@ app.secret_key = os.environ.get("SECRET_KEY") or _secrets.token_hex(32)
 app.config["PERMANENT_SESSION_LIFETIME"] = _timedelta(days=30)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
+# Native apps (Tauri desktop / Capacitor Android) call this API cross-origin
+# from their webview origins; allow exactly those, with credentials.
+_NATIVE_ORIGINS = {
+    "https://localhost", "capacitor://localhost",
+    "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost",
+}
+
+
+@app.before_request
+def _native_preflight():
+    if request.method == "OPTIONS" and request.headers.get("Origin") in _NATIVE_ORIGINS:
+        return Response(status=204)
+
+
+@app.after_request
+def _native_cors(resp):
+    origin = request.headers.get("Origin")
+    if origin in _NATIVE_ORIGINS:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Credentials"] = "true"
+        resp.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        resp.headers["Vary"] = "Origin"
+    return resp
+
 # Sargam feature merge: accounts, cloud library, rooms.
 try:
     import db as _db

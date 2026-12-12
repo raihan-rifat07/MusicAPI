@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { AudioEngine, DEFAULT_FX, EQ_PRESETS } from '../features/player/engine';
 import { api, del, post, put } from '../services/api';
+import { apiUrl } from './config';
 import { normTrack, store } from './format';
 import type { Lyrics, Playlist, Route, Track, User } from './types';
 
@@ -610,8 +611,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const download = useCallback((t: Track) => {
     const a = document.createElement('a');
-    a.href = '/api/download/' + encodeURIComponent(t.id) +
-      '?quality=' + encodeURIComponent(stateRef.current.settings.quality);
+    a.href = apiUrl('/api/download/' + encodeURIComponent(t.id) +
+      '?quality=' + encodeURIComponent(stateRef.current.settings.quality));
     a.download = '';
     document.body.appendChild(a);
     a.click();
