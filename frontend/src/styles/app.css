@@ -157,3 +157,45 @@
   .mp-progress, .mp-shuffle, .mp-repeat, .mp-volume, .mp-queue { display: none !important; }
   .mp-now { min-width: 0; flex: 1; }
 }
+
+/* Sidebar rail alignment: one straight column — every item a fixed
+   44x44 box, 22px icon, same 8px gap (overrides legacy/fidelity
+   margins that pushed logo/avatar off-serial). */
+.rail { padding: 16px 0; }
+.rail-logo {
+  width: 44px; height: 44px; margin: 0 0 16px; padding: 0;
+  border-radius: 14px; background: none; overflow: hidden; flex: none;
+}
+.rail-logo-img { width: 44px; height: 44px; border-radius: 14px; object-fit: cover; display: block; }
+.rail-nav, .rail-bottom { gap: 8px; align-items: center; }
+.rail-btn {
+  width: 44px; height: 44px; flex: none; padding: 0; gap: 0;
+  border-radius: 14px; display: flex; align-items: center; justify-content: center;
+}
+.rail-btn::after { display: none; }
+.rail-btn svg { width: 22px; height: 22px; display: block; flex: none; }
+.rail-avatar {
+  width: 44px; height: 44px; flex: none; padding: 0; margin: 0;
+  border-radius: 50%; overflow: hidden; background: var(--raised);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--muted); font-weight: 700; font-size: 15px;
+}
+.rail-avatar svg { width: 22px; height: 22px; display: block; }
+.rail-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (min-width: 901px) {
+  #rail .rail-logo, .rail-logo { margin-top: 0; }
+  #rail .rail-nav .rail-btn:first-child, .rail-nav .rail-btn:first-child { margin-top: 0; }
+  #rail .rail-bottom .rail-avatar, .rail-avatar { margin-bottom: 0; }
+  #rail .rail-bottom, .rail-bottom { gap: 8px; }
+}
+/* Mobile nav: same fixed boxes, icons centred in a straight row. */
+.abb-btn {
+  width: 48px; height: 44px; padding: 0; flex: none;
+  display: flex; align-items: center; justify-content: center; border-radius: 999px;
+}
+.abb-btn svg { width: 22px; height: 22px; display: block; }
+.ios-header button {
+  width: 36px; height: 36px; padding: 0; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ios-header button svg { width: 20px; height: 20px; display: block; }

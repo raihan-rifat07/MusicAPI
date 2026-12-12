@@ -134,7 +134,7 @@ export default function App() {
               className={`rail-btn${navKey === n.key ? ' active' : ''}`}
               title={n.label} aria-label={n.label}
               onClick={() => navigate({ type: n.key })}>
-              <Icon name={n.icon} size={21} />
+              <Icon name={n.icon} size={22} />
             </button>
           ))}
         </div>
@@ -142,23 +142,23 @@ export default function App() {
           <button className="rail-btn" title="Listen together"
             aria-label="Listen together"
             onClick={() => openModal(<RoomsPanel />)}>
-            <Icon name="users" size={20} />
+            <Icon name="users" size={22} />
           </button>
           <button className="rail-btn" title="Equalizer & FX"
             aria-label="Equalizer and effects"
             onClick={() => openModal(<FxPanel />)}>
-            <Icon name="eq" size={20} />
+            <Icon name="eq" size={22} />
           </button>
           <button className="rail-btn" title="Switch theme"
             aria-label="Switch theme"
             onClick={() => setSettings({
               theme: settings.theme === 'dark' ? 'light' : 'dark',
             })}>
-            <Icon name={settings.theme === 'dark' ? 'sun' : 'moon'} size={20} />
+            <Icon name={settings.theme === 'dark' ? 'sun' : 'moon'} size={22} />
           </button>
           <button className="rail-btn" title="Settings" aria-label="Settings"
             onClick={() => openModal(<SettingsModal />)}>
-            <Icon name="settings" size={20} />
+            <Icon name="settings" size={22} />
           </button>
           <button className="rail-avatar"
             title={user ? user.name || user.email : 'Sign in'}
@@ -169,7 +169,7 @@ export default function App() {
               ? <img src={user.avatar} alt="" />
               : user
                 ? <span>{(user.name || user.email)[0].toUpperCase()}</span>
-                : <Icon name="user" size={19} />}
+                : <Icon name="user" size={22} />}
           </button>
         </div>
       </nav>
@@ -181,24 +181,24 @@ export default function App() {
         <span className="ios-title">MusicAPI</span>
         <button title="Listen together" aria-label="Listen together"
           onClick={() => openModal(<RoomsPanel />)}>
-          <Icon name="users" size={19} />
+          <Icon name="users" size={22} />
         </button>
         <button title="Switch theme" aria-label="Switch theme"
           onClick={() => setSettings({
             theme: settings.theme === 'dark' ? 'light' : 'dark',
           })}>
-          <Icon name={settings.theme === 'dark' ? 'sun' : 'moon'} size={18} />
+          <Icon name={settings.theme === 'dark' ? 'sun' : 'moon'} size={22} />
         </button>
         <button title="Settings" aria-label="Settings"
           onClick={() => openModal(<SettingsModal />)}>
-          <Icon name="settings" size={19} />
+          <Icon name="settings" size={22} />
         </button>
         <button title={user ? 'Profile' : 'Sign in'}
           aria-label={user ? 'Profile' : 'Sign in'}
           onClick={() => openModal(user ? <ProfileModal /> : <AuthModal />)}>
           {user?.avatar
             ? <img src={user.avatar} alt="" className="ios-avatar" />
-            : <Icon name="user" size={19} />}
+            : <Icon name="user" size={22} />}
         </button>
       </header>
 
@@ -208,7 +208,7 @@ export default function App() {
             className={`abb-btn${navKey === n.key ? ' active' : ''}`}
             title={n.label} aria-label={n.label}
             onClick={() => navigate({ type: n.key })}>
-            <Icon name={n.icon} size={21} />
+            <Icon name={n.icon} size={22} />
           </button>
         ))}
       </nav>
