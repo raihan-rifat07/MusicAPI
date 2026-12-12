@@ -34,7 +34,7 @@ function Slider({ label, value, min, max, step, format, onChange }: {
 }
 
 export default function FxPanel() {
-  const { engineRef, audioRef, closeModal, toast } = useApp();
+  const { engineRef, audioRef, closeModal, toast, setSettings } = useApp();
   const [, force] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
 
@@ -55,6 +55,21 @@ export default function FxPanel() {
   const set = (patch: Partial<FxSettings>) => {
     Object.assign(engine.fx, patch);
     engine.saveFx();
+    // Keep Settings in step for the fields it also exposes.
+    setSettings({
+      ...(patch.crossfade !== undefined
+        ? { crossfadeOn: patch.crossfade > 0,
+            ...(patch.crossfade > 0 ? { crossfadeSec: patch.crossfade } : {}) }
+        : {}),
+      ...(patch.normalise !== undefined ? { normalise: patch.normalise } : {}),
+      ...(patch.silenceSkip !== undefined
+        ? { silenceSkip: patch.silenceSkip } : {}),
+      ...(patch.volumeCap !== undefined
+        ? { hearingSafety: patch.volumeCap < 100, volumeCap: patch.volumeCap }
+        : {}),
+      ...(patch.eightDSpeed !== undefined
+        ? { eightDSpeed: patch.eightDSpeed } : {}),
+    });
     force((n) => n + 1);
   };
   const pct = (v: number) => Math.round(v * 100) + '%';
@@ -88,6 +103,7 @@ export default function FxPanel() {
               engine.eq.on = true;
               engine.ensureGraph();
               engine.saveEq();
+              setSettings({ eqPreset: name });
               force((n) => n + 1);
             }}>{name}</button>
         ))}

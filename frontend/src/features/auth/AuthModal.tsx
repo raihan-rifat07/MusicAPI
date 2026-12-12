@@ -106,20 +106,16 @@ export default function AuthModal({ initial = 'login' }: { initial?: Mode }) {
         await finish(await post('/api/auth/login',
           { email: email.trim(), password }));
       } else if (mode === 'register') {
-        const d = await post<{ user: User; token: string; verifyEmailSent: boolean }>(
+        const d = await post<{ user: User; token: string }>(
           '/api/auth/register', { email: email.trim(), password, name: name.trim() });
-        if (!d.verifyEmailSent) {
-          toast('Account created. Email verification is not configured on '
-            + 'this server yet.', 'warning');
-        }
         await finish(d);
       } else if (mode === 'otp') {
         if (!code) {
           const d = await post<{ emailSent: boolean }>(
             '/api/auth/otp/request', { email: email.trim() });
           toast(d.emailSent ? 'Code sent to your email'
-            : 'Email is not configured on this server — ask the admin '
-              + 'to set SMTP, or use password login.', 'warning');
+            : "Couldn't send a code right now. Please sign in with "
+              + 'your password.', 'warning');
         } else {
           await finish(await post('/api/auth/otp/verify',
             { email: email.trim(), code: code.trim() }));
@@ -127,8 +123,8 @@ export default function AuthModal({ initial = 'login' }: { initial?: Mode }) {
       } else if (mode === 'forgot') {
         const d = await post<{ emailSent: boolean }>(
           '/api/auth/forgot', { email: email.trim() });
-        toast(d.emailSent ? 'Reset link sent to your email'
-          : 'Email is not configured on this server yet.', 'warning');
+        toast('If this email has an account, a reset link is on '
+          + 'its way.', 'info');
         switchMode('reset');
       } else if (mode === 'reset') {
         await finish(await post('/api/auth/reset',
@@ -267,20 +263,12 @@ export default function AuthModal({ initial = 'login' }: { initial?: Mode }) {
 
           <div className="sa-actions">
             {primary(mode === 'login' ? 'Sign In' : 'Create Account')}
-            <div className="sa-divider"><span>or</span></div>
-            {googleEnabled ? (
-              <a className="sa-google" href="/api/auth/google">
-                <GoogleG /><span>Continue with Google</span>
-              </a>
-            ) : (
+            {googleEnabled && (
               <>
-                <button type="button" className="sa-google off" disabled>
+                <div className="sa-divider"><span>or</span></div>
+                <a className="sa-google" href="/api/auth/google">
                   <GoogleG /><span>Continue with Google</span>
-                </button>
-                <div className="sa-google-note">
-                  Google sign-in is not configured on this server
-                  (set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).
-                </div>
+                </a>
               </>
             )}
           </div>

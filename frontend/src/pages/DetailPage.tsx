@@ -5,7 +5,7 @@ import Icon from '../components/Icon';
 import {
   Cover, Empty, EntityCard, Loading, Shelf, TrackRow,
 } from '../components/TrackItems';
-import { decodeEntities, normTrack } from '../lib/format';
+import { decodeEntities, filterExplicit, normTrack } from '../lib/format';
 import { useApp } from '../lib/store';
 import type { Track } from '../lib/types';
 import { api } from '../services/api';
@@ -16,7 +16,7 @@ type Any = any;
 export default function DetailPage({ kind, id }: {
   kind: 'album' | 'playlist' | 'artist'; id: string;
 }) {
-  const { playlists, playTrack, navigate } = useApp();
+  const { playlists, playTrack, navigate, settings } = useApp();
   const [data, setData] = useState<Any>(null);
   const [error, setError] = useState('');
 
@@ -35,8 +35,9 @@ export default function DetailPage({ kind, id }: {
   if (error) return <Empty icon="compass" title="Could not load" sub={error} />;
   if (!data) return <Loading />;
 
-  const songs: Track[] = (data.songs || data.tracks || data.topSongs || [])
-    .map(normTrack);
+  const songs: Track[] = filterExplicit(
+    (data.songs || data.tracks || data.topSongs || []).map(normTrack),
+    settings.explicitFilter);
   const albums: Any[] = data.albums || [];
   const title = decodeEntities(data.name || data.title || 'Untitled');
   const sub = decodeEntities(

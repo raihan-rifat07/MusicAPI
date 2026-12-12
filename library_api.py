@@ -348,7 +348,7 @@ def scrobble():
             results["lastfm"] = str(e)
     if not results:
         return jsonify({"ok": False,
-                        "error": "No scrobble service configured"}), 400
+                        "error": "Connect Last.fm or ListenBrainz in Settings first"}), 400
     return jsonify({"ok": True, "results": results})
 
 
@@ -430,7 +430,7 @@ def import_playlist():
 def _require_admin():
     user = current_user()
     if not is_admin(user):
-        return None, (jsonify({"error": "Admin only (set ADMIN_EMAILS)"}), 403)
+        return None, (jsonify({"error": "Admin only"}), 403)
     return user, None
 
 

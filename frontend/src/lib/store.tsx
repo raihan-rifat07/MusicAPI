@@ -6,18 +6,73 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef,
   useState,
 } from 'react';
-import { AudioEngine } from '../features/player/engine';
-import { api, del, post } from '../services/api';
+import { AudioEngine, DEFAULT_FX, EQ_PRESETS } from '../features/player/engine';
+import { api, del, post, put } from '../services/api';
 import { normTrack, store } from './format';
 import type { Lyrics, Playlist, Route, Track, User } from './types';
 
 export interface Settings {
   theme: 'dark' | 'light';
   accent: string;
+  customAccent: string;
   quality: string;
   volume: number;
   autoplay: boolean;
+  // Appearance
+  font: 'archivo' | 'system' | 'serif' | 'mono';
+  textSize: number; // percent, 90-115
+  radius: number; // px, card/modal corner radius
+  density: 'comfortable' | 'compact';
+  glassBlur: number; // px
+  glassTint: number; // percent fill strength
+  dockLabels: boolean;
+  lessMotion: boolean;
+  artworkBg: boolean;
+  // Playback / audio (mirrored into the FX engine store)
+  crossfadeOn: boolean;
+  crossfadeSec: number;
+  normalise: boolean;
+  explicitFilter: boolean;
+  privateSession: boolean;
+  showActivity: boolean;
+  eqPreset: string;
+  hearingSafety: boolean;
+  volumeCap: number; // percent
+  silenceSkip: boolean;
+  sleepDefault: number; // minutes, 0 = off
+  eightDSpeed: number; // Hz
+  // Lyrics
+  lyricStyle: string;
+  lyricRoman: boolean;
+  lyricFontSize: number; // px
+  // Notifications
+  notifyEmail: boolean;
+  notifyNewMusic: boolean;
+  notifyPlaylist: boolean;
+  notifyWeekly: boolean;
 }
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'dark', accent: 'neutral', customAccent: '#F5F5F4',
+  quality: '320kbps', volume: 80, autoplay: true,
+  font: 'archivo', textSize: 100, radius: 16, density: 'comfortable',
+  glassBlur: 28, glassTint: 62, dockLabels: false, lessMotion: false,
+  artworkBg: true,
+  crossfadeOn: false, crossfadeSec: 4, normalise: false,
+  explicitFilter: false, privateSession: false, showActivity: true,
+  eqPreset: 'Flat', hearingSafety: false, volumeCap: 80,
+  silenceSkip: false, sleepDefault: 0, eightDSpeed: 0.12,
+  lyricStyle: 'liquid', lyricRoman: false, lyricFontSize: 20,
+  notifyEmail: true, notifyNewMusic: true, notifyPlaylist: true,
+  notifyWeekly: false,
+};
+
+export const FONT_STACKS: Record<Settings['font'], string> = {
+  archivo: "'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+};
 
 interface Queue {
   user: Track[];
@@ -31,6 +86,7 @@ interface AppState {
   navigate: (r: Route) => void;
   settings: Settings;
   setSettings: (s: Partial<Settings>) => void;
+  resetSettings: () => void;
   source: string;
   setSource: (s: string) => void;
   user: User | null;
@@ -93,10 +149,21 @@ function pickUrl(track: Track, quality: string): string {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [route, setRoute] = useState<Route>({ type: 'home' });
-  const [settings, setSettingsState] = useState<Settings>(() => ({
-    theme: 'dark', accent: 'lilac', quality: '320kbps', volume: 80,
-    autoplay: true, ...store.get('settings', {}),
-  }));
+  const [settings, setSettingsState] = useState<Settings>(() => {
+    const fx = { ...DEFAULT_FX, ...store.get('fx', {}) };
+    const eq = store.get('eq', { preset: 'Flat' });
+    return {
+      ...DEFAULT_SETTINGS,
+      crossfadeOn: fx.crossfade > 0,
+      crossfadeSec: fx.crossfade > 0 ? fx.crossfade : 4,
+      normalise: fx.normalise, silenceSkip: fx.silenceSkip,
+      hearingSafety: fx.volumeCap < 100, volumeCap: fx.volumeCap,
+      eightDSpeed: fx.eightDSpeed, eqPreset: eq.preset || 'Flat',
+      lyricStyle: store.get('lyric_style', 'liquid'),
+      lyricRoman: store.get('lyric_roman', false),
+      ...store.get('settings', {}),
+    };
+  });
   const [source, setSourceState] = useState(store.get('source', 'both'));
   const [user, setUserState] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -149,16 +216,124 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const resetSettings = useCallback(() => {
+    store.set('settings', DEFAULT_SETTINGS);
+    store.set('lyric_style', DEFAULT_SETTINGS.lyricStyle);
+    store.set('lyric_roman', DEFAULT_SETTINGS.lyricRoman);
+    setSettingsState(DEFAULT_SETTINGS);
+  }, []);
+
   const setSource = useCallback((s: string) => {
     setSourceState(s);
     store.set('source', s);
   }, []);
 
-  // Theme/accent on <body>, same attributes the legacy CSS expects.
+  // Appearance: theme/accent attrs + CSS variables/classes the frost
+  // sheet consumes (custom accent, font, text scale, radius, glass,
+  // density, dock labels, less motion, artwork background).
   useEffect(() => {
-    document.body.dataset.theme = settings.theme;
-    document.body.dataset.accent = settings.accent;
-  }, [settings.theme, settings.accent]);
+    const b = document.body;
+    b.dataset.theme = settings.theme;
+    b.dataset.accent = settings.accent;
+    b.dataset.density = settings.density;
+    b.classList.toggle('density-compact', settings.density === 'compact');
+    b.classList.toggle('less-motion', settings.lessMotion);
+    b.classList.toggle('dock-labels', settings.dockLabels);
+    b.classList.toggle('artwork-bg', settings.artworkBg);
+    b.classList.toggle('no-artwork-bg', !settings.artworkBg);
+    const st = b.style;
+    if (settings.accent === 'custom' && /^#[0-9a-fA-F]{6}$/.test(settings.customAccent)) {
+      const hex = settings.customAccent;
+      const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255;
+      st.setProperty('--accent', hex);
+      st.setProperty('--accent-soft', `rgba(${r}, ${g}, ${bl}, 0.16)`);
+      st.setProperty('--accent-ink', lum > 0.6 ? '#111113' : '#FFFFFF');
+    } else {
+      st.removeProperty('--accent');
+      st.removeProperty('--accent-soft');
+      st.removeProperty('--accent-ink');
+    }
+    st.setProperty('--font-sans', FONT_STACKS[settings.font] || FONT_STACKS.archivo);
+    st.setProperty('--text-scale', String(settings.textSize / 100));
+    document.documentElement.style.fontSize = `${16 * settings.textSize / 100}px`;
+    st.setProperty('--radius', `${settings.radius}px`);
+    st.setProperty('--glass-blur', `${settings.glassBlur}px`);
+    st.setProperty('--glass-tint', `${settings.glassTint}%`);
+    st.setProperty('--lyric-font-size', `${settings.lyricFontSize}px`);
+  }, [settings]);
+
+  // Playback/audio prefs mirror into the FX store + live engine.
+  useEffect(() => {
+    const patch = {
+      crossfade: settings.crossfadeOn ? settings.crossfadeSec : 0,
+      normalise: settings.normalise,
+      silenceSkip: settings.silenceSkip,
+      volumeCap: settings.hearingSafety ? settings.volumeCap : 100,
+      eightDSpeed: settings.eightDSpeed,
+    };
+    const engine = engineRef.current;
+    if (engine) {
+      Object.assign(engine.fx, patch);
+      engine.saveFx();
+    } else {
+      store.set('fx', { ...DEFAULT_FX, ...store.get('fx', {}), ...patch });
+    }
+    store.set('lyric_style', settings.lyricStyle);
+    store.set('lyric_roman', settings.lyricRoman);
+  }, [settings.crossfadeOn, settings.crossfadeSec, settings.normalise,
+    settings.silenceSkip, settings.hearingSafety, settings.volumeCap,
+    settings.eightDSpeed, settings.lyricStyle, settings.lyricRoman]);
+
+  // EQ preset changes (Settings/import/reset) apply to engine + store;
+  // first mount is skipped so custom FX-panel gains survive reload.
+  const eqPresetRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (eqPresetRef.current === null) {
+      eqPresetRef.current = settings.eqPreset;
+      return;
+    }
+    if (eqPresetRef.current === settings.eqPreset) return;
+    eqPresetRef.current = settings.eqPreset;
+    const gains = [...(EQ_PRESETS[settings.eqPreset] || EQ_PRESETS.Flat)];
+    const on = settings.eqPreset !== 'Flat';
+    if (engineRef.current) {
+      engineRef.current.eq = { on, preset: settings.eqPreset, gains };
+      engineRef.current.saveEq();
+    } else {
+      store.set('eq', { on, preset: settings.eqPreset, gains });
+    }
+  }, [settings.eqPreset]);
+
+  // Prefs sync: load account prefs on login (server wins), then push
+  // changes back debounced. Guests stay in localStorage only.
+  const prefsReadyRef = useRef(false);
+  useEffect(() => {
+    prefsReadyRef.current = false;
+    if (!user) return;
+    let live = true;
+    api<{ settings: { prefs?: { settings?: Partial<Settings>; source?: string } } }>(
+      '/api/settings')
+      .then((d) => {
+        if (!live) return;
+        const prefs = d.settings?.prefs || {};
+        if (prefs.settings && Object.keys(prefs.settings).length) {
+          setSettings({ ...DEFAULT_SETTINGS, ...prefs.settings });
+        }
+        if (prefs.source) setSource(prefs.source);
+      })
+      .catch(() => { /* keep local prefs */ })
+      .finally(() => { if (live) prefsReadyRef.current = true; });
+    return () => { live = false; };
+  }, [user?.id]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!user || !prefsReadyRef.current) return;
+    const id = setTimeout(() => {
+      put('/api/settings', { prefs: { settings, source } }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(id);
+  }, [settings, source, user]);
 
   // Session restore + Google availability.
   useEffect(() => {
@@ -278,6 +453,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const scrobble = useCallback((track: Track) => {
     if (!stateRef.current.user) return;
+    if (stateRef.current.settings.privateSession) return;
     post('/api/scrobble', {
       artist: track.artist.split(',')[0]?.trim(),
       track: track.name, album: track.album,
@@ -316,14 +492,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           toast('Playback blocked — tap play again', 'warning');
         }
       });
-      setHistoryList((h) => {
-        const next = [{ track, at: Date.now() },
-          ...h.filter((x) => x.track.id !== track.id)].slice(0, 200);
-        store.set('history', next);
-        return next;
-      });
-      if (stateRef.current.user) {
-        post('/api/library/history', { track }).catch(() => {});
+      if (!stateRef.current.settings.privateSession) {
+        setHistoryList((h) => {
+          const next = [{ track, at: Date.now() },
+            ...h.filter((x) => x.track.id !== track.id)].slice(0, 200);
+          store.set('history', next);
+          return next;
+        });
+        if (stateRef.current.user) {
+          post('/api/library/history', { track }).catch(() => {});
+        }
+      }
+      const sleepDefault = stateRef.current.settings.sleepDefault;
+      if (sleepDefault > 0 && engineRef.current &&
+          !engineRef.current.sleepEndsAt) {
+        engineRef.current.setSleep(sleepDefault);
       }
       scrobble(track);
       void loadLyrics(track);
@@ -495,7 +678,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [nextTrack]);
 
   const value = useMemo<AppState>(() => ({
-    route, navigate, settings, setSettings, source, setSource,
+    route, navigate, settings, setSettings, resetSettings, source, setSource,
     user, isAdmin, googleEnabled, setUser,
     favorites, favTracks, playlists, historyList, ratings,
     toggleFav, rate, savePlaylists,
@@ -505,7 +688,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     npOpen, setNpOpen, sidecar, setSidecar,
     modal, openModal: setModal, closeModal: () => setModal(null),
     toast, toasts, download,
-  }), [route, navigate, settings, setSettings, source, setSource, user,
+  }), [route, navigate, settings, setSettings, resetSettings, source, setSource, user,
     isAdmin, googleEnabled, setUser, favorites, favTracks, playlists,
     historyList, ratings, toggleFav, rate, savePlaylists, playing,
     isPlaying, queue, shuffle, repeat, playTrack, togglePlay, nextTrack,

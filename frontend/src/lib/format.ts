@@ -61,6 +61,7 @@ export function normTrack(t: any): Track {
     source: t?.source || '',
     audio_source: t?.audio_source || '',
     downloadUrls: t?.downloadUrls || [],
+    explicit: !!(t?.explicitContent ?? t?.explicit),
     local: !!t?.local,
     localUrl: t?.localUrl || '',
   };
@@ -83,3 +84,11 @@ export const store = {
     }
   },
 };
+
+/** Hide explicit-flagged tracks when the setting is on. Sources that
+ *  do not flag explicit content (most non-JioSaavn ones) pass through. */
+export function filterExplicit<T extends { explicit?: boolean }>(
+  list: T[], hide: boolean,
+): T[] {
+  return hide ? list.filter((t) => !t.explicit) : list;
+}

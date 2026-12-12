@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 import {
   Empty, EntityCard, Loading, Shelf, TrackCard, TrackRow,
 } from '../components/TrackItems';
-import { decodeEntities, normTrack } from '../lib/format';
+import { decodeEntities, filterExplicit, normTrack } from '../lib/format';
 import { useApp } from '../lib/store';
 import type { Track } from '../lib/types';
 import { api } from '../services/api';
@@ -15,7 +15,7 @@ import { api } from '../services/api';
 type Any = any;
 
 export default function HomePage() {
-  const { source, navigate, historyList, user, playTrack, toast } = useApp();
+  const { source, navigate, historyList, user, playTrack, toast, settings } = useApp();
   const [data, setData] = useState<Any>(null);
   const [featured, setFeatured] = useState<Any[]>([]);
   const [shelves, setShelves] = useState<{ title: string; artist: string }[]>([]);
@@ -52,11 +52,11 @@ export default function HomePage() {
   if (error) return <Empty icon="compass" title="Could not load home" sub={error} />;
   if (!data) return <Loading label="Loading your music…" />;
 
-  const trending: Track[] = (data.trending_songs || []).map(normTrack);
-  const fresh: Track[] = (data.new_releases || []).map(normTrack);
+  const trending: Track[] = filterExplicit((data.trending_songs || []).map(normTrack), settings.explicitFilter);
+  const fresh: Track[] = filterExplicit((data.new_releases || []).map(normTrack), settings.explicitFilter);
   const playlists: Any[] = data.top_playlists || data.playlists || [];
   const albums: Any[] = data.top_albums || data.albums || [];
-  const charts: Any[] = data.spotify_charts || [];
+  const charts: Any[] = filterExplicit((data.spotify_charts || []).map(normTrack), settings.explicitFilter);
   const hero = trending[0];
 
   const radio = async (seed: Track) => {
@@ -114,7 +114,7 @@ export default function HomePage() {
       {shelves.slice(0, 2).map((shelf) => (
         shelfTracks[shelf.artist]?.length ? (
           <Shelf key={shelf.artist} title={shelf.title}>
-            {shelfTracks[shelf.artist].map((t, i) => (
+            {filterExplicit(shelfTracks[shelf.artist], settings.explicitFilter).map((t, i) => (
               <TrackCard key={t.id + i} track={t}
                 context={shelfTracks[shelf.artist]} index={i} />
             ))}
@@ -168,10 +168,10 @@ export default function HomePage() {
             <h2 className="shelf-title">Charts</h2>
           </div>
           <div className="lib-rows">
-            {charts.slice(0, 10).map((c: Any, i: number) => {
-              const t = normTrack(c);
+            {charts.slice(0, 10).map((c: Track, i: number) => {
+              const t = c;
               return <TrackRow key={t.id + i} track={t}
-                context={charts.map(normTrack)} index={i} />;
+                context={charts} index={i} />;
             })}
           </div>
         </section>

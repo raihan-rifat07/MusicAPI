@@ -5,7 +5,7 @@ import Icon from '../components/Icon';
 import {
   Empty, EntityCard, Loading, Shelf, TrackRow,
 } from '../components/TrackItems';
-import { decodeEntities, normTrack } from '../lib/format';
+import { decodeEntities, filterExplicit, normTrack } from '../lib/format';
 import { useApp } from '../lib/store';
 import { api } from '../services/api';
 import type { Track } from '../lib/types';
@@ -14,7 +14,7 @@ import type { Track } from '../lib/types';
 type Any = any;
 
 export default function SearchPage({ initial = '' }: { initial?: string }) {
-  const { source, navigate } = useApp();
+  const { source, navigate, settings } = useApp();
   const [q, setQ] = useState(initial);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [results, setResults] = useState<Any>(null);
@@ -53,7 +53,7 @@ export default function SearchPage({ initial = '' }: { initial?: string }) {
     }, 300);
   };
 
-  const songs = (results?.songs || []).map(normTrack);
+  const songs: Track[] = filterExplicit((results?.songs || []).map(normTrack), settings.explicitFilter);
   const albums: Any[] = results?.albums || [];
   const playlists: Any[] = results?.playlists || [];
   const artists: Any[] = results?.artists || [];

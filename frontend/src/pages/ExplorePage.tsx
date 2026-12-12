@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   EntityCard, Loading, Shelf, TrackRow,
 } from '../components/TrackItems';
-import { decodeEntities, normTrack } from '../lib/format';
+import { decodeEntities, filterExplicit, normTrack } from '../lib/format';
 import { useApp } from '../lib/store';
 import type { Track } from '../lib/types';
 import { api } from '../services/api';
@@ -16,7 +16,7 @@ const MOODS = ['Chill', 'Workout', 'Romantic', 'Party', 'Focus', 'Sad',
   'Happy', 'Lo-Fi', 'Sufi', 'Bangla Hits', 'Hindi Hits', 'Throwback'];
 
 export default function ExplorePage() {
-  const { playTrack, navigate, toast } = useApp();
+  const { playTrack, navigate, toast, settings } = useApp();
   const [radio, setRadio] = useState<Any[]>([]);
   const [appleCharts, setAppleCharts] = useState<Track[]>([]);
   const [spotifyCharts, setSpotifyCharts] = useState<Any[]>([]);
@@ -77,9 +77,9 @@ export default function ExplorePage() {
             <h2 className="shelf-title">Apple Music charts</h2>
           </div>
           <div className="lib-rows">
-            {appleCharts.map((t, i) => (
+            {filterExplicit(appleCharts, settings.explicitFilter).map((t, i) => (
               <TrackRow key={t.id + i} track={t}
-                context={appleCharts} index={i} />
+                context={filterExplicit(appleCharts, settings.explicitFilter)} index={i} />
             ))}
           </div>
         </section>

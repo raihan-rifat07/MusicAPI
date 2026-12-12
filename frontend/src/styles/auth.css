@@ -169,10 +169,8 @@
   display: flex; align-items: center; justify-content: center; gap: 10px;
   text-decoration: none; transition: background 160ms, transform 120ms;
 }
-.sa-google:hover:not(.off) { background: rgba(255, 255, 255, 0.15); }
-.sa-google:active:not(.off) { transform: scale(0.97); }
-.sa-google.off { opacity: 0.6; cursor: not-allowed; }
-.sa-google-note { text-align: center; font-size: 11px; color: #a1a1aa; line-height: 1.4; }
+.sa-google:hover { background: rgba(255, 255, 255, 0.15); }
+.sa-google:active { transform: scale(0.97); }
 
 .sa-text-link {
   width: 100%; padding: 8px 0; background: none; border: 0; cursor: pointer;

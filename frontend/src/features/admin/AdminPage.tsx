@@ -30,7 +30,7 @@ export default function AdminPage() {
 
   if (!isAdmin) {
     return <Empty icon="shield" title="Admin only"
-      sub="Set ADMIN_EMAILS on the server and sign in with that email." />;
+      sub="Sign in with an admin account to continue." />;
   }
   if (!users) return <Loading label="Loading admin…" />;
 

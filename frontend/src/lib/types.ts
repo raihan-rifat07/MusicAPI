@@ -15,6 +15,7 @@ export interface Track {
   source: string;
   audio_source: string;
   downloadUrls: { quality: string; url: string }[];
+  explicit?: boolean;
   local?: boolean;
   localUrl?: string;
 }

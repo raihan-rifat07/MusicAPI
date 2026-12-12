@@ -18,6 +18,7 @@ import './styles/mobile-player.css';
 import './styles/mobile-lyrics.css';
 import './styles/app.css';
 import './styles/auth.css';
+import './styles/frost.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -4,7 +4,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Loading } from '../../components/TrackItems';
-import { store } from '../../lib/format';
 import { useApp } from '../../lib/store';
 import { romanize } from './romanize';
 
@@ -20,13 +19,13 @@ export const LYRIC_STYLES = [
 ] as const;
 
 export function useLyricStyle() {
-  const [style, setStyleState] = useState(
-    () => store.get('lyric_style', 'liquid'));
-  const [roman, setRomanState] = useState(
-    () => store.get('lyric_roman', false));
-  const setStyle = (s: string) => { setStyleState(s); store.set('lyric_style', s); };
-  const setRoman = (v: boolean) => { setRomanState(v); store.set('lyric_roman', v); };
-  return { style, setStyle, roman, setRoman };
+  const { settings, setSettings } = useApp();
+  return {
+    style: settings.lyricStyle,
+    setStyle: (s: string) => setSettings({ lyricStyle: s }),
+    roman: settings.lyricRoman,
+    setRoman: (v: boolean) => setSettings({ lyricRoman: v }),
+  };
 }
 
 export function LyricStylePicker() {

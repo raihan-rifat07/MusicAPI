@@ -183,10 +183,6 @@ export default function RoomsPanel() {
           <div className="modal-actions">
             <button className="btn-danger" onClick={leave}>Leave room</button>
           </div>
-          <p className="modal-note">
-            Rooms run best on a single-instance server (Render). On
-            serverless deploys members may split across instances.
-          </p>
         </>
       )}
     </div>

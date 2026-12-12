@@ -135,6 +135,7 @@ export default function App() {
               title={n.label} aria-label={n.label}
               onClick={() => navigate({ type: n.key })}>
               <Icon name={n.icon} size={22} />
+              <span className="nav-label">{n.label}</span>
             </button>
           ))}
         </div>
@@ -209,6 +210,7 @@ export default function App() {
             title={n.label} aria-label={n.label}
             onClick={() => navigate({ type: n.key })}>
             <Icon name={n.icon} size={22} />
+            <span className="nav-label">{n.label}</span>
           </button>
         ))}
       </nav>

@@ -338,8 +338,7 @@ def _google_client(app):
 @bp.route("/google")
 def google_login():
     if not google_enabled():
-        return jsonify({"error": "Google sign-in is not configured "
-                                 "(set GOOGLE_CLIENT_ID/SECRET)"}), 503
+        return jsonify({"error": "Google sign-in is unavailable"}), 503
     from flask import current_app, url_for
     client = _google_client(current_app)
     return client.authorize_redirect(
@@ -349,7 +348,7 @@ def google_login():
 @bp.route("/google/callback")
 def google_callback():
     if not google_enabled():
-        return jsonify({"error": "Google sign-in is not configured"}), 503
+        return jsonify({"error": "Google sign-in is unavailable"}), 503
     from flask import current_app
     client = _google_client(current_app)
     try:
