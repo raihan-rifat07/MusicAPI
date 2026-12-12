@@ -38,6 +38,31 @@ def _merge_songs(songs, query):
 
 app = Flask(__name__)
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+# Sessions/OAuth need a secret; set SECRET_KEY in production so logins
+# survive restarts (per-process fallback keeps local dev zero-config).
+import secrets as _secrets
+from datetime import timedelta as _timedelta
+
+app.secret_key = os.environ.get("SECRET_KEY") or _secrets.token_hex(32)
+app.config["PERMANENT_SESSION_LIFETIME"] = _timedelta(days=30)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# Sargam feature merge: accounts, cloud library, rooms.
+try:
+    import db as _db
+    _db.init_db()
+    from auth import bp as _auth_bp
+    from library_api import bp as _library_bp
+    from rooms import bp as _rooms_bp
+    app.register_blueprint(_auth_bp)
+    app.register_blueprint(_library_bp)
+    app.register_blueprint(_rooms_bp)
+
+    @app.teardown_appcontext
+    def _close_db(_exc):
+        _db.Session.remove()
+except Exception as _e:  # never let account features break the music API
+    print(f"Account features disabled: {_e}")
 
 from stats_logger import init_stats_logging
 
@@ -109,14 +134,96 @@ def _api_error(e):
     return e.get_response()
 
 
+_FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "frontend", "dist")
+
+
 @app.route("/")
 def index():
+    # React + Vite frontend when built; legacy vanilla UI otherwise.
+    dist_index = os.path.join(_FRONTEND_DIST, "index.html")
+    if os.path.isfile(dist_index):
+        from flask import send_from_directory
+        return send_from_directory(_FRONTEND_DIST, "index.html")
     return render_template("index.html")
+
+
+@app.route("/assets/<path:filename>")
+def frontend_assets(filename):
+    from flask import abort, send_from_directory
+    if not os.path.isdir(_FRONTEND_DIST):
+        abort(404)
+    return send_from_directory(os.path.join(_FRONTEND_DIST, "assets"),
+                               filename)
+
+
+@app.route("/manifest.webmanifest")
+def pwa_manifest():
+    return jsonify({
+        "name": "MusicAPI", "short_name": "MusicAPI",
+        "description": "Music streaming with synced lyrics",
+        "start_url": "/", "display": "standalone",
+        "background_color": "#0B0B0D", "theme_color": "#0B0B0D",
+        "icons": [
+            {"src": "/static/icon-192.png", "sizes": "192x192",
+             "type": "image/png"},
+            {"src": "/static/icon-512.png", "sizes": "512x512",
+             "type": "image/png", "purpose": "any maskable"},
+        ]}), 200, {"Content-Type": "application/manifest+json"}
+
+
+@app.route("/sw.js")
+def service_worker():
+    js = """
+const CACHE = 'musicapi-v1';
+self.addEventListener('install', (e) => { self.skipWaiting(); });
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(
+    keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  self.clients.claim();
+});
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      return res;
+    }).catch(() => caches.match(e.request)));
+});
+"""
+    return Response(js, mimetype="application/javascript",
+                    headers={"Service-Worker-Allowed": "/"})
+
+
+_IMG_HOSTS = ("saavncdn.com", "scdn.co", "mzstatic.com", "sndcdn.com",
+              "ytimg.com", "googleusercontent.com", "jiosaavn.com")
+
+
+@app.route("/api/img")
+def image_proxy():
+    """Cover-art proxy for known music CDNs (hotlink/CORS-safe covers)."""
+    from urllib.parse import urlparse
+    url = request.args.get("url", "")
+    host = (urlparse(url).hostname or "").lower()
+    if not url.startswith("https://") or not any(
+            host == h or host.endswith("." + h) for h in _IMG_HOSTS):
+        return jsonify({"error": "Image host not allowed"}), 400
+    try:
+        r = requests.get(url, timeout=15,
+                         headers={"User-Agent": "MusicAPI/4.0"})
+        r.raise_for_status()
+    except Exception as e:
+        return jsonify({"error": f"Image fetch failed: {e}"}), 502
+    return Response(r.content,
+                    content_type=r.headers.get("Content-Type", "image/jpeg"),
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.route("/api/health")
 def health():
-    return jsonify({"ok": True, "app": "MusicAPI", "version": "3.6.0",
+    return jsonify({"ok": True, "app": "MusicAPI", "version": "4.0.0",
                     "spotify": spotify_api.available(),
                     "gaana": gaana_api.available(),
                     "apple": resolver_api.available(),
@@ -810,16 +917,47 @@ def lyrics():
     isrc = request.args.get("isrc") or None
     youtube_id = request.args.get("v") or None
     spotify_url = request.args.get("url") or None
+    # Sargam 11-provider race + LiriQo concurrently; prefer word-synced.
     try:
+        from concurrent.futures import ThreadPoolExecutor
+
         import lyrics as lyrics_api
-        hit = lyrics_api.get_lyrics(clean_title, clean_artist,
-                                    duration=duration, isrc=isrc,
-                                    youtube_id=youtube_id,
-                                    spotify_url=spotify_url)
-        if hit:
-            return jsonify(hit)
+
+        def _liriqo():
+            return lyrics_api.get_lyrics(
+                clean_title, clean_artist, duration=duration, isrc=isrc,
+                youtube_id=youtube_id, spotify_url=spotify_url)
+
+        def _race():
+            import lyrics_providers
+            return lyrics_providers.race_lyrics(
+                clean_title, clean_artist, duration=duration)
+
+        from concurrent.futures import as_completed
+        pool = ThreadPoolExecutor(max_workers=2)
+        futs = [pool.submit(_race), pool.submit(_liriqo)]
+        hits = []
+        try:
+            for fut in as_completed(futs, timeout=18):
+                try:
+                    result = fut.result()
+                except Exception as e:
+                    print(f"Lyrics provider error: {e}")
+                    continue
+                if result and result.get("success"):
+                    # Word-synced is the best outcome: don't wait for the
+                    # slower source (LiriQo retries can take 30s+).
+                    if result.get("syncLevel") == "word":
+                        return jsonify(result)
+                    hits.append(result)
+        except Exception:
+            pass
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        if hits:
+            return jsonify(hits[0])
     except Exception as e:
-        print(f"LiriQo error: {e}")
+        print(f"Lyrics race error: {e}")
 
     headers = {"User-Agent": "MusicAPI/3.6.0"}
     try:

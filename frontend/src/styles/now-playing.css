@@ -1,0 +1,129 @@
+
+
+
+#nowPlaying .np-cover,
+.now-playing .np-cover,
+#nowPlaying .np-art,
+.now-playing .np-art {
+  height: auto; 
+  aspect-ratio: 1 / 1;
+}
+
+@media (min-width: 901px) {
+  #nowPlaying .np-cover,
+  .now-playing .np-cover,
+  #nowPlaying .np-art,
+  .now-playing .np-art {
+    
+    width: min(100%, 560px, calc(100vh - 300px));
+    max-width: 560px;
+  }
+}
+
+
+@media (min-width: 901px) and (max-width: 1150px) {
+  #nowPlaying .np-right-col,
+  .now-playing .np-right-col {
+    width: 420px;
+  }
+}
+
+
+@media (min-width: 901px) {
+  #nowPlaying .np-body,
+  .now-playing .np-body {
+    
+    align-items: stretch;
+    
+    padding: 104px 88px 150px 64px;
+  }
+  #nowPlaying .np-left-col,
+  .now-playing .np-left-col {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden; 
+    display: flex;
+    flex-direction: column;
+  }
+  #nowPlaying .np-right-col,
+  .now-playing .np-right-col {
+    height: 100%;
+    min-height: 0;
+  }
+  #nowPlaying .np-panel,
+  .now-playing .np-panel {
+    min-height: 0;
+  }
+}
+
+
+#nowPlaying .np-lyrics,
+.now-playing .np-lyrics {
+  padding: 24px 8px 0 8px;
+}
+
+
+#nowPlaying .np-bottom-bar .np-seek,
+.now-playing .np-bottom-bar .np-seek {
+  position: relative; 
+}
+
+#nowPlaying .np-bottom-bar .np-times,
+.now-playing .np-bottom-bar .np-times {
+  margin-top: 8px; 
+}
+
+
+#nowPlaying .np-quality,
+.now-playing .np-quality {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+
+#nowPlaying .np-bottom-bar,
+.now-playing .np-bottom-bar {
+  padding-bottom: 46px;
+}
+
+@media (max-width: 900px) {
+  #nowPlaying .np-bottom-bar,
+  .now-playing .np-bottom-bar {
+    padding-bottom: 40px;
+  }
+}
+
+
+@media (min-width: 901px) {
+  #nowPlaying .np-panel,
+  .now-playing .np-panel {
+    
+    max-height: calc(100vh - 354px);
+    max-height: calc(100dvh - 354px);
+    overflow-y: auto;
+    
+    padding-bottom: 140px;
+  }
+  #nowPlaying .np-lyrics,
+  .now-playing .np-lyrics {
+    height: auto; 
+    overflow: visible; 
+  }
+}
+
+
+@media (max-width: 900px) {
+  #nowPlaying.open #npTopTabs,
+  .now-playing.open #npTopTabs {
+    position: relative; 
+    
+    top: auto;
+    left: auto;
+    z-index: 3; 
+  }
+}

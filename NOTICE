@@ -1,0 +1,8 @@
+MusicAPI is licensed under AGPL-3.0 (see LICENSE).
+
+The Sargam feature merge (accounts, cloud library, listen-together
+rooms, player FX, 11-provider lyrics race, lyric styles, logo) is
+derived from Sargam, a GPL-3.0 project by the same author. Sargam
+itself merges several open-source music projects; see its NOTICE for
+upstream provenance. GPL-3.0 code may be combined into this AGPL-3.0
+project; the combined work remains under AGPL-3.0.

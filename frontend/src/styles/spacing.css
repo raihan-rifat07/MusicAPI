@@ -1,0 +1,97 @@
+
+
+
+.view {
+  padding: 32px 32px 170px 32px; 
+}
+.page-hero {
+  margin: -32px -32px 32px; 
+  padding: 32px 32px 32px;
+}
+
+
+.view-head { margin-bottom: 28px; }
+.chip-row { margin-bottom: 28px; }
+.filter-pills { margin-bottom: 28px; }
+.section-title { margin: 32px 0 16px; }
+.shelf { margin-bottom: 32px; }
+.shelf-head { margin-bottom: 16px; }
+.shelf-row { padding-bottom: 16px; } 
+.card-grid { gap: 24px 20px; }
+.card .t, .card-title { margin-top: 10px; }
+
+
+.home-greet { margin-bottom: 32px; }
+.home-hero { gap: 20px; margin-bottom: 32px; } 
+.hero-minis { margin-bottom: 32px; } 
+.hero-mini { padding: 12px; gap: 16px; } 
+
+
+.lib-head { gap: 24px; } 
+.lib-bar { gap: 28px; } 
+.lib-subtabs { margin: 20px 0 20px; } 
+.lib-shelf { gap: 12px; } 
+.lib-expanded-card { margin-bottom: 24px; } 
+.lib-month { margin: 32px 0 12px; } 
+.lib-timeline { margin: 32px 0 16px; } 
+.lib-rows { gap: 4px; }
+.lib-row { padding: 10px 12px; gap: 16px; min-height: 56px; } 
+
+
+.search-head { margin-bottom: 16px; } 
+.search-tabs-divider { margin: 24px 0 28px; } 
+.scope-tabs { margin: 24px 0 28px; } 
+.sr-head { margin-bottom: 16px; } 
+.sr-viewall { margin: 16px 0 32px; } 
+.sr-songs, .sr-albums, .sr-artists, .sr-playlists { margin-bottom: 32px; } 
+.sr-row { padding: 10px 12px; gap: 16px; } 
+.sr-artist-row { padding: 10px 0; gap: 16px; } 
+.sr-pl-row { padding: 10px 0; gap: 16px; } 
+.sr-albums .card-grid { gap: 20px; } 
+
+
+.detail-cols { column-gap: 56px; } 
+.detail-head { gap: 32px; margin-bottom: 32px; } 
+.detail-actions { margin-top: 20px; }
+.detail-tracks-head, .tracks-head { padding-bottom: 16px; margin-bottom: 12px; } 
+.detail-row, .track-table .tt-row {
+  min-height: 56px; padding: 6px 12px; gap: 16px; 
+}
+.track-table td { height: 56px; } 
+.pl-toolbar { margin-bottom: 20px; gap: 32px; } 
+.pl-head-row, .pl-table-head { padding: 12px; } 
+.pl-row { padding: 10px 12px; gap: 16px; } 
+
+
+.q-row { padding: 10px 10px; gap: 12px; } 
+
+
+@media (min-width: 901px) {
+  #nowPlaying .np-body, .now-playing .np-body { gap: 64px; } 
+}
+.np-left-col { gap: 20px; } 
+.np-lyrics-head, .np-head { margin-bottom: 20px; } 
+.np-lyrics-head .np-div, .np-head .np-divider { margin-top: 24px; } 
+#nowPlaying .lyric-line, .now-playing .lyric-line { margin: 18px 0; } 
+.np-meta { gap: 16px; } 
+
+
+.cf-caption-title { margin-top: 32px; } 
+.cf-caption-artist { margin-top: 8px; } 
+.cf-hint { margin-top: 16px; } 
+
+
+@media (max-width: 900px) {
+  .view { padding: 76px 16px 196px; } 
+  .page-hero { margin: -76px -16px 28px; padding: 84px 16px 24px; }
+  .home-hero { gap: 16px; margin-bottom: 28px; }
+  .hero-minis { gap: 16px; margin-bottom: 28px; }
+  .shelf { margin-bottom: 28px; }
+  .search-cols { gap: 32px; } 
+  .detail-left { margin-bottom: 32px; } 
+  .lib-shelf { padding-bottom: 16px; } 
+  .lib-month { margin: 28px 0 12px; }
+  #nowPlaying .np-body, .now-playing .np-body { padding: 80px 20px 160px; gap: 32px; }
+  #nowPlaying .np-left-col, .now-playing .np-left-col { margin-top: 24px; gap: 20px; }
+  #nowPlaying .lyric-line, .now-playing .lyric-line { margin: 16px 0; }
+}

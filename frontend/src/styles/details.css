@@ -1,0 +1,17 @@
+
+.detail-row .detail-row-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.detail-row .detail-row-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-row .detail-row-feat {
+  flex: none;
+  white-space: nowrap;
+}

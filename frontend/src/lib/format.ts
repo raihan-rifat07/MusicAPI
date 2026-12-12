@@ -1,0 +1,85 @@
+// Formatting + track normalisation helpers (ported from the vanilla UI).
+
+import type { Track } from './types';
+
+export const PLACEHOLDER =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#242428"/><stop offset="1" stop-color="#0B0B0D"/>' +
+      '</linearGradient></defs><rect width="500" height="500" fill="url(#g)"/>' +
+      '<text x="250" y="290" font-size="180" text-anchor="middle" ' +
+      'fill="rgba(255,255,255,0.35)" font-family="sans-serif">♪</text></svg>',
+  );
+
+const ENT: Record<string, string> = {
+  amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ',
+};
+
+export function decodeEntities(s: unknown): string {
+  return String(s ?? '').replace(/&(#x?[0-9a-fA-F]+|\w+);/g, (m, body) => {
+    if (body[0] === '#') {
+      const code = body[1] === 'x' || body[1] === 'X'
+        ? parseInt(body.slice(2), 16)
+        : parseInt(body.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return ENT[body] ?? m;
+  });
+}
+
+export const fmtTime = (s: number): string => {
+  s = Math.max(0, Math.round(Number(s) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export function imgUrl(t: Partial<Track> | null | undefined): string {
+  const u = (t && (t.image || (t as { cover?: string }).cover)) || '';
+  if (!u || u.includes('default-album')) return PLACEHOLDER;
+  // Route known music-CDN covers through the Flask proxy (hotlink-safe).
+  if (/^https:\/\/[^/]*(saavncdn\.com|scdn\.co|mzstatic\.com|sndcdn\.com|ytimg\.com|googleusercontent\.com)\//.test(u)) {
+    return '/api/img?url=' + encodeURIComponent(u);
+  }
+  return u;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function normTrack(t: any): Track {
+  return {
+    id: String(t?.id || ''),
+    name: decodeEntities(t?.name || t?.title || 'Unknown Song'),
+    artist: decodeEntities(t?.artist || t?.artists || 'Unknown Artist'),
+    album: decodeEntities(t?.album?.name || t?.album || t?.albumName || ''),
+    albumId: t?.albumId || t?.album?.id || '',
+    artistId: t?.artistId || '',
+    image: imgUrl(t),
+    duration: Number(t?.duration) || 0,
+    year: String(t?.year || ''),
+    play_url: t?.play_url || '',
+    preview_url: t?.preview_url || '',
+    source: t?.source || '',
+    audio_source: t?.audio_source || '',
+    downloadUrls: t?.downloadUrls || [],
+    local: !!t?.local,
+    localUrl: t?.localUrl || '',
+  };
+}
+
+export const store = {
+  get<T>(k: string, d: T): T {
+    try {
+      const v = localStorage.getItem('wf_' + k);
+      return v == null ? d : (JSON.parse(v) as T);
+    } catch {
+      return d;
+    }
+  },
+  set(k: string, v: unknown): void {
+    try {
+      localStorage.setItem('wf_' + k, JSON.stringify(v));
+    } catch {
+      /* storage full/blocked */
+    }
+  },
+};

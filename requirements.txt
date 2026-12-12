@@ -5,3 +5,6 @@ gunicorn>=21.2.0
 spotifyscraper>=3.9.2  # Spotify source (public web data, no key); httpx only
 pycryptodome>=3.20  # Gaana source (AES stream decrypt); no key
 yt-dlp>=2024.1.1  # Custom video player only (direct YouTube stream URLs); NOT a YouTube Music source
+SQLAlchemy>=2.0  # accounts + cloud library (DATABASE_URL or SQLite)
+Authlib>=1.3  # Google sign-in (optional, env-gated)
+psycopg[binary]>=3.1  # Postgres driver for Neon/Supabase DATABASE_URL

@@ -1,0 +1,125 @@
+
+
+
+.modal {
+  padding: 24px;
+}
+
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.modal .modal-head h2 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.modal-head .icon-btn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.modal-head .icon-btn:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.modal-head .icon-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+
+.modal .set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modal .set-row + .set-row {
+  margin-top: 18px;
+}
+
+.modal .set-row > span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  flex: none;
+}
+
+
+.modal .accent-dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal .accent-dot {
+  width: 32px;
+  height: 32px;
+}
+
+.modal .accent-dot.active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--floating), 0 0 0 4px var(--dot, var(--accent));
+}
+
+
+.modal .seg-tabs button {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+
+.modal .modal-note {
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+
+@media (max-width: 520px) {
+  .modal {
+    padding: 20px;
+  }
+
+  .modal .set-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .modal .set-row > span {
+    font-size: 13px;
+  }
+
+  .modal .seg-tabs {
+    max-width: 100%;
+  }
+
+  .modal .seg-tabs button {
+    padding: 8px 12px;
+  }
+}

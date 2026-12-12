@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/index.py":{"maxDuration":10,"memory":1024}}}
+{"$schema":"https://openapi.vercel.sh/vercel.json","buildCommand":"cd frontend && npm install && npm run build","functions":{"api/index.py":{"maxDuration":30,"memory":1024}},"rewrites":[{"destination":"/api/index.py","source":"/(.*)"}]}

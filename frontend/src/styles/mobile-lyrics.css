@@ -1,0 +1,160 @@
+
+@media (max-width: 900px) {
+
+  
+  .lw-lyr-tools {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 2px 12px;
+    
+    background: linear-gradient(#0b0b0d 55%, transparent);
+  }
+  .lw-lyr-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font: 600 13px/1 Archivo, sans-serif;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .lw-lyr-btn:active { transform: scale(0.96); }
+  .lw-lyr-btn svg { width: 15px; height: 15px; flex: none; }
+
+  
+  #npBottomBar #lwLrcBtn { display: none !important; }
+
+  
+  .lw-quick-picks .shelf-row { padding-bottom: 4px; }
+  .lw-quick-picks .track-card { width: 148px; }
+  .lw-quick-picks .card-cover { width: 148px; height: 148px; }
+  .lw-quick-picks .card-cover img { width: 100%; height: 100%; object-fit: cover; }
+  .lw-quick-picks .card-title { font-size: 14px; }
+  .lw-quick-picks .card-sub { font-size: 12px; }
+
+  
+  .lw-stats {
+    margin: 18px 0 8px;
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--surface);
+  }
+  .lw-stats-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .lw-stats-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); }
+  .lw-stat-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lw-stat-chip {
+    min-height: 32px;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--raised);
+    color: var(--muted);
+    font: 600 12.5px/1 Archivo, sans-serif;
+    cursor: pointer;
+  }
+  .lw-stat-chip.active { background: var(--accent); color: var(--accent-ink); }
+  .lw-stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .lw-stat-card {
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--raised);
+  }
+  .lw-stat-num { font-size: 26px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+  .lw-stat-label { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .lw-stats-sub {
+    margin: 18px 0 4px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .lw-top-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 6px 0;
+    cursor: pointer;
+  }
+  .lw-top-row:active { opacity: 0.7; }
+  .lw-top-num {
+    flex: none;
+    width: 22px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .lw-top-row img {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+  .lw-top-meta { flex: 1; min-width: 0; }
+  .lw-top-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .lw-top-sub {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .lw-top-plays { flex: none; font-size: 12.5px; color: var(--muted); }
+  .lw-stat-note {
+    margin-top: 14px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  
+  .lw-drag-hint {
+    padding: 8px 2px 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  #plRows .pl-row.lw-dragging {
+    position: relative;
+    z-index: 5;
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    opacity: 0.96;
+    touch-action: none;
+  }
+  #plRows .pl-row.lw-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+  #plRows .pl-row.lw-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+  body.lw-dragging { overscroll-behavior: none; }
+  body.lw-dragging .pl-row { touch-action: none; }
+}
