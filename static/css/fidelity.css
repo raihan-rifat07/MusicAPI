@@ -10,7 +10,7 @@
 }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #main .view, .view {
     max-width: none;
     padding: 28px 40px 150px 12px; 
@@ -18,7 +18,7 @@
 }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #rail .rail-logo, .rail-logo { margin-top: 80px; }
   #rail .rail-nav, .rail-nav { gap: 8px; }
   #rail .rail-nav .rail-btn:first-child, .rail-nav .rail-btn:first-child { margin-top: 36px; }
@@ -27,7 +27,7 @@
 }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #miniPlayer .mp-now, .miniplayer .mp-now { width: 264px; flex: none; }
   #miniPlayer .mp-progress, .miniplayer .mp-progress { width: 300px; flex: none; }
   #miniPlayer .mp-shuffle, .miniplayer .mp-shuffle,
@@ -97,7 +97,7 @@
 .hero-radio .hero-sub { color: rgba(255, 255, 255, 0.7); }
 /* Keep Daily Mix text clear of the fanned covers on the right
    (mobile already reserves space via padding-right). */
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   .hero-daily .hero-title, .hero-daily .hero-sub { max-width: calc(100% - 225px); }
 }
 .hero-radio-top { display: flex; align-items: center; gap: 8px; }
@@ -313,7 +313,7 @@
 }
 .scope-tabs button.active { color: var(--ink); font-weight: 700; }
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   .search-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 }
 .sr-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
@@ -390,7 +390,7 @@
   background: #F7F7F8; color: #0B0B0D;
 }
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #nowPlaying .np-body, .now-playing .np-body {
     display: flex; flex-direction: row; align-items: center;
     padding: 124px 64px 120px;
@@ -484,7 +484,7 @@
 #nowPlaying .q-row img, .now-playing .q-row img { width: 48px; height: 48px; border-radius: 10px; }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   .detail-cols { display: grid; grid-template-columns: 410px minmax(0, 1fr); column-gap: 48px; align-items: start; }
 }
 
@@ -645,7 +645,7 @@
 .cf-hint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
 
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   
   .home-greet, h1.home-greet { font-size: 32px; }
   .home-hero, .hero-row { flex-direction: column; }

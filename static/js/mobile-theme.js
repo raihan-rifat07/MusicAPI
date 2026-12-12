@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var MQ = window.matchMedia('(max-width: 900px)');
+  var MQ = window.matchMedia('(max-width: 768px)');
   var STORE_KEY = 'wf_lw_theme';
 
   

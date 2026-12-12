@@ -4,7 +4,7 @@
   
   if (typeof state === 'undefined' || typeof audio === 'undefined') return;
 
-  var MOBILE_MQ = '(max-width: 900px)';
+  var MOBILE_MQ = '(max-width: 768px)';
   function lwMobile() {
     return window.matchMedia ? window.matchMedia(MOBILE_MQ).matches : window.innerWidth <= 900;
   }

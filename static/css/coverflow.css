@@ -17,7 +17,7 @@
 
 #view .cf-floor { height: 32px; }
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   
   #cfStage .cf-track { height: 380px; }
 

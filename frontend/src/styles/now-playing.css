@@ -9,7 +9,7 @@
   aspect-ratio: 1 / 1;
 }
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #nowPlaying .np-cover,
   .now-playing .np-cover,
   #nowPlaying .np-art,
@@ -21,7 +21,7 @@
 }
 
 
-@media (min-width: 901px) and (max-width: 1150px) {
+@media (min-width: 769px) and (max-width: 1150px) {
   #nowPlaying .np-right-col,
   .now-playing .np-right-col {
     width: 420px;
@@ -29,7 +29,7 @@
 }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #nowPlaying .np-body,
   .now-playing .np-body {
     
@@ -91,7 +91,7 @@
   padding-bottom: 46px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   #nowPlaying .np-bottom-bar,
   .now-playing .np-bottom-bar {
     padding-bottom: 40px;
@@ -99,7 +99,7 @@
 }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #nowPlaying .np-panel,
   .now-playing .np-panel {
     
@@ -117,7 +117,7 @@
 }
 
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   #nowPlaying.open #npTopTabs,
   .now-playing.open #npTopTabs {
     position: relative; 

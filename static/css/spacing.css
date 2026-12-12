@@ -66,7 +66,7 @@
 .q-row { padding: 10px 10px; gap: 12px; } 
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #nowPlaying .np-body, .now-playing .np-body { gap: 64px; } 
 }
 .np-left-col { gap: 20px; } 
@@ -81,7 +81,7 @@
 .cf-hint { margin-top: 16px; } 
 
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   .view { padding: 76px 16px 196px; } 
   .page-hero { margin: -76px -16px 28px; padding: 84px 16px 24px; }
   .home-hero { gap: 16px; margin-bottom: 28px; }

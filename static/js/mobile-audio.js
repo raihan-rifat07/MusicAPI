@@ -6,7 +6,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var audioEl = function () { return document.getElementById('audio'); };
-  var isMobile = function () { return window.matchMedia('(max-width: 900px)').matches; };
+  var isMobile = function () { return window.matchMedia('(max-width: 768px)').matches; };
   var clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
   var fmtClock = function (sec) {
     sec = Math.max(0, Math.ceil(sec));

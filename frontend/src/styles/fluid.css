@@ -1,0 +1,57 @@
+/* Fluid / auto-adjustable layer — imported last.
+   Same design, but sizes scale smoothly with the viewport instead of
+   jumping at breakpoints: clamp() type/spacing, flexible player
+   segments, auto-fit card grids, no horizontal overflow at any width. */
+
+html, body { overflow-x: clip; }
+img, video, canvas, svg { max-width: 100%; }
+
+/* Fluid headings (36px desktop -> ~26px phone, smooth between) */
+.page-hero .hero-title, .detail-head h1 { font-size: clamp(26px, 4.5vw, 36px); }
+
+/* Player: segments shrink instead of overflowing the viewport.
+   Progress is the flexible part; now-playing truncates. */
+.miniplayer { max-width: calc(100vw - 16px); }
+.mp-seg { min-width: 0; }
+#miniPlayer .mp-now, .miniplayer .mp-now { flex: 1 1 auto; min-width: 0; }
+#miniPlayer .mp-progress, .miniplayer .mp-progress { flex: 1 1 160px; width: auto; min-width: 80px; }
+.mp-controls { flex: none; }
+
+/* Tablet widths: drop secondary segments before anything clips */
+@media (max-width: 1150px) {
+  .mp-volume, .mp-queue { display: none !important; }
+  .mp-now { min-width: 0; }
+}
+@media (max-width: 1024px) {
+  .mp-shuffle, .mp-repeat { display: none !important; }
+}
+
+/* Card grids: columns follow available width smoothly */
+.card-grid, .res-albums-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+}
+@media (max-width: 480px) {
+  .card-grid, .res-albums-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+  }
+}
+
+/* Mobile header: never clip the last icon on narrow phones */
+.ios-header { gap: clamp(6px, 2.5vw, 14px); padding-inline: clamp(10px, 3.5vw, 16px); }
+.ios-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 360px) {
+  .ios-header button { width: 32px; height: 32px; }
+  .abb-btn { width: 44px; }
+}
+
+/* Settings/auth cards: fluid width with safe margins */
+.settings-card, .auth-card { width: min(100%, 640px); margin-inline: auto; }
+
+/* Narrow desktop/tablet: now-playing truncates instead of pushing
+   controls off-screen */
+@media (max-width: 1024px) {
+  .mp-now { overflow: hidden; }
+  .mp-now .mp-meta, .mp-meta { min-width: 0; overflow: hidden; }
+  .mp-dl { display: none !important; }
+  .mp-progress, #mpProgress { min-width: 64px; }
+}

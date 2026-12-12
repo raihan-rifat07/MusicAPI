@@ -125,14 +125,14 @@
 [data-lyric-style='capsule'] .lyric-line.active .lw-on { opacity: 1; }
 [data-lyric-style='capsule'] .lyric-line.active .lw-now { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   .eq-grid { grid-template-columns: repeat(5, 1fr); }
   .eq-band input[type='range'] { height: 84px; }
 }
 
 /* Mobile chrome only on small screens (legacy sheets relied on body
    classes the React shell does not set). */
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   .ios-header, .abb-bar { display: none !important; }
 }
 .np-art img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
@@ -144,7 +144,7 @@
 .btn-play { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); border: 0; padding: 12px 24px; border-radius: 999px; font: inherit; font-weight: 800; cursor: pointer; }
 .btn-secondary { display: inline-flex; align-items: center; gap: 8px; background: var(--frost-bg-strong); color: var(--ink); border: 1px solid var(--line); padding: 12px 20px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; }
 .mp-now { min-width: 240px; }
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   .rail { display: none !important; }
   .ios-header { display: flex !important; align-items: center; gap: 14px; position: fixed; top: 10px; left: 12px; right: 12px; z-index: 60; background: var(--frost-bg-strong); backdrop-filter: var(--frost-blur); border: 1px solid var(--frost-border); border-radius: 999px; padding: 8px 16px; }
   .ios-header button { background: none; border: 0; color: var(--ink); cursor: pointer; display: inline-flex; }
@@ -182,7 +182,7 @@
 }
 .rail-avatar svg { width: 22px; height: 22px; display: block; }
 .rail-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   #rail .rail-logo, .rail-logo { margin-top: 0; }
   #rail .rail-nav .rail-btn:first-child, .rail-nav .rail-btn:first-child { margin-top: 0; }
   #rail .rail-bottom .rail-avatar, .rail-avatar { margin-bottom: 0; }

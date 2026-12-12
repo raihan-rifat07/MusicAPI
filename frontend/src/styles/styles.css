@@ -213,7 +213,7 @@ a { color: inherit; text-decoration: none; }
 #railAvatar svg { width: 20px; height: 20px; }
 
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   body.rail-expanded .rail, body.rail-expanded #rail, body.rail-hover .rail, body.rail-hover #rail { width: var(--rail-w-expanded); align-items: stretch; padding: 20px 12px 24px; }
   body.rail-expanded .rail-nav, body.rail-expanded .rail-bottom, body.rail-hover .rail-nav, body.rail-hover .rail-bottom { align-items: stretch; }
   body.rail-expanded .rail-btn, body.rail-hover .rail-btn { width: 100%; justify-content: flex-start; padding: 0 12px; }
@@ -393,7 +393,7 @@ html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"]
 
 #sidecar.open, .sidecar.open { transform: translateX(0); }
 
-@media (min-width: 901px) {
+@media (min-width: 769px) {
   body.sc-open .page, body.sc-open #main { margin-right: var(--sc-w); }
   body.sc-open .page-fade { right: var(--sc-w); }
   body.sc-open .miniplayer, body.sc-open #miniPlayer { right: var(--sc-w); }
@@ -403,7 +403,7 @@ html.light .sidecar, html[data-theme="light"] .sidecar, body[data-theme="light"]
   :root { --sc-w: 320px; }
 }
 
-@media (min-width: 901px) and (max-width: 1500px) {
+@media (min-width: 769px) and (max-width: 1500px) {
   body.sc-open #miniPlayer .mp-progress { width: 200px; }
   body.sc-open.rail-expanded #miniPlayer .mp-shuffle,
   body.sc-open.rail-expanded #miniPlayer .mp-repeat { display: none; }
@@ -1093,7 +1093,7 @@ tr:hover .tt-more { opacity: 1; }
   .mp-progress { width: 220px; }
   .np-body { gap: 32px; padding: 70px 32px 40px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   :root { --rail-w: 64px; }
   .toast-wrap, #toasts { left: 50%; }
   .view { padding: 20px 16px 150px; }
@@ -1279,7 +1279,7 @@ body[data-theme="light"] #gooeySearch .gooey-search-tabs-wrapper[data-theme="lig
 
 
 #mobileHeader, #mobileNav { display: none; }
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   #rail { display: none !important; }
   .page, #main { margin-left: 0; }
   .page-fade { left: 0; }

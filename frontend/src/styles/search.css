@@ -235,7 +235,7 @@
 }
 
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   .search-head { gap: 12px; min-width: 0; }
   .search-head .search-back { margin-top: 0; } 
   #gooeySearch .gooey-search-tabs-bar { height: 48px; border-radius: 24px; }

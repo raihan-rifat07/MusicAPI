@@ -5,7 +5,7 @@
   var DB_NAME = 'wf_lw_offline';
   var DB_VERSION = 1;
   var MAX_BYTES = 500 * 1024 * 1024; 
-  var MOBILE_MQ = '(max-width: 900px)';
+  var MOBILE_MQ = '(max-width: 768px)';
 
   var dbPromise = null;
   var readyPromise = null;

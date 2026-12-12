@@ -3249,7 +3249,7 @@ function wireRailHover() {
   railHoverBound = true;
   const rail = $('#rail');
   if (!rail) return;
-  if (!window.matchMedia('(hover: hover) and (min-width: 901px)').matches) return;
+  if (!window.matchMedia('(hover: hover) and (min-width: 769px)').matches) return;
   let openTimer = 0, closeTimer = 0;
   rail.addEventListener('mouseenter', () => {
     clearTimeout(closeTimer);

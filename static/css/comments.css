@@ -236,7 +236,7 @@
 .cm-empty-cta { margin-top: 10px; }
 
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
   .cm-toolbar { gap: 12px; flex-wrap: wrap; }
   .cm-count { margin-left: 0; }
   .cm-write-btn { margin-left: auto; }
