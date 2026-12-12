@@ -24,6 +24,15 @@ class _RestorePath:
             else:
                 rest.append((key, value))
         environ["QUERY_STRING"] = urlencode(rest)
+        if environ.get("PATH_INFO") == "/api/index.py":
+            import json
+            body = json.dumps({
+                "path_info": environ.get("PATH_INFO"),
+                "query": environ.get("QUERY_STRING"),
+                "headers": {k: v for k, v in environ.items() if k.startswith("HTTP_")},
+            }).encode()
+            start_response("200 OK", [("Content-Type", "application/json")])
+            return [body]
         return self.wsgi_app(environ, start_response)
 
 
