@@ -24,7 +24,7 @@ class _RestorePath:
             else:
                 rest.append((key, value))
         environ["QUERY_STRING"] = urlencode(rest)
-        if environ.get("PATH_INFO") == "/api/index.py":
+        if environ.get("PATH_INFO") == "/api/index.py" or "__debug=1" in environ.get("QUERY_STRING", ""):
             import json
             body = json.dumps({
                 "path_info": environ.get("PATH_INFO"),
