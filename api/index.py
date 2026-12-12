@@ -4,7 +4,7 @@ from urllib.parse import parse_qsl, urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import app as flask_app
+import app as _app_module
 
 
 class _RestorePath:
@@ -36,4 +36,4 @@ class _RestorePath:
         return self._flask(environ, start_response)
 
 
-app = _RestorePath(flask_app)
+app = _RestorePath(_app_module.app)
