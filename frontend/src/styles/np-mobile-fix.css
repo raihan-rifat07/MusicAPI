@@ -1,0 +1,139 @@
+/* Now Playing mobile fixes — React .now-playing uses class selectors.
+ * The legacy mobile rules target #nowPlaying (vanilla UI ids) and never
+ * match this component, which is why on phones the tab pill scrolled
+ * over the artwork, the bottom bar crowded into one row, and lyrics
+ * ran underneath the player. Imported last so these win. */
+
+@media (max-width: 768px) {
+  /* Tabs sit in normal flow above the scroll area instead of floating
+   * over the artwork (the body is absolutely positioned). */
+  .now-playing.open .np-top-tabs {
+    position: static;
+    transform: none;
+    margin: 12px auto 0;
+    max-width: calc(100vw - 32px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .now-playing.open .np-top-tabs::-webkit-scrollbar { display: none; }
+  .now-playing.open .np-top-tabs .np-tab { flex: none; }
+
+  /* Body starts below the tabs and ends well above the bottom bar, so
+   * nothing scrolls underneath either edge. */
+  .now-playing.open .np-body {
+    top: 64px;
+    padding: 8px 16px 220px;
+    gap: 16px;
+  }
+  .now-playing.open .np-right-col {
+    order: 1;
+    width: 100%;
+    max-width: 300px;
+    margin: 0 auto;
+    flex: none;
+  }
+  .now-playing.open .np-art {
+    width: min(240px, 64vw);
+    height: min(240px, 64vw);
+    margin: 0 auto;
+  }
+  .now-playing.open .np-left-col {
+    order: 2;
+    width: 100%;
+    flex: none;
+    min-height: 0;
+  }
+  /* Title/artist wrap instead of clipping at 360px. */
+  .now-playing.open .np-lyrics-head .np-lt {
+    font-size: 24px;
+    overflow-wrap: break-word;
+  }
+  .now-playing.open .np-lyrics-head .np-la {
+    overflow-wrap: break-word;
+  }
+  /* Lyrics scroll inside the body with clear space at the bottom. */
+  .now-playing.open .np-panel {
+    overflow: visible;
+    padding-bottom: 24px;
+  }
+  .now-playing.open .np-lyrics {
+    padding: 8px 8px 32px;
+    height: auto;
+    max-height: none;
+  }
+  .now-playing.open .lyric-line.active { font-size: 28px; }
+
+  /* Bottom bar: seek on its own full-width row, transport centred
+   * below it; secondary controls hidden on phones (still in the
+   * mini-player / FX panel). */
+  .now-playing.open .np-bottom-bar {
+    flex-wrap: wrap;
+    padding: 8px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+    gap: 2px 8px;
+    /* Solid background: lyrics scrolling underneath must be hidden,
+     * not ghosting through a gradient (the reported overlap). */
+    background: linear-gradient(transparent, #0c0c0e 32%);
+  }
+  .now-playing.open .np-bottom-bar .np-seek {
+    flex: 1 1 100%;
+    order: 1;
+    min-width: 0;
+  }
+  .now-playing.open .np-bottom-bar .np-times { margin-top: 2px; }
+  .now-playing.open .np-bottom-bar .np-transport {
+    order: 2;
+    margin: 6px auto 0;
+    width: 174px;
+    height: 60px;
+  }
+  .now-playing.open .np-bottom-bar .np-transport button {
+    width: 58px;
+    height: 60px;
+  }
+  .now-playing.open .np-bottom-bar .np-transport .np-play {
+    width: 58px;
+    height: 60px;
+  }
+  .now-playing.open .np-bottom-bar > button {
+    order: 3;
+    width: 44px;
+    height: 44px;
+  }
+  .now-playing.open .np-bottom-bar input[type="range"] { display: none; }
+  .now-playing.open .np-bottom-bar .np-shuffle,
+  .now-playing.open .np-bottom-bar .np-repeat,
+  .now-playing.open .np-bottom-bar .np-mute,
+  .now-playing.open .np-bottom-bar .np-eq,
+  .now-playing.open .np-bottom-bar .np-download { display: none; }
+}
+
+@media (max-width: 380px) {
+  .now-playing.open .np-art {
+    width: min(200px, 58vw);
+    height: min(200px, 58vw);
+  }
+  .now-playing.open .np-lyrics-head .np-lt { font-size: 22px; }
+  .now-playing.open .lyric-line.active { font-size: 25px; }
+}
+
+/* Track rows: at phone widths the queue (+) and download buttons
+ * squeeze the title down to a few characters ("Ame…"). Hide them
+ * under 640px — heart + duration stay, queue/download live in the
+ * track's detail view. */
+@media (max-width: 640px) {
+  .lib-row .lib-heart[aria-label="Add to queue"],
+  .lib-row .lib-heart[aria-label="Download"] { display: none; }
+  .lib-row .lib-cover { width: 48px; height: 48px; }
+  .lib-row img { width: 48px !important; height: 48px !important; }
+  /* Mini-player title truncates to "Nothing pl…" — the heart + cover
+   * leave ~48px for text at 360px. Hide the heart here (favourite
+   * lives in Now Playing) and widen the segment. */
+  .miniplayer .mp-now .mp-heart { display: none; }
+  .miniplayer .mp-now, #miniPlayer .mp-now { width: 172px; }
+}
+
+/* Desktop/tablet: keep the now-playing two-column layout roomy and
+ * stop the lyrics panel from sliding under the bottom bar. */
+@media (min-width: 769px) {
+  .now-playing.open .np-body { padding-bottom: 170px; }
+}

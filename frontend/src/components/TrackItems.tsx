@@ -44,7 +44,7 @@ export function EntityCard({ title, sub, image, round, onOpen, onPlay }: {
   return (
     <div className="track-card card" role="button" tabIndex={0} onClick={onOpen}>
       <div className={`card-cover${round ? ' round' : ''}`}>
-        <img src={image || PLACEHOLDER} alt="" loading="lazy"
+        <img src={imgUrl({ image })} alt="" loading="lazy"
           onError={(e) => { (e.target as HTMLImageElement).src = PLACEHOLDER; }} />
         {onPlay && (
           <button className="card-play" aria-label={`Play ${title}`}

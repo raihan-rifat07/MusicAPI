@@ -97,7 +97,7 @@ export default function NowPlaying() {
             <span>{fmtTime(cur)}</span><span>{fmtTime(dur)}</span>
           </div>
         </div>
-        <button className={shuffle ? 'active' : ''} title="Shuffle"
+        <button className={`np-shuffle${shuffle ? ' active' : ''}`} title="Shuffle"
           aria-label="Shuffle" onClick={() => setShuffle(!shuffle)}>
           <Icon name="shuffle" size={18} />
         </button>
@@ -113,7 +113,7 @@ export default function NowPlaying() {
             <Icon name="next" size={22} />
           </button>
         </div>
-        <button className={repeat !== 'off' ? 'active' : ''} title="Repeat"
+        <button className={`np-repeat${repeat !== 'off' ? ' active' : ''}`} title="Repeat"
           aria-label="Repeat"
           onClick={() => setRepeat(
             repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}>
@@ -123,18 +123,18 @@ export default function NowPlaying() {
           onClick={() => toggleFav(playing)}>
           <Icon name={fav ? 'heartFill' : 'heart'} size={19} />
         </button>
-        <button title="Mute" aria-label="Mute"
+        <button className="np-mute" title="Mute" aria-label="Mute"
           onClick={() => setSettings({ volume: settings.volume ? 0 : 80 })}>
           <Icon name={settings.volume ? 'volume' : 'mute'} size={19} />
         </button>
         <input type="range" min={0} max={100} value={settings.volume}
           aria-label="Volume"
           onChange={(e) => setSettings({ volume: Number(e.target.value) })} />
-        <button title="Equalizer & FX" aria-label="Equalizer and effects"
+        <button className="np-eq" title="Equalizer & FX" aria-label="Equalizer and effects"
           onClick={() => openModal(<FxPanel />)}>
           <Icon name="eq" size={19} />
         </button>
-        <button title="Download" aria-label="Download"
+        <button className="np-download" title="Download" aria-label="Download"
           onClick={() => download(playing)}>
           <Icon name="download" size={19} />
         </button>

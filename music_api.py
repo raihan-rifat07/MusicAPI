@@ -546,10 +546,10 @@ def get_discover_data(language=None):
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=4) as ex:
-        f_trend = ex.submit(search_tracks, f"{lang_prefix}Top Hits", limit=8)
-        f_alb = ex.submit(search_albums, f"{lang_prefix}New Releases", limit=6)
-        f_pl = ex.submit(search_playlists, f"{lang_prefix}Hits", limit=6)
-        f_new = ex.submit(search_tracks, f"{lang_prefix}New 2025", limit=8)
+        f_trend = ex.submit(search_tracks, f"{lang_prefix}Top Hits", limit=24)
+        f_alb = ex.submit(search_albums, f"{lang_prefix}New Releases", limit=12)
+        f_pl = ex.submit(search_playlists, f"{lang_prefix}Hits", limit=12)
+        f_new = ex.submit(search_tracks, f"{lang_prefix}New 2025", limit=24)
         trending_songs = f_trend.result()
         featured_albums = f_alb.result()
         featured_playlists = f_pl.result()

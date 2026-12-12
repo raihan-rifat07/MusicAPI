@@ -228,7 +228,13 @@ self.addEventListener('fetch', (e) => {
 
 
 _IMG_HOSTS = ("saavncdn.com", "scdn.co", "mzstatic.com", "sndcdn.com",
-              "ytimg.com", "googleusercontent.com", "jiosaavn.com")
+              "ytimg.com", "googleusercontent.com", "jiosaavn.com",
+              "cdn-profiles.tunein.com")
+
+# Audio hosts that do not send CORS headers (Saavn) or may not
+# (Gaana/Youtube audio). Proxied streams get ACAO:* + Range passthrough.
+_AUDIO_HOSTS = ("saavncdn.com", "scdn.co", "mzstatic.com", "sndcdn.com",
+                "googlevideo.com", "gaana.com", "jiosaavn.com")
 
 
 @app.route("/api/img")
@@ -249,6 +255,44 @@ def image_proxy():
     return Response(r.content,
                     content_type=r.headers.get("Content-Type", "image/jpeg"),
                     headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.route("/api/audio")
+def audio_proxy():
+    """Stream proxy for audio CDNs that send no CORS headers (notably
+    JioSaavn's aac.saavncdn.com). The <audio> element uses
+    crossOrigin="anonymous" + a WebAudio graph, so a stream without
+    Access-Control-Allow-Origin plays silently (timer runs, no sound).
+    Same-origin proxy adds the header and passes Range through so
+    seeking works. Only known audio hosts are allowed."""
+    from urllib.parse import urlparse
+    url = request.args.get("url", "")
+    host = (urlparse(url).hostname or "").lower()
+    if not url.startswith("https://") or not any(
+            host == h or host.endswith("." + h) for h in _AUDIO_HOSTS):
+        return jsonify({"error": "Audio host not allowed"}), 400
+    headers = {"User-Agent": "MusicAPI/4.0"}
+    if request.headers.get("Range"):
+        headers["Range"] = request.headers["Range"]
+    try:
+        r = requests.get(url, timeout=30, headers=headers, stream=True)
+    except Exception as e:
+        return jsonify({"error": f"Audio fetch failed: {e}"}), 502
+    if r.status_code not in (200, 206):
+        return jsonify({"error": f"Upstream {r.status_code}"}), 502
+    resp_headers = {
+        "Content-Type": r.headers.get("Content-Type", "audio/mp4"),
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "public, max-age=3600",
+    }
+    if r.headers.get("Content-Length"):
+        resp_headers["Content-Length"] = r.headers["Content-Length"]
+    if r.headers.get("Content-Range"):
+        resp_headers["Content-Range"] = r.headers["Content-Range"]
+    return Response(r.iter_content(chunk_size=65536),
+                    status=r.status_code, headers=resp_headers,
+                    direct_passthrough=True)
 
 
 @app.route("/api/health")
@@ -280,6 +324,9 @@ def discover():
                 data["spotify_charts"] = _pool_result(fut, []) or []
             finally:
                 ex.shutdown(wait=False, cancel_futures=True)
+        # Aliases: the frontend reads top_playlists/top_albums too.
+        data["top_playlists"] = data.get("featured_playlists") or []
+        data["top_albums"] = data.get("featured_albums") or []
         return jsonify(data)
     except Exception as e:
         return jsonify({"error": str(e)}), 500

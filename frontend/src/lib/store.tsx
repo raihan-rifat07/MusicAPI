@@ -9,7 +9,7 @@ import React, {
 import { AudioEngine, DEFAULT_FX, EQ_PRESETS } from '../features/player/engine';
 import { api, del, post, put } from '../services/api';
 import { apiUrl } from './config';
-import { normTrack, store } from './format';
+import { audioUrl, normTrack, store } from './format';
 import type { Lyrics, Playlist, Route, Track, User } from './types';
 
 export interface Settings {
@@ -142,10 +142,12 @@ function pickUrl(track: Track, quality: string): string {
   const urls = [...(track.downloadUrls || [])].sort(
     (a, b) => parseInt(a.quality) - parseInt(b.quality));
   const hit = urls.find((u) => String(u.quality).includes(String(parseInt(quality))));
-  if (hit) return hit.url;
+  // Route every candidate through audioUrl(): Saavn CDN streams have
+  // no CORS headers and would play silently through the WebAudio graph.
+  if (hit) return audioUrl(hit.url);
   const pu = track.play_url || '';
-  if (pu && !/open\.spotify\.com|jiosaavn\.com\/song/.test(pu)) return pu;
-  return track.preview_url || (urls.length ? urls[urls.length - 1].url : '');
+  if (pu && !/open\.spotify\.com|jiosaavn\.com\/song/.test(pu)) return audioUrl(pu);
+  return audioUrl(track.preview_url || (urls.length ? urls[urls.length - 1].url : ''));
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -519,7 +521,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           .then((d) => {
             if (d.play_url && stateRef.current.playing?.id === track.id) {
               const pos = audio.currentTime || 0;
-              audio.src = d.play_url;
+              audio.src = audioUrl(d.play_url);
               audio.currentTime = Math.min(pos, 5);
               audio.play().catch(() => {});
             }

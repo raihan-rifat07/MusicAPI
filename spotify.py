@@ -465,6 +465,15 @@ def get_playlist(playlist_id):
             if not image:
                 imgs = ent.get("images") or ent.get("image") or []
                 image = imgs if isinstance(imgs, str) else _largest_image(imgs)
+            if not image:
+                # Embed payload carries the cover in coverArt.sources or
+                # visualIdentity.image (Spotify charts use these).
+                cover = ent.get("coverArt") or {}
+                srcs = cover.get("sources") or []
+                image = _largest_image(srcs)
+            if not image:
+                image = _largest_image(
+                    (ent.get("visualIdentity") or {}).get("image") or [])
             if not desc:
                 desc = str(ent.get("description", "") or "")
         except Exception as e:
@@ -573,25 +582,39 @@ def get_charts():
         return hit
     # Fetch cover images in parallel with a hard wait: sequentially this
     # was 4x(client timeout + embed retries) and hung /api/discover.
+    # One embed fetch per chart gives both the playlist cover
+    # (coverArt / visualIdentity) and the first-track image fallback.
     from concurrent.futures import ThreadPoolExecutor, wait
     ex = ThreadPoolExecutor(max_workers=len(CHARTS))
     try:
-        futs = {c["key"]: ex.submit(get_playlist_tracks, c["playlist_id"])
+        futs = {c["key"]: ex.submit(_embed_tracks, "playlist", c["playlist_id"])
                 for c in CHARTS}
         wait(futs.values(), timeout=10)
         images = {}
         for key, fut in futs.items():
             try:
-                tracks = fut.result(timeout=0) or []
-                images[key] = tracks[0].get("image", "") if tracks else ""
+                ent, tracks = fut.result(timeout=0) or ({}, [])
+                cover = ""
+                srcs = (ent.get("coverArt") or {}).get("sources") or []
+                cover = _largest_image(srcs)
+                if not cover:
+                    cover = _largest_image(
+                        (ent.get("visualIdentity") or {}).get("image") or [])
+                if not cover and tracks:
+                    cover = tracks[0].get("image", "") or ""
+                images[key] = cover
             except Exception:
                 images[key] = ""
     finally:
         ex.shutdown(wait=False, cancel_futures=True)
-    out = [{"key": c["key"], "name": c["name"],
-            "id": f"sp:{c['playlist_id']}", "playlist_id": c["playlist_id"],
-            "type": "playlist", "source": "spotify",
-            "image": images.get(c["key"], "")} for c in CHARTS]
+    out = []
+    for c in CHARTS:
+        cover = images.get(c["key"], "") or ""
+        out.append({"key": c["key"], "name": c["name"],
+                    "id": f"sp:{c['playlist_id']}", "playlist_id": c["playlist_id"],
+                    "type": "playlist", "source": "spotify",
+                    "artist": "Spotify", "subtitle": "Spotify",
+                    "image": cover})
     if any(o["image"] for o in out):
         _cache_put("sp:charts", out)
     return out

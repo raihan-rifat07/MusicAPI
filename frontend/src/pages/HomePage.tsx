@@ -1,7 +1,7 @@
 // Home: hero, featured, personalised shelves, trending, new releases,
 // charts, radio. Same shelves/cards look as the legacy UI.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import {
   Empty, EntityCard, Loading, Shelf, TrackCard, TrackRow,
@@ -21,6 +21,45 @@ export default function HomePage() {
   const [shelves, setShelves] = useState<{ title: string; artist: string }[]>([]);
   const [shelfTracks, setShelfTracks] = useState<Record<string, Track[]>>({});
   const [error, setError] = useState('');
+  // "Load more": extra batches appended below the first shelves.
+  const [extraTrending, setExtraTrending] = useState<Track[]>([]);
+  const [extraFresh, setExtraFresh] = useState<Track[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreBatches, setMoreBatches] = useState(0);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  const loadMore = async () => {
+    if (loadingMore || moreBatches >= 3) return;
+    setLoadingMore(true);
+    const batch = moreBatches;
+    try {
+      const [t, f] = await Promise.all([
+        api<Any>(`/api/search/songs?query=${encodeURIComponent(
+          ['Top Hits 2025', 'Bollywood Hits', 'Trending Now'][batch])}&limit=10`),
+        api<Any>(`/api/search/songs?query=${encodeURIComponent(
+          ['New Songs 2025', 'Latest Hindi', 'Fresh Releases'][batch])}&limit=10`),
+      ]);
+      const nt = (Array.isArray(t) ? t : []).map(normTrack)
+        .filter((x) => !trendingIds.has(x.id));
+      const nf = (Array.isArray(f) ? f : []).map(normTrack)
+        .filter((x) => !freshIds.has(x.id));
+      setExtraTrending((p) => [...p, ...nt]);
+      setExtraFresh((p) => [...p, ...nf]);
+      setMoreBatches(batch + 1);
+    } catch { /* keep what we have */ }
+    setLoadingMore(false);
+  };
+
+  // Auto-load more when the user scrolls near the bottom of home.
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el) return;
+    const ob = new IntersectionObserver((es) => {
+      if (es[0]?.isIntersecting) void loadMore();
+    }, { rootMargin: '600px' });
+    ob.observe(el);
+    return () => ob.disconnect();
+  }, [moreBatches, loadingMore]); // eslint-disable-line
 
   useEffect(() => {
     api<Any>('/api/discover?source=' + encodeURIComponent(source))
@@ -54,8 +93,11 @@ export default function HomePage() {
 
   const trending: Track[] = filterExplicit((data.trending_songs || []).map(normTrack), settings.explicitFilter);
   const fresh: Track[] = filterExplicit((data.new_releases || []).map(normTrack), settings.explicitFilter);
-  const playlists: Any[] = data.top_playlists || data.playlists || [];
-  const albums: Any[] = data.top_albums || data.albums || [];
+  const trendingIds = new Set([...trending, ...extraTrending].map((t) => t.id));
+  const freshIds = new Set([...fresh, ...extraFresh].map((t) => t.id));
+  const artists: Any[] = data.top_artists || [];
+  const playlists: Any[] = data.top_playlists || data.featured_playlists || data.playlists || [];
+  const albums: Any[] = data.top_albums || data.featured_albums || data.albums || [];
   const charts: Any[] = filterExplicit((data.spotify_charts || []).map(normTrack), settings.explicitFilter);
   const hero = trending[0];
 
@@ -124,23 +166,37 @@ export default function HomePage() {
 
       {trending.length > 0 && (
         <Shelf title="Trending songs">
-          {trending.slice(0, 12).map((t, i) => (
-            <TrackCard key={t.id + i} track={t} context={trending} index={i} />
+          {[...trending, ...extraTrending].map((t, i) => (
+            <TrackCard key={t.id + i} track={t}
+              context={[...trending, ...extraTrending]} index={i} />
           ))}
         </Shelf>
       )}
 
       {fresh.length > 0 && (
         <Shelf title="New releases">
-          {fresh.slice(0, 12).map((t, i) => (
-            <TrackCard key={t.id + i} track={t} context={fresh} index={i} />
+          {[...fresh, ...extraFresh].map((t, i) => (
+            <TrackCard key={t.id + i} track={t}
+              context={[...fresh, ...extraFresh]} index={i} />
+          ))}
+        </Shelf>
+      )}
+
+      {artists.length > 0 && (
+        <Shelf title="Top artists">
+          {artists.map((a: Any) => (
+            <EntityCard key={a.id}
+              title={decodeEntities(a.name || 'Artist')}
+              sub="Artist"
+              image={a.image}
+              onOpen={() => navigate({ type: 'artist', id: String(a.id) })} />
           ))}
         </Shelf>
       )}
 
       {playlists.length > 0 && (
         <Shelf title="Top playlists">
-          {playlists.slice(0, 12).map((p: Any) => (
+          {playlists.map((p: Any) => (
             <EntityCard key={p.id}
               title={decodeEntities(p.name || p.title || 'Playlist')}
               sub={decodeEntities(p.artist || p.subtitle || 'Playlist')}
@@ -152,7 +208,7 @@ export default function HomePage() {
 
       {albums.length > 0 && (
         <Shelf title="Top albums">
-          {albums.slice(0, 12).map((a: Any) => (
+          {albums.map((a: Any) => (
             <EntityCard key={a.id}
               title={decodeEntities(a.name || a.title || 'Album')}
               sub={decodeEntities(a.artist || 'Album')}
@@ -168,7 +224,7 @@ export default function HomePage() {
             <h2 className="shelf-title">Charts</h2>
           </div>
           <div className="lib-rows">
-            {charts.slice(0, 10).map((c: Track, i: number) => {
+            {charts.map((c: Track, i: number) => {
               const t = c;
               return <TrackRow key={t.id + i} track={t}
                 context={charts} index={i} />;
@@ -176,6 +232,16 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      <div ref={moreRef} className="home-load-more"
+        style={{ display: 'flex', justifyContent: 'center', padding: '24px 0 8px' }}>
+        {moreBatches < 3 && (
+          <button className="btn-secondary" onClick={() => void loadMore()}
+            disabled={loadingMore}>
+            {loadingMore ? 'Loading more…' : 'Load more songs'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

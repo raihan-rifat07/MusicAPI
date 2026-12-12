@@ -20,6 +20,7 @@ import './styles/app.css';
 import './styles/auth.css';
 import './styles/frost.css';
 import './styles/fluid.css';
+import './styles/np-mobile-fix.css';
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

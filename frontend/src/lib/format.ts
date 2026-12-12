@@ -35,11 +35,29 @@ export const fmtTime = (s: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** Audio streams: Saavn's CDN sends no CORS headers, and the player
+ *  runs the <audio> element through a WebAudio graph with
+ *  crossOrigin="anonymous" — a no-CORS stream decodes but plays
+ *  silently. Route those hosts through the same-origin /api/audio
+ *  proxy (adds ACAO:* + Range passthrough). Hosts that already send
+ *  ACAO:* (Spotify preview, Apple) stay direct. */
+const NO_CORS_AUDIO = ['saavncdn.com', 'jiosaavn.com', 'gaana.com'];
+
+export function audioUrl(u: string): string {
+  if (!u || !u.startsWith('https://')) return u;
+  let host = '';
+  try { host = new URL(u).hostname.toLowerCase(); } catch { return u; }
+  if (NO_CORS_AUDIO.some((h) => host === h || host.endsWith('.' + h))) {
+    return apiUrl('/api/audio?url=' + encodeURIComponent(u));
+  }
+  return u;
+}
+
 export function imgUrl(t: Partial<Track> | null | undefined): string {
   const u = (t && (t.image || (t as { cover?: string }).cover)) || '';
   if (!u || u.includes('default-album')) return PLACEHOLDER;
   // Route known music-CDN covers through the Flask proxy (hotlink-safe).
-  if (/^https:\/\/[^/]*(saavncdn\.com|scdn\.co|mzstatic\.com|sndcdn\.com|ytimg\.com|googleusercontent\.com)\//.test(u)) {
+  if (/^https:\/\/[^/]*(saavncdn\.com|scdn\.co|mzstatic\.com|sndcdn\.com|ytimg\.com|googleusercontent\.com|cdn-profiles\.tunein\.com)\//.test(u)) {
     return apiUrl('/api/img?url=' + encodeURIComponent(u));
   }
   return u;
@@ -59,8 +77,9 @@ export function normTrack(t: any): Track {
     year: String(t?.year || ''),
     // Backend stream URLs can be root-relative (/api/apple/.../stream);
     // prefix them so native builds reach the production origin.
-    play_url: t?.play_url ? apiUrl(t.play_url) : '',
-    preview_url: t?.preview_url ? apiUrl(t.preview_url) : '',
+    // Saavn streams go through the /api/audio proxy (no CORS on CDN).
+    play_url: t?.play_url ? audioUrl(apiUrl(t.play_url)) : '',
+    preview_url: t?.preview_url ? audioUrl(apiUrl(t.preview_url)) : '',
     source: t?.source || '',
     audio_source: t?.audio_source || '',
     downloadUrls: (t?.downloadUrls || []).map(
