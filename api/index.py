@@ -13,7 +13,7 @@ class _RestorePath:
     the original path as ?__path=...; restore it before routing."""
 
     def __init__(self, wsgi_app):
-        self.wsgi_app = wsgi_app
+        self._flask = wsgi_app
 
     def __call__(self, environ, start_response):
         params = parse_qsl(environ.get("QUERY_STRING", ""), keep_blank_values=True)
@@ -33,7 +33,7 @@ class _RestorePath:
             }).encode()
             start_response("200 OK", [("Content-Type", "application/json")])
             return [body]
-        return self.wsgi_app(environ, start_response)
+        return self._flask(environ, start_response)
 
 
 app = _RestorePath(flask_app)
