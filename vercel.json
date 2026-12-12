@@ -7,11 +7,5 @@
       "memory": 1024,
       "includeFiles": "{frontend/dist/**,static/**,templates/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.py?__path=/$1"
-    }
-  ]
+  }
 }
