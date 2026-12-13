@@ -45,7 +45,7 @@ export function SeekBar({ className = 'mp-track' }: { className?: string }) {
 
 export default function MiniPlayer() {
   const {
-    playing, isPlaying, togglePlay, nextTrack, prevTrack, favorites,
+    playing, isPlaying, isBuffering, togglePlay, nextTrack, prevTrack, favorites,
     toggleFav, download, shuffle, setShuffle, repeat, setRepeat,
     settings, setSettings, setNpOpen, sidecar, setSidecar, lyrics,
   } = useApp();
@@ -70,7 +70,7 @@ export default function MiniPlayer() {
         <div className="mp-meta">
           <div className="mp-title">{playing?.name || 'Nothing playing'}</div>
           <div className="mp-sub">
-            {playing?.artist || 'Pick a song to start listening'}
+            {isBuffering ? 'Loading audio…' : (playing?.artist || 'Pick a song to start listening')}
           </div>
         </div>
         <button className={`mp-heart${fav ? ' fav' : ''}`} aria-label="Favorite"
@@ -99,7 +99,9 @@ export default function MiniPlayer() {
           onClick={prevTrack}><Icon name="prev" size={19} /></button>
         <button className="mp-play" title="Play" aria-label="Play"
           onClick={togglePlay}>
-          <Icon name={isPlaying ? 'pause' : 'play'} size={20} />
+          {isBuffering
+            ? <span className="spinner" aria-label="Loading audio" />
+            : <Icon name={isPlaying ? 'pause' : 'play'} size={20} />}
         </button>
         <button className="mp-ctrl" title="Next" aria-label="Next"
           onClick={() => nextTrack()}><Icon name="next" size={19} /></button>

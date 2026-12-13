@@ -14,7 +14,7 @@ import QueuePanel from './QueuePanel';
 
 export default function NowPlaying() {
   const {
-    npOpen, setNpOpen, playing, isPlaying, togglePlay, nextTrack, prevTrack,
+    npOpen, setNpOpen, playing, isPlaying, isBuffering, togglePlay, nextTrack, prevTrack,
     shuffle, setShuffle, repeat, setRepeat, favorites, toggleFav, download,
     settings, setSettings, openModal, ratings, rate,
   } = useApp();
@@ -107,7 +107,9 @@ export default function NowPlaying() {
           </button>
           <button className="np-play" title="Play" aria-label="Play"
             onClick={togglePlay}>
-            <Icon name={isPlaying ? 'pause' : 'play'} size={24} />
+            {isBuffering
+              ? <span className="spinner" aria-label="Loading audio" />
+              : <Icon name={isPlaying ? 'pause' : 'play'} size={24} />}
           </button>
           <button title="Next" aria-label="Next" onClick={() => nextTrack()}>
             <Icon name="next" size={22} />

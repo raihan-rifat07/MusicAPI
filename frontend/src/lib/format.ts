@@ -56,10 +56,12 @@ export function audioUrl(u: string): string {
 export function imgUrl(t: Partial<Track> | null | undefined): string {
   const u = (t && (t.image || (t as { cover?: string }).cover)) || '';
   if (!u || u.includes('default-album')) return PLACEHOLDER;
-  // Route known music-CDN covers through the Flask proxy (hotlink-safe).
-  if (/^https:\/\/[^/]*(saavncdn\.com|scdn\.co|mzstatic\.com|sndcdn\.com|ytimg\.com|googleusercontent\.com|cdn-profiles\.tunein\.com)\//.test(u)) {
-    return apiUrl('/api/img?url=' + encodeURIComponent(u));
-  }
+  // Covers load DIRECT from the CDN — an <img> needs no CORS headers,
+  // so proxying them through /api/img only flooded the serverless
+  // function with dozens of slow requests per page. That flood starved
+  // the audio request behind it (same origin, connection + function
+  // limits): first play took 17-30s to start. Direct covers load from
+  // the CDN in parallel and leave /api/audio a clear path.
   return u;
 }
 

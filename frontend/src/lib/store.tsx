@@ -104,6 +104,8 @@ interface AppState {
   savePlaylists: (p: Playlist[]) => void;
   playing: Track | null;
   isPlaying: boolean;
+  /** True while a requested track is still loading its first audio. */
+  isBuffering: boolean;
   queue: Queue;
   shuffle: boolean;
   repeat: 'off' | 'all' | 'one';
@@ -183,6 +185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => store.get('ratings', {}));
   const [playing, setPlaying] = useState<Track | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [queue, setQueue] = useState<Queue>(
     { user: [], context: [], auto: [], index: -1 });
   const [shuffle, setShuffle] = useState(false);
@@ -485,6 +488,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!engineRef.current) engineRef.current = new AudioEngine(audio);
       engineRef.current.ensureGraph();
       engineRef.current.resetTrackCounters();
+      setIsBuffering(true);
       audio.src = url;
       audio.volume = Math.min(
         stateRef.current.settings.volume / 100,
@@ -629,6 +633,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
     const onEnded = () => nextTrack(true);
+    // Buffering: show a spinner in the player while the requested
+    // track is still loading its first audio, so a slow network or a
+    // cold serverless function never looks like dead silence.
+    const onWaiting = () => setIsBuffering(true);
+    const onCanPlay = () => setIsBuffering(false);
+    const onPlaying = () => setIsBuffering(false);
+    const onErr = () => setIsBuffering(false);
     const onTime = () => {
       const engine = engineRef.current;
       if (!engine) return;
@@ -672,11 +683,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('waiting', onWaiting);
+    audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('playing', onPlaying);
+    audio.addEventListener('error', onErr);
     return () => {
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('waiting', onWaiting);
+      audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('playing', onPlaying);
+      audio.removeEventListener('error', onErr);
     };
   }, [nextTrack]);
 
@@ -685,7 +704,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     user, isAdmin, googleEnabled, setUser,
     favorites, favTracks, playlists, historyList, ratings,
     toggleFav, rate, savePlaylists,
-    playing, isPlaying, queue, shuffle, repeat, setShuffle, setRepeat,
+    playing, isPlaying, isBuffering, queue, shuffle, repeat, setShuffle, setRepeat,
     playTrack, togglePlay, nextTrack, prevTrack, queueNext,
     audioRef, engineRef, lyrics, lyricsLoading,
     npOpen, setNpOpen, sidecar, setSidecar,
@@ -694,7 +713,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }), [route, navigate, settings, setSettings, resetSettings, source, setSource, user,
     isAdmin, googleEnabled, setUser, favorites, favTracks, playlists,
     historyList, ratings, toggleFav, rate, savePlaylists, playing,
-    isPlaying, queue, shuffle, repeat, playTrack, togglePlay, nextTrack,
+    isPlaying, isBuffering, queue, shuffle, repeat, playTrack, togglePlay, nextTrack,
     prevTrack, queueNext, lyrics, lyricsLoading, npOpen, sidecar, modal,
     toast, toasts, download]);
 
