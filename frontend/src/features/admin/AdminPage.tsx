@@ -24,7 +24,7 @@ export default function AdminPage() {
       .then((d) => { setUsers(d.users); setTotal(d.total); })
       .catch(() => setUsers([]));
     api<{ featured: Featured[] }>('/api/featured')
-      .then((d) => setFeatured(d.featured)).catch(() => {});
+      .then((d) => setFeatured(Array.isArray(d.featured) ? d.featured : [])).catch(() => {});
   };
   useEffect(load, []);
 

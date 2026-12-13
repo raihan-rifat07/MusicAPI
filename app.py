@@ -205,7 +205,7 @@ def pwa_manifest():
 @app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'musicapi-v1';
+const CACHE = 'musicapi-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(
@@ -217,8 +217,14 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      // Never cache error pages: v1 stored e.g. a 404 HTML page under a
+      // JS bundle URL, and the cache fallback then served that HTML as
+      // the bundle (blank page) whenever the network fetch failed.
+      if (res.ok && url.origin === self.location.origin) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy))
+          .catch(() => {});
+      }
       return res;
     }).catch(() => caches.match(e.request)));
 });

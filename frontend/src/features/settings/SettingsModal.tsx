@@ -109,7 +109,7 @@ export default function SettingsModal() {
   useEffect(() => {
     if (!user) return;
     api<{ notifications: Notice[] }>('/api/notifications')
-      .then((d) => setNotices(d.notifications)).catch(() => {});
+      .then((d) => setNotices(Array.isArray(d.notifications) ? d.notifications : [])).catch(() => {});
     api<{ settings: { lastfmConfigured: boolean; listenbrainzConfigured: boolean } }>(
       '/api/settings')
       .then((d) => setConfigured({

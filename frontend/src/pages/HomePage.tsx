@@ -66,15 +66,16 @@ export default function HomePage() {
       .then(setData)
       .catch((e) => setError(e.message));
     api<{ featured: Any[] }>('/api/featured')
-      .then((d) => setFeatured(d.featured)).catch(() => {});
+      .then((d) => setFeatured(Array.isArray(d.featured) ? d.featured : [])).catch(() => {});
   }, [source]);
 
   useEffect(() => {
     if (!user) return;
     api<{ shelves: { title: string; artist: string }[] }>('/api/library/shelves')
       .then(async (d) => {
-        setShelves(d.shelves);
-        for (const shelf of d.shelves.slice(0, 2)) {
+        const shelves = Array.isArray(d.shelves) ? d.shelves : [];
+        setShelves(shelves);
+        for (const shelf of shelves.slice(0, 2)) {
           const hits = await api<Any[]>(
             '/api/search/songs?query=' + encodeURIComponent(shelf.artist))
             .catch(() => []);

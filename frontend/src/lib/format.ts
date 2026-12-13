@@ -93,11 +93,31 @@ export function normTrack(t: any): Track {
   };
 }
 
+/**
+ * Stored value must match the shape the caller expects: a value saved
+ * by an older build (or a bad write) under the same key must never
+ * crash the app. A wrong-typed value falls back to the default instead.
+ * This matters at startup: AppProvider builds a Set from `favorites`
+ * and arrays from `fav_tracks`/`playlists`/`history`, so e.g. an
+ * object saved under `wf_favorites` used to throw inside the provider
+ * and unmount the whole tree (black page, no ErrorBoundary to catch
+ * it) on every load until the key was cleared by hand.
+ */
+function matchesShape(v: unknown, d: unknown): boolean {
+  if (Array.isArray(d)) return Array.isArray(v);
+  if (d !== null && typeof d === 'object') {
+    return v !== null && typeof v === 'object';
+  }
+  return typeof v === typeof d;
+}
+
 export const store = {
   get<T>(k: string, d: T): T {
     try {
       const v = localStorage.getItem('wf_' + k);
-      return v == null ? d : (JSON.parse(v) as T);
+      if (v == null) return d;
+      const parsed = JSON.parse(v) as T;
+      return matchesShape(parsed, d) ? parsed : d;
     } catch {
       return d;
     }
