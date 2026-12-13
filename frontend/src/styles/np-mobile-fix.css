@@ -6,9 +6,20 @@
 
 @media (max-width: 768px) {
   /* Tabs sit in normal flow above the scroll area instead of floating
-   * over the artwork (the body is absolutely positioned). */
+   * over the artwork (the body is absolutely positioned). They must
+   * stay POSITIONED with a z-index: as plain static elements their
+   * z-index is ignored and the full-screen .np-bg (absolute, z-index 0)
+   * paints above them and eats every tap — that is why Queue/Similar
+   * did nothing on mobile while desktop (absolute tabs, z-index 6)
+   * worked. Relative keeps the same in-flow layout. */
   .now-playing.open .np-top-tabs {
-    position: static;
+    position: relative;
+    z-index: 6;
+    /* fidelity.css sets top:64px/left:50% for the absolute desktop
+     * tabs — both still apply to relative positioning and would shove
+     * the row 64px down and 50% right (Similar off-screen). Reset. */
+    top: auto;
+    left: auto;
     transform: none;
     margin: 12px auto 0;
     max-width: calc(100vw - 32px);
@@ -19,11 +30,18 @@
   .now-playing.open .np-top-tabs .np-tab { flex: none; }
 
   /* Body starts below the tabs and ends well above the bottom bar, so
-   * nothing scrolls underneath either edge. */
+   * nothing scrolls underneath either edge. The body itself must NOT
+   * scroll: only the lyrics/queue/similar panel scrolls internally,
+   * so the cover art + title stay pinned at the top while lyrics
+   * slide underneath (previously the whole body scrolled and the
+   * thumbnail scrolled away with the lyrics). */
   .now-playing.open .np-body {
     top: 64px;
-    padding: 8px 16px 220px;
+    /* Bottom bar is ~136px tall; 160px clears it with room to spare
+     * and leaves the lyrics panel as much height as possible. */
+    padding: 8px 16px 160px;
     gap: 16px;
+    overflow: hidden;
   }
   .now-playing.open .np-right-col {
     order: 1;
@@ -31,6 +49,11 @@
     max-width: 300px;
     margin: 0 auto;
     flex: none;
+    /* Base gives .np-right-col height:100% (desktop row layout). In
+     * the mobile column that eats the whole body height and leaves the
+     * lyrics column 0px tall — the panel then renders with no visible
+     * height. Size to content here. */
+    height: auto;
   }
   .now-playing.open .np-art {
     width: min(240px, 64vw);
@@ -40,8 +63,42 @@
   .now-playing.open .np-left-col {
     order: 2;
     width: 100%;
-    flex: none;
+    /* Take the remaining height so the panel below can scroll inside
+     * it; the cover above never moves. */
+    flex: 1 1 auto;
     min-height: 0;
+  }
+  /* Lyrics dropdown (mobile only): the song-title header is the
+   * toggle — tap it to collapse/expand the lyrics panel. The chevron
+   * is hidden on desktop, where lyrics stay always open. */
+  .now-playing.open .np-lyrics-head {
+    position: relative;
+    width: 100%;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .now-playing.open .np-lyrics-head .np-lyr-chev {
+    display: inline-flex;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.10);
+    color: #fff;
+  }
+  .now-playing.open .np-lyrics-head .np-lyr-chev svg {
+    transition: transform 200ms;
+  }
+  .now-playing.open .np-lyrics-head .np-lyr-chev.open svg {
+    transform: rotate(180deg);
+  }
+  .now-playing.open .np-left-col.lyrics-collapsed .np-panel {
+    display: none;
   }
   /* Title/artist wrap instead of clipping at 360px. */
   .now-playing.open .np-lyrics-head .np-lt {
@@ -51,9 +108,11 @@
   .now-playing.open .np-lyrics-head .np-la {
     overflow-wrap: break-word;
   }
-  /* Lyrics scroll inside the body with clear space at the bottom. */
+  /* Lyrics scroll inside their own panel (cover + title pinned above);
+   * the panel is the only scroller on the screen. */
   .now-playing.open .np-panel {
-    overflow: visible;
+    overflow-y: auto;
+    min-height: 0;
     padding-bottom: 24px;
   }
   .now-playing.open .np-lyrics {
@@ -103,8 +162,10 @@
   .now-playing.open .np-bottom-bar .np-shuffle,
   .now-playing.open .np-bottom-bar .np-repeat,
   .now-playing.open .np-bottom-bar .np-mute,
-  .now-playing.open .np-bottom-bar .np-eq,
-  .now-playing.open .np-bottom-bar .np-download { display: none; }
+  .now-playing.open .np-bottom-bar .np-eq { display: none; }
+  /* Download stays visible on phones: it exists in the bar but was
+   * hidden here, which is why users could not find it. The row fits:
+   * transport 174px + collapse/heart/download 3x44px + gaps. */
 }
 
 @media (max-width: 380px) {
@@ -137,3 +198,7 @@
 @media (min-width: 769px) {
   .now-playing.open .np-body { padding-bottom: 170px; }
 }
+
+/* Lyrics dropdown chevron: mobile only — on desktop lyrics are
+ * always open and the header is not a toggle. */
+.now-playing .np-lyrics-head .np-lyr-chev { display: none; }

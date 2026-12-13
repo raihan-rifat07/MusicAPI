@@ -21,6 +21,14 @@ export default function NowPlaying() {
   const { cur, dur } = useProgress();
   const [tab, setTab] = useState<'lyrics' | 'queue' | 'similar'>('lyrics');
   const [similar, setSimilar] = useState<Track[]>([]);
+  // Lyrics dropdown (mobile only): the lyrics panel collapses behind
+  // the song-title header — tap it to expand/collapse. Desktop keeps
+  // the current always-open behaviour.
+  const [lyricsOpen, setLyricsOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth > 768);
+  const isMobileView = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(max-width: 768px)').matches;
 
   useEffect(() => {
     if (!npOpen || tab !== 'similar' || !playing) return;
@@ -48,11 +56,28 @@ export default function NowPlaying() {
         ))}
       </div>
       <div className="np-body">
-        <div className="np-left-col">
-          <div className="np-lyrics-head">
+        <div className={`np-left-col${tab === 'lyrics' && !lyricsOpen ? ' lyrics-collapsed' : ''}`}>
+          <div className="np-lyrics-head" role="button" tabIndex={0}
+            aria-expanded={lyricsOpen}
+            aria-label={tab === 'lyrics' ? 'Toggle lyrics' : undefined}
+            onClick={() => {
+              if (tab === 'lyrics' && isMobileView()) setLyricsOpen((v) => !v);
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && tab === 'lyrics' && isMobileView()) {
+                e.preventDefault();
+                setLyricsOpen((v) => !v);
+              }
+            }}>
             <div className="np-lt">{playing.name}</div>
             <div className="np-la">{playing.artist}</div>
             <div className="np-div" />
+            {tab === 'lyrics' && (
+              <span className={`np-lyr-chev${lyricsOpen ? ' open' : ''}`}
+                aria-hidden="true">
+                <Icon name="chevronDown" size={18} />
+              </span>
+            )}
           </div>
           <div className="np-panel">
             {tab === 'lyrics' && <LyricsView />}

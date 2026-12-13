@@ -472,6 +472,9 @@ body[data-theme="light"] .sc-lyrics .lyr-line.far, body[data-theme="light"] .sc-
 .np-bg {
   position: absolute; inset: 0; z-index: 0;
   background: linear-gradient(180deg, var(--cover-color, #242428) 0%, transparent 65%), var(--ground);
+  /* Purely decorative blurred cover: must never intercept taps meant
+   * for the tabs / bottom bar above it. */
+  pointer-events: none;
 }
 .np-blur-bg {
   position: absolute; inset: -40px; background-size: cover; background-position: center;
