@@ -34,7 +34,7 @@ function Slider({ label, value, min, max, step, format, onChange }: {
 }
 
 export default function FxPanel() {
-  const { engineRef, audioRef, closeModal, toast, setSettings } = useApp();
+  const { engineRef, audioRef, closeModal, toast, setSettings, setSoundBlocked } = useApp();
   const [, force] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
 
@@ -49,6 +49,7 @@ export default function FxPanel() {
   if (!engineRef.current) {
     // Engine is created on first play; create it now bound to the element.
     engineRef.current = new AudioEngine(audioRef.current);
+    engineRef.current.onSilent = (v) => setSoundBlocked(v);
   }
   const engine = engineRef.current;
   const fx = engine.fx;
@@ -71,6 +72,9 @@ export default function FxPanel() {
         ? { eightDSpeed: patch.eightDSpeed } : {}),
     });
     force((n) => n + 1);
+    // The patch above may have switched an FX on/off — (re)build the
+    // graph only while something actually needs it.
+    engine.ensureGraphIfNeeded();
   };
   const pct = (v: number) => Math.round(v * 100) + '%';
 
@@ -88,7 +92,7 @@ export default function FxPanel() {
         <button className={`btn-ghost${engine.eq.on ? ' active' : ''}`}
           onClick={() => {
             engine.eq.on = !engine.eq.on;
-            engine.ensureGraph();
+            engine.ensureGraphIfNeeded();
             engine.saveEq();
             force((n) => n + 1);
           }}>{engine.eq.on ? 'On' : 'Off'}</button>
@@ -101,7 +105,7 @@ export default function FxPanel() {
               engine.eq.preset = name;
               engine.eq.gains = [...EQ_PRESETS[name]];
               engine.eq.on = true;
-              engine.ensureGraph();
+              engine.ensureGraphIfNeeded();
               engine.saveEq();
               setSettings({ eqPreset: name });
               force((n) => n + 1);
@@ -117,7 +121,7 @@ export default function FxPanel() {
                 engine.eq.gains[i] = Number(e.target.value);
                 engine.eq.preset = 'Custom';
                 engine.eq.on = true;
-                engine.ensureGraph();
+                engine.ensureGraphIfNeeded();
                 engine.saveEq();
                 force((n) => n + 1);
               }} />
@@ -128,12 +132,12 @@ export default function FxPanel() {
 
       <h3 className="fx-head">Effects</h3>
       <Toggle label="Reverb" value={fx.reverb}
-        onChange={(v) => { engine.ensureGraph(); set({ reverb: v }); }} />
+        onChange={(v) => { set({ reverb: v }); }} />
       {fx.reverb && <Slider label="Reverb amount" value={fx.reverbAmount}
         min={0} max={1} step={0.05} format={pct}
         onChange={(v) => set({ reverbAmount: v })} />}
       <Toggle label="Echo" value={fx.echo}
-        onChange={(v) => { engine.ensureGraph(); set({ echo: v }); }} />
+        onChange={(v) => { set({ echo: v }); }} />
       {fx.echo && <>
         <Slider label="Echo amount" value={fx.echoAmount}
           min={0} max={1} step={0.05} format={pct}
@@ -144,17 +148,17 @@ export default function FxPanel() {
           onChange={(v) => set({ echoTime: v })} />
       </>}
       <Toggle label="Chorus" value={fx.chorus}
-        onChange={(v) => { engine.ensureGraph(); set({ chorus: v }); }} />
+        onChange={(v) => { set({ chorus: v }); }} />
       <Toggle label="8D audio" value={fx.eightD}
-        onChange={(v) => { engine.ensureGraph(); set({ eightD: v }); }} />
+        onChange={(v) => { set({ eightD: v }); }} />
       {fx.eightD && <Slider label="8D speed" value={fx.eightDSpeed}
         min={0.03} max={0.5} step={0.01}
         format={(v) => v.toFixed(2) + ' Hz'}
         onChange={(v) => set({ eightDSpeed: v })} />}
       <Toggle label="Vocal remover" value={fx.vocalRemover}
-        onChange={(v) => { engine.ensureGraph(); set({ vocalRemover: v }); }} />
+        onChange={(v) => { set({ vocalRemover: v }); }} />
       <Toggle label="Loudness normalisation" value={fx.normalise}
-        onChange={(v) => { engine.ensureGraph(); set({ normalise: v }); }} />
+        onChange={(v) => { set({ normalise: v }); }} />
 
       <h3 className="fx-head">Playback</h3>
       <Slider label="Crossfade" value={fx.crossfade}
@@ -168,7 +172,7 @@ export default function FxPanel() {
       <Toggle label="Preserve pitch" value={fx.preservePitch}
         onChange={(v) => set({ preservePitch: v })} />
       <Toggle label="Skip silence" value={fx.silenceSkip}
-        onChange={(v) => { engine.ensureGraph(); set({ silenceSkip: v }); }} />
+        onChange={(v) => { set({ silenceSkip: v }); }} />
       <Slider label="Hearing-safety cap" value={fx.volumeCap}
         min={20} max={100} step={5} format={(v) => v + '%'}
         onChange={(v) => set({ volumeCap: v })} />
@@ -178,7 +182,6 @@ export default function FxPanel() {
         {[5, 10, 15, 30, 45, 60].map((m) => (
           <button key={m} className="chip"
             onClick={() => {
-              engine.ensureGraph();
               engine.setSleep(m);
               toast(`Sleep timer: ${m} minutes`, 'success');
               force((n) => n + 1);

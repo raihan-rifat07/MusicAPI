@@ -106,6 +106,11 @@ interface AppState {
   isPlaying: boolean;
   /** True while a requested track is still loading its first audio. */
   isBuffering: boolean;
+  /** True when the graph exists but produces no sound (suspended
+   *  context / zero RMS) — the UI shows "Tap to enable sound". */
+  soundBlocked: boolean;
+  fixSound: () => Promise<void>;
+  setSoundBlocked: (v: boolean) => void;
   queue: Queue;
   shuffle: boolean;
   repeat: 'off' | 'all' | 'one';
@@ -186,6 +191,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [playing, setPlaying] = useState<Track | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [queue, setQueue] = useState<Queue>(
     { user: [], context: [], auto: [], index: -1 });
   const [shuffle, setShuffle] = useState(false);
@@ -207,6 +213,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-3), { id, msg, type }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3400);
+  }, []);
+
+  /** "Tap to enable sound": resume a suspended graph context and make
+   *  sure the element is actually playing. */
+  const fixSound = useCallback(async () => {
+    const engine = engineRef.current;
+    const audio = audioRef.current;
+    if (engine) {
+      const ok = await engine.resumeIfSuspended();
+      if (ok || engine.ctxState() === 'none') setSoundBlocked(false);
+    }
+    if (audio?.paused && stateRef.current.playing) {
+      audio.play().catch(() => {});
+    }
   }, []);
 
   const navigate = useCallback((r: Route) => {
@@ -282,6 +302,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (engine) {
       Object.assign(engine.fx, patch);
       engine.saveFx();
+      engine.ensureGraphIfNeeded();
     } else {
       store.set('fx', { ...DEFAULT_FX, ...store.get('fx', {}), ...patch });
     }
@@ -306,6 +327,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (engineRef.current) {
       engineRef.current.eq = { on, preset: settings.eqPreset, gains };
       engineRef.current.saveEq();
+      engineRef.current.ensureGraphIfNeeded();
     } else {
       store.set('eq', { on, preset: settings.eqPreset, gains });
     }
@@ -485,19 +507,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setPlaying(track);
       const audio = audioRef.current;
-      if (!engineRef.current) engineRef.current = new AudioEngine(audio);
-      engineRef.current.ensureGraph();
-      engineRef.current.resetTrackCounters();
+      if (!engineRef.current) {
+        engineRef.current = new AudioEngine(audio);
+        engineRef.current.onSilent = (v) => setSoundBlocked(v);
+      }
+      const engine = engineRef.current;
+      // A persisted volume of 0 (bad write / old build) plays dead
+      // silence with the timer running — restore it, loudly.
+      let vol = stateRef.current.settings.volume;
+      if (vol <= 0) {
+        vol = 80;
+        setSettings({ volume: 80 });
+        toast('Volume was 0 — restored to 80', 'warning');
+      }
+      // Vanilla audio path: the graph is built ONLY when EQ/FX actually
+      // need it. Otherwise the <audio> element plays direct — no
+      // AudioContext to suspend, no CORS-taint silence on real mobile.
+      engine.ensureGraphIfNeeded();
+      engine.resetTrackCounters();
       setIsBuffering(true);
       audio.src = url;
-      audio.volume = Math.min(
-        stateRef.current.settings.volume / 100,
-        engineRef.current.fx.volumeCap / 100);
-      engineRef.current.applyFx();
+      audio.volume = Math.min(vol / 100, engine.fx.volumeCap / 100);
+      engine.applyFx();
       audio.play().catch((e: Error) => {
         if (e.name === 'NotAllowedError') {
           toast('Playback blocked — tap play again', 'warning');
         }
+      });
+      // Vanilla parity: resume right away if the context came up
+      // suspended (created outside a user gesture on slow networks).
+      void engine.resumeIfSuspended().then((ok) => {
+        if (ok) setSoundBlocked(false);
       });
       if (!stateRef.current.settings.privateSession) {
         setHistoryList((h) => {
@@ -606,9 +646,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (first) void playTrack(first, stateRef.current.queue.context, 0);
       return;
     }
-    if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
+    if (audio.paused) {
+      // Every play tap is a fresh chance to un-suspend the graph.
+      void engineRef.current?.resumeIfSuspended().then((ok) => {
+        if (ok) setSoundBlocked(false);
+      });
+      audio.play().catch(() => {});
+    } else audio.pause();
   }, [historyList, playTrack]);
+
+  // Real mobile Chrome suspends AudioContexts created outside a user
+  // gesture; any tap anywhere is a fresh chance to resume it.
+  useEffect(() => {
+    const onTap = () => {
+      void engineRef.current?.resumeIfSuspended().then((ok) => {
+        if (ok) setSoundBlocked(false);
+      });
+    };
+    window.addEventListener('pointerdown', onTap);
+    return () => window.removeEventListener('pointerdown', onTap);
+  }, []);
 
   const queueNext = useCallback((t: Track) => {
     setQueue((q) => ({ ...q, user: [...q.user, normTrack(t)] }));
@@ -704,7 +761,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     user, isAdmin, googleEnabled, setUser,
     favorites, favTracks, playlists, historyList, ratings,
     toggleFav, rate, savePlaylists,
-    playing, isPlaying, isBuffering, queue, shuffle, repeat, setShuffle, setRepeat,
+    playing, isPlaying, isBuffering, soundBlocked, fixSound, setSoundBlocked,
+    queue, shuffle, repeat, setShuffle, setRepeat,
     playTrack, togglePlay, nextTrack, prevTrack, queueNext,
     audioRef, engineRef, lyrics, lyricsLoading,
     npOpen, setNpOpen, sidecar, setSidecar,
@@ -713,7 +771,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }), [route, navigate, settings, setSettings, resetSettings, source, setSource, user,
     isAdmin, googleEnabled, setUser, favorites, favTracks, playlists,
     historyList, ratings, toggleFav, rate, savePlaylists, playing,
-    isPlaying, isBuffering, queue, shuffle, repeat, playTrack, togglePlay, nextTrack,
+    isPlaying, isBuffering, soundBlocked, fixSound,
+    queue, shuffle, repeat, playTrack, togglePlay, nextTrack,
     prevTrack, queueNext, lyrics, lyricsLoading, npOpen, sidecar, modal,
     toast, toasts, download]);
 

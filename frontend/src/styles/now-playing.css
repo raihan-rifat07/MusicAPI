@@ -127,3 +127,42 @@
     z-index: 3; 
   }
 }
+
+/* Sound-blocked alert: shown when the player timer runs but the graph
+ * produces no sound (suspended AudioContext / zero RMS). Tapping it
+ * resumes the context; the pill disappears once sound flows. */
+.np-sound-alert,
+.mp-sound-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto 8px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 176, 32, 0.55);
+  border-radius: 999px;
+  background: rgba(255, 176, 32, 0.16);
+  color: #ffd479;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.np-sound-alert { position: relative; z-index: 5; }
+/* Mini-player pill floats just above the bar (direct child of .miniplayer,
+ * which is the positioned ancestor); it must not live inside a segment,
+ * whose overflow would clip it. */
+.mp-sound-alert {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 30;
+  /* .miniplayer sets pointer-events: none (only .mp-seg re-enables it);
+   * the pill is a direct child, so it must opt back in. */
+  pointer-events: auto;
+  margin: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}

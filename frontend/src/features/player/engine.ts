@@ -63,6 +63,16 @@ export class AudioEngine {
   private silenceSince = 0;
   private silenceSkips = 0;
   onSleepEnd: (() => void) | null = null;
+  /** Fired when the graph is producing no sound while the element plays
+   *  (suspended context or zero RMS) — the UI shows "Tap to enable
+   *  sound". Cleared (false) once sound is flowing again. */
+  onSilent: ((blocked: boolean) => void) | null = null;
+  private watchTimer: number | null = null;
+  private watchSilentTicks = 0;
+  private watchLastCt = 0;
+  private watchBlocked = false;
+  private sleepBaseVolume = 1;
+  private sleepWasActive = false;
 
   constructor(audio: HTMLAudioElement) {
     this.audio = audio;
@@ -71,6 +81,47 @@ export class AudioEngine {
 
   saveFx() { store.set('fx', this.fx); this.applyFx(); }
   saveEq() { store.set('eq', this.eq); this.applyEq(); }
+
+  /** True when something actually needs the WebAudio graph: the EQ is
+   *  on, or any FX that reads the signal (reverb/echo/chorus/8D/vocal
+   *  remover/normalise/silence skip). Crossfade, speed/pitch and the
+   *  volume cap are element-level and never need the graph. When this
+   *  is false the <audio> element plays DIRECT, exactly like the
+   *  pre-Sargam vanilla player — no AudioContext, so no suspended-
+   *  context silence and no CORS-taint silence on real mobile. */
+  graphNeeded(): boolean {
+    return this.eq.on || this.fx.reverb || this.fx.echo || this.fx.chorus ||
+      this.fx.eightD || this.fx.vocalRemover || this.fx.normalise ||
+      this.fx.silenceSkip;
+  }
+
+  /** Build the graph only when it is actually needed. Returns true
+   *  when the graph is active afterwards. */
+  ensureGraphIfNeeded(): boolean {
+    if (this.ready) {
+      void this.resumeIfSuspended();
+      return true;
+    }
+    if (!this.graphNeeded()) return false;
+    return this.ensureGraph();
+  }
+
+  /** Current AudioContext state ('running' | 'suspended' | 'closed'),
+   *  or 'none' when no graph exists (direct vanilla path). */
+  ctxState(): string {
+    return this.ctx ? this.ctx.state : 'none';
+  }
+
+  /** Resume a suspended context (e.g. after a user tap). Returns true
+   *  when the context is running afterwards. Safe to call often. */
+  async resumeIfSuspended(): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state !== 'suspended') return ctx.state === 'running';
+    try { await ctx.resume(); } catch { /* needs a gesture */ }
+    const after: string = ctx.state;
+    return after === 'running';
+  }
 
   ensureGraph(): boolean {
     if (this.ready) {
@@ -118,11 +169,56 @@ export class AudioEngine {
       this.ready = true;
       this.applyEq();
       this.applyFx();
+      // Vanilla parity: a context created outside a user gesture starts
+      // suspended on real mobile Chrome — resume right away, and keep
+      // the watchdog below as a backstop.
+      if (ctx.state === 'suspended') void ctx.resume();
+      this.startWatchdog();
       return true;
     } catch (e) {
       console.warn('WebAudio unavailable', e);
       return false;
     }
+  }
+
+  /** While the graph is active, watch for the silent-playing state
+   *  (suspended context, or a running context with zero RMS while the
+   *  timer advances). Reports via onSilent so the UI can show
+   *  "Tap to enable sound"; every tick also retries resume. */
+  private startWatchdog() {
+    if (this.watchTimer !== null) return;
+    this.watchTimer = window.setInterval(() => {
+      if (!this.ready || !this.ctx || !this.analyser) return;
+      const report = (blocked: boolean) => {
+        if (blocked === this.watchBlocked) return;
+        this.watchBlocked = blocked;
+        this.onSilent?.(blocked);
+      };
+      if (this.audio.paused) {
+        this.watchSilentTicks = 0;
+        report(false);
+        return;
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+        report(true);
+        return;
+      }
+      const data = new Uint8Array(this.analyser.frequencyBinCount);
+      this.analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (const v of data) { const d = (v - 128) / 128; sum += d * d; }
+      const rms = Math.sqrt(sum / data.length);
+      const advancing = this.audio.currentTime > this.watchLastCt;
+      this.watchLastCt = this.audio.currentTime;
+      if (rms < 0.005 && advancing && this.audio.currentTime > 3) {
+        this.watchSilentTicks++;
+        if (this.watchSilentTicks >= 3) report(true);
+      } else {
+        this.watchSilentTicks = 0;
+        report(false);
+      }
+    }, 1000);
   }
 
   private wetDry(head: AudioNode, build: (input: GainNode) => AudioNode,
@@ -261,18 +357,26 @@ export class AudioEngine {
     this.cancelSleep();
     if (minutes <= 0) return;
     this.sleepEndsAt = Date.now() + minutes * 60000;
+    this.sleepBaseVolume = this.audio.volume || 1;
+    this.sleepWasActive = true;
     const tick = () => {
       const left = this.sleepEndsAt - Date.now();
       if (left <= 0) {
+        this.sleepWasActive = false;
         this.audio.pause();
         this.restoreMaster();
         this.sleepEndsAt = 0;
         this.onSleepEnd?.();
         return;
       }
-      if (left < 10000 && this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(
-          Math.max(0, left / 10000), this.ctx.currentTime, 0.2);
+      if (left < 10000) {
+        const f = Math.max(0, left / 10000);
+        if (this.master && this.ctx) {
+          this.master.gain.setTargetAtTime(f, this.ctx.currentTime, 0.2);
+        } else {
+          // Direct (vanilla) path: no master gain — fade the element.
+          this.audio.volume = f * this.sleepBaseVolume;
+        }
       }
       this.sleepTimer = window.setTimeout(tick, 500);
     };
@@ -283,12 +387,17 @@ export class AudioEngine {
     if (this.sleepTimer) window.clearTimeout(this.sleepTimer);
     this.sleepTimer = null;
     this.sleepEndsAt = 0;
-    this.restoreMaster();
+    if (this.sleepWasActive) {
+      this.sleepWasActive = false;
+      this.restoreMaster();
+    }
   }
 
   private restoreMaster() {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
+    } else if (this.sleepBaseVolume > 0) {
+      this.audio.volume = this.sleepBaseVolume;
     }
   }
 

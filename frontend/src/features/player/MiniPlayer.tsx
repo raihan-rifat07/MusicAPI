@@ -48,6 +48,7 @@ export default function MiniPlayer() {
     playing, isPlaying, isBuffering, togglePlay, nextTrack, prevTrack, favorites,
     toggleFav, download, shuffle, setShuffle, repeat, setRepeat,
     settings, setSettings, setNpOpen, sidecar, setSidecar, lyrics,
+    soundBlocked, fixSound,
   } = useApp();
   const { cur, dur } = useProgress();
   const [muted, setMuted] = useState(false);
@@ -133,6 +134,12 @@ export default function MiniPlayer() {
         onClick={() => setSidecar(sidecar === 'queue' ? null : 'queue')}>
         <Icon name="queue" size={18} />
       </button>
+      {soundBlocked && (
+        <button className="mp-sound-alert"
+          onClick={(e) => { e.stopPropagation(); void fixSound(); }}>
+          Tap to enable sound
+        </button>
+      )}
     </div>
   );
 }

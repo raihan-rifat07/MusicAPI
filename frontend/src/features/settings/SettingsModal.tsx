@@ -96,7 +96,7 @@ function Slider({ value, min, max, step, format, onChange, label }: {
 
 export default function SettingsModal() {
   const { settings, setSettings, resetSettings, closeModal, source,
-    setSource, user, openModal, toast, engineRef, audioRef } = useApp();
+    setSource, user, openModal, toast, engineRef, audioRef, setSoundBlocked } = useApp();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [lbToken, setLbToken] = useState('');
   const [lfm, setLfm] = useState({ key: '', secret: '', session: '' });
@@ -122,12 +122,13 @@ export default function SettingsModal() {
     set({ eqPreset: name });
     if (!engineRef.current) {
       engineRef.current = new AudioEngine(audioRef.current);
+      engineRef.current.onSilent = (v) => setSoundBlocked(v);
     }
     const engine = engineRef.current;
     engine.eq.preset = name;
     engine.eq.gains = [...(EQ_PRESETS[name] || EQ_PRESETS.Flat)];
     engine.eq.on = name !== 'Flat';
-    engine.ensureGraph();
+    engine.ensureGraphIfNeeded();
     engine.saveEq();
   };
 

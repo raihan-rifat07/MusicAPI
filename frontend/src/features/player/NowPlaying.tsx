@@ -16,7 +16,7 @@ export default function NowPlaying() {
   const {
     npOpen, setNpOpen, playing, isPlaying, isBuffering, togglePlay, nextTrack, prevTrack,
     shuffle, setShuffle, repeat, setRepeat, favorites, toggleFav, download,
-    settings, setSettings, openModal, ratings, rate,
+    settings, setSettings, openModal, ratings, rate, soundBlocked, fixSound,
   } = useApp();
   const { cur, dur } = useProgress();
   const [tab, setTab] = useState<'lyrics' | 'queue' | 'similar'>('lyrics');
@@ -86,6 +86,11 @@ export default function NowPlaying() {
           </div>
         </div>
       </div>
+      {soundBlocked && (
+        <button className="np-sound-alert" onClick={() => void fixSound()}>
+          <Icon name="volume" size={16} /> Tap to enable sound
+        </button>
+      )}
       <div className="np-bottom-bar">
         <button className="np-icon-btn np-collapse" title="Close"
           aria-label="Close" onClick={() => setNpOpen(false)}>
