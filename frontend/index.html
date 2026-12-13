@@ -15,10 +15,47 @@
 <meta property="og:image" content="/static/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- Non-blocking: a slow fonts fetch must never delay first paint. -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"></noscript>
+<style>
+  /* Boot shell: paints instantly, before any JS/CSS asset arrives, so a
+     slow connection or a failed bundle can never leave a bare white page. */
+  html, body { background: #0B0B0D; margin: 0; padding: 0; }
+  #boot-loader { min-height: 100dvh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    background: #0B0B0D; color: #F5F5F4;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  #boot-loader .ring { width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.15); border-top-color: #F5F5F4;
+    animation: boot-spin 0.9s linear infinite; }
+  @keyframes boot-spin { to { transform: rotate(360deg); } }
+  #boot-loader .name { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+  #boot-loader .sub { font-size: 14px; color: #A1A1AA; }
+</style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div id="boot-loader"><div class="ring"></div><div class="name">MusicAPI</div><div class="sub">Loading&hellip;</div></div></div>
+<script>
+/* Boot watchdog: if React hasn't mounted after 12s (bundle 404/timeout,
+   crash before mount, or a very slow connection), replace the loader with
+   a recovery card instead of leaving a blank page. Runs independently of
+   the app bundle, so it also fires when the bundle itself fails to load. */
+(function () {
+  setTimeout(function () {
+    if (!document.getElementById('boot-loader')) return; // React mounted
+    var root = document.getElementById('root');
+    if (!root) return;
+    root.innerHTML =
+      '<div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#0B0B0D;color:#F5F5F4;font-family:system-ui,-apple-system,\'Segoe UI\',sans-serif">'
+      + '<h1 style="font-size:20px;margin:0">MusicAPI didn\u2019t load</h1>'
+      + '<p style="color:#A1A1AA;margin:0;line-height:1.5;max-width:320px">Your connection may be slow, or saved data may be stale. Reloading usually fixes it.</p>'
+      + '<button type="button" onclick="location.reload()" style="padding:12px 20px;border-radius:12px;border:0;background:#F5F5F4;color:#0B0B0D;font-size:15px;font-weight:700;cursor:pointer">Reload</button>'
+      + '<button type="button" onclick="try{Object.keys(localStorage).filter(function(k){return k.indexOf(\'wf_\')===0}).forEach(function(k){localStorage.removeItem(k)});sessionStorage.clear()}catch(e){}location.reload()" style="padding:12px 20px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#F5F5F4;font-size:15px;cursor:pointer">Clear saved data &amp; reload</button>'
+      + '</div>';
+  }, 12000);
+})();
+</script>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

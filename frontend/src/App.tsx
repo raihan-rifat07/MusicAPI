@@ -113,9 +113,14 @@ export default function App() {
   }, []); // eslint-disable-line
 
   // PWA service worker (web only — native shells bundle their assets).
+  // Force an update check on every visit: Chrome otherwise checks at most
+  // once per 24h, so a phone can stay on a stale worker (and its stale
+  // cached shell) for a day after a deploy.
   useEffect(() => {
     if (!API_BASE && !isTauri() && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => { reg.update().catch(() => {}); })
+        .catch(() => {});
     }
   }, []);
 

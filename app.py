@@ -205,7 +205,21 @@ def pwa_manifest():
 @app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'musicapi-v2';
+const CACHE = 'musicapi-v3';
+// v3: navigations are NETWORK-ONLY. v1/v2 cached the HTML shell, and a
+// cached shell references hashed JS/CSS that no longer exists after a
+// redeploy -> the bundle 404s and the phone shows a permanent white
+// page. A stale shell must never be served again; offline navigations
+// get a small offline page instead.
+const OFFLINE_HTML = '<!DOCTYPE html><html><head><meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+  + '<title>MusicAPI — Offline</title></head>'
+  + '<body style="margin:0;background:#0B0B0D;color:#F5F5F4;font-family:system-ui,sans-serif">'
+  + '<div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center">'
+  + '<h1 style="font-size:20px;margin:0">You are offline</h1>'
+  + '<p style="color:#A1A1AA;margin:0">MusicAPI needs a connection to load.</p>'
+  + '<button onclick="location.reload()" style="padding:12px 20px;border-radius:12px;border:0;background:#F5F5F4;color:#0B0B0D;font-size:15px;font-weight:700">Reload</button>'
+  + '</div></body></html>';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(
@@ -215,6 +229,24 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).catch(() => new Response(OFFLINE_HTML,
+      { headers: { 'Content-Type': 'text/html' } })));
+    return;
+  }
+  // Versioned immutable assets (/assets/index-<hash>.js): cache-first.
+  if (url.pathname.startsWith('/assets/')) {
+    e.respondWith(caches.match(e.request).then((hit) => hit ||
+      fetch(e.request).then((res) => {
+        if (res.ok && url.origin === self.location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy))
+            .catch(() => {});
+        }
+        return res;
+      })));
+    return;
+  }
   e.respondWith(
     fetch(e.request).then((res) => {
       // Never cache error pages: v1 stored e.g. a 404 HTML page under a
@@ -230,7 +262,8 @@ self.addEventListener('fetch', (e) => {
 });
 """
     return Response(js, mimetype="application/javascript",
-                    headers={"Service-Worker-Allowed": "/"})
+                    headers={"Service-Worker-Allowed": "/",
+                             "Cache-Control": "no-cache"})
 
 
 _IMG_HOSTS = ("saavncdn.com", "scdn.co", "mzstatic.com", "sndcdn.com",
